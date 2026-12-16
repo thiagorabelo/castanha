@@ -20,7 +20,7 @@ A participação é voluntária. Por isso, cadastrar e avaliar devem ser rápido
 - **Laboratório de Inovação** (Laboratório): curadores. Gerenciam o andamento das ideias, moderam conteúdo, levam ideias à gestão, concedem acesso ao perfil Gestão e incluem ou removem membros do próprio Laboratório.
 - **Gestão**: alta gestão e presidência. Acessam um painel próprio com indicadores e podem, por iniciativa própria, marcar uma ideia como Priorizada. O acesso é concedido pelo Laboratório dentro do sistema.
 
-Todo membro do Laboratório e da Gestão também é Servidor e pode cadastrar, avaliar e comentar como qualquer outro.
+Todo membro do Laboratório e da Gestão também é Servidor e pode cadastrar e comentar como qualquer outro. A Gestão também avalia (vota); o Laboratório não vota, porque vê o autor durante a avaliação.
 
 ### Ciclo de vida da ideia
 
@@ -53,6 +53,11 @@ Uma ideia chega à gestão por dois caminhos, que coexistem:
 - Q: Quem define quais servidores fazem parte do Laboratório de Inovação? → A: Os próprios membros do Laboratório, por uma tela no sistema; os primeiros membros são definidos na instalação.
 - Q: Depois que a votação de uma ideia termina, os servidores ainda podem comentar nela? → A: Sim, até "Priorizada"; em "Em execução", "Implantada" e "Arquivada" a discussão fica somente para leitura.
 - Q: Se o Laboratório ou a Gestão mudar o status de uma ideia por engano, deve ser possível desfazer essa mudança no sistema? → A: Sim, só o Laboratório, voltando ao status anterior com justificativa; inclui reabrir a votação, mas o autor continua revelado.
+- Q: Membros do Laboratório podem votar nas ideias? → A: Não. Enquanto forem do Laboratório, não votam nem mudam voto (coerente com a justificativa do Princípio III).
+- Q: O sistema deve remover os metadados dos anexos (autor do PDF, EXIF de fotos) antes de mostrá-los aos outros? → A: Sim, de PDF e imagem; vídeo não é limpo, e o autor é avisado no envio.
+- Q: Um membro do Laboratório que é autor de uma ideia pode fazer a curadoria dela? → A: Sim, mas o registro da ação indica que foi feita pelo próprio autor da ideia.
+- Q: Os anexos devem passar por antivírus antes de ficarem disponíveis a outros servidores? → A: Não neste MVP; fica como desejo para uma versão futura, pois depende de informações ainda não disponíveis.
+- Q: O nome original do arquivo anexado deve aparecer para os outros servidores? → A: Não. Os outros veem um nome gerado pelo sistema (por exemplo, um identificador aleatório); o autor e o Laboratório veem o nome original.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -92,6 +97,7 @@ Qualquer servidor avalia uma ideia publicada com um único clique, escolhendo de
 3. **Given** o autor de uma ideia, **When** ele abre a própria ideia, **Then** a opção de votar não está disponível e nenhuma tentativa de voto é aceita.
 4. **Given** uma ideia com a avaliação encerrada (qualquer status após "Em avaliação"), **When** um servidor tenta votar ou mudar o voto, **Then** o voto não é aceito e a tela mostra a média e a contagem finais.
 5. **Given** uma ideia com votos, **When** qualquer servidor abre a ideia, **Then** vê a média de estrelas, o número de votos e os nomes de quem avaliou.
+6. **Given** um membro do Laboratório, **When** ele abre uma ideia "Em avaliação", **Then** a opção de votar não está disponível e nenhuma tentativa de voto ou de mudança de voto é aceita.
 
 ---
 
@@ -190,6 +196,8 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **Anexo que a IA não consegue interpretar** (por exemplo, vídeo): a avaliação é feita com o que a IA consegue ler, e o resultado informa quais anexos não foram considerados.
 - **Arquivo disfarçado** (conteúdo HTML ou executável com extensão de imagem ou PDF): recusado, pois o tipo é verificado pelo conteúdo do arquivo.
 - **Anexo acima do limite de tamanho ou de quantidade**: recusado com mensagem que informa o limite.
+- **Anexo com o nome do autor no nome do arquivo** (por exemplo, "proposta_joao_silva.pdf"): os demais usuários veem só um nome gerado pelo sistema (FR-029).
+- **Anexo com o nome do autor nos metadados** (PDF ou imagem): os metadados são removidos antes de o arquivo ser exibido a outros. Em vídeos, e no conteúdo visível de qualquer anexo (texto da página, imagem), a responsabilidade é do autor, que é avisado no envio.
 - **Comentário enviado depois que a ideia passou a "Em execução" com a página aberta**: o comentário é recusado e a tela informa que a discussão foi encerrada.
 - **Voto em ideia cuja avaliação foi encerrada enquanto a página estava aberta**: o voto é recusado e a tela é atualizada com a situação final.
 - **Ideia com poucos votos no topo do ranking**: a contagem de votos é sempre exibida ao lado da média, para que o leitor pondere.
@@ -235,11 +243,14 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **FR-025**: As notas e sugestões da IA DEVEM ser visíveis apenas ao autor, ao Laboratório e à Gestão (no painel). Nenhum outro servidor DEVE vê-las.
 - **FR-026**: Toda exibição de notas ou sugestões da IA DEVE informar que foram geradas automaticamente e são apenas uma orientação.
 - **FR-027**: Falhas ou respostas inválidas da IA DEVEM deixar a avaliação no estado "falhou", visível ao autor, com a opção de pedir nova tentativa.
+- **FR-028**: Antes de disponibilizar um anexo PDF ou de imagem a outros usuários, o sistema DEVE remover seus metadados (por exemplo, autor e programa do PDF, dados EXIF e localização de fotos). Vídeos não são limpos; ao anexar um vídeo, o autor DEVE ser avisado de que o arquivo pode conter dados que o identifiquem.
+- **FR-029**: O nome original de um anexo DEVE ser visível apenas ao autor da ideia e aos membros do Laboratório. Para os demais usuários (inclusive a Gestão), em telas e downloads, o anexo DEVE aparecer com um nome gerado pelo sistema, sem relação com o nome original, mantendo só a extensão do tipo verificado.
 
 **Avaliação pela comunidade**
 
 - **FR-030**: Qualquer servidor DEVE poder avaliar uma ideia "Em avaliação" com um único clique, escolhendo de 1 a 5 estrelas, sem passo de confirmação.
 - **FR-031**: O autor NÃO DEVE poder avaliar a própria ideia.
+- **FR-036**: Membros do Laboratório NÃO DEVEM votar nem mudar voto enquanto pertencerem ao Laboratório, inclusive se também tiverem o perfil Gestão. Votos dados antes de entrar no Laboratório são mantidos e continuam contando, mas não podem ser alterados.
 - **FR-032**: Cada servidor DEVE ter no máximo um voto por ideia. Enquanto a ideia estiver "Em avaliação", ele DEVE poder mudar o voto; o novo valor substitui o anterior.
 - **FR-033**: Nenhum voto novo ou alteração de voto DEVE ser aceito enquanto a avaliação da ideia estiver encerrada. Se o Laboratório reabrir a votação (FR-088), os votos anteriores são mantidos e os votos voltam a ser aceitos.
 - **FR-034**: A média de estrelas (com uma casa decimal) e o número de votos de cada ideia publicada DEVEM ser visíveis a todos os servidores.
@@ -279,6 +290,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **FR-076**: Ocultar ou restaurar conteúdo DEVE ser sempre uma ação humana do Laboratório. A IA NÃO DEVE ocultar, sinalizar para ocultação automática nem remover conteúdo.
 - **FR-077**: Conteúdo ocultado NÃO DEVE ser apagado; votos e comentários de uma ideia ocultada são preservados.
 - **FR-078**: O Laboratório DEVE ver as notas e sugestões da IA das ideias publicadas.
+- **FR-079**: Um membro do Laboratório PODE fazer a curadoria e a moderação de uma ideia da qual é autor (mudar status, desfazer mudanças, ocultar e restaurar conteúdo). O registro de cada uma dessas ações DEVE indicar que ela foi feita pelo próprio autor da ideia.
 
 **Painel da Gestão**
 
@@ -312,13 +324,13 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 
 - **Usuário**: pessoa autenticada pela conta institucional. Atributos: identificador institucional, nome, e-mail institucional, perfis (Laboratório, Gestão).
 - **Ideia**: proposta de inovação. Atributos: título, descrição, autor, status, data de criação, data de publicação, situação de moderação (visível/ocultada). Tem anexos, avaliações da IA, votos, comentários e histórico de status.
-- **Anexo**: arquivo PDF, imagem ou vídeo ligado a uma ideia. Atributos: nome original, tipo verificado, tamanho.
+- **Anexo**: arquivo PDF, imagem ou vídeo ligado a uma ideia. Atributos: nome original (visível só ao autor e ao Laboratório), nome gerado para exibição aos demais, tipo verificado, tamanho, indicação de metadados removidos.
 - **Avaliação da IA**: orientação automática sobre uma versão da ideia. Atributos: notas de custo, viabilidade técnica e execução (0 a 5), sugestões, situação (pendente, concluída, falhou), data, indicação de anexos não considerados, indicação de que se refere a uma versão anterior.
 - **Voto**: avaliação de um servidor sobre uma ideia. Atributos: servidor, ideia, estrelas (1 a 5), data da última alteração. Um por servidor por ideia.
 - **Comentário**: mensagem de um servidor numa ideia, opcionalmente em resposta a outro comentário. Atributos: autor, texto, data, comentário respondido, situação de moderação.
-- **Mudança de status**: registro de cada transição. Atributos: ideia, status anterior, novo status, responsável, perfil do responsável (Laboratório ou Gestão), data, indicação de reversão e justificativa (obrigatória na reversão).
+- **Mudança de status**: registro de cada transição. Atributos: ideia, status anterior, novo status, responsável, perfil do responsável (Laboratório ou Gestão), indicação de que o responsável é o autor da ideia, data, indicação de reversão e justificativa (obrigatória na reversão).
 - **Ideia** (complemento): guarda também se o autor já foi revelado, para que a reabertura da votação não volte a ocultá-lo.
-- **Ação de moderação**: registro de ocultação ou restauração. Atributos: conteúdo afetado (ideia ou comentário), ação, justificativa, responsável, data.
+- **Ação de moderação**: registro de ocultação ou restauração. Atributos: conteúdo afetado (ideia ou comentário), ação, justificativa, responsável, indicação de que o responsável é o autor da ideia, data.
 - **Concessão de perfil**: registro de concessão ou revogação dos perfis Gestão e Laboratório. Atributos: servidor afetado, perfil, ação, responsável, data.
 - **Notificação**: e-mail a enviar. Atributos: destinatário, motivo, ideia relacionada, situação de envio.
 
@@ -331,7 +343,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **SC-003**: 100% dos cadastros e publicações são concluídos com sucesso mesmo com a IA indisponível.
 - **SC-004**: Com a IA disponível, 95% das avaliações ficam prontas e notificadas ao autor em até 5 minutos após o pedido.
 - **SC-005**: 95% das notificações por e-mail chegam ao destinatário em até 5 minutos após o evento.
-- **SC-006**: Em testes que percorrem todas as telas, buscas, e-mails e dados entregues a servidores e a usuários com perfil Gestão (sem perfil Laboratório), a identidade do autor de uma ideia "Em avaliação" não aparece em nenhum caso (zero vazamentos).
+- **SC-006**: Em testes que percorrem todas as telas, buscas, e-mails, anexos (nomes e metadados de PDF e imagem) e dados entregues a servidores e a usuários com perfil Gestão (sem perfil Laboratório), a identidade do autor de uma ideia "Em avaliação" não aparece em nenhum caso (zero vazamentos).
 - **SC-007**: Em testes, nenhum dado de autor ou de outros servidores é encontrado no que é enviado à IA (zero ocorrências).
 - **SC-008**: 100% dos arquivos fora dos formatos permitidos, inclusive disfarçados, são recusados.
 - **SC-009**: Buscas e mudanças de ordenação ou filtro no catálogo mostram o resultado em até 2 segundos para um acervo de até 5.000 ideias.
@@ -355,6 +367,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 ### Fora do escopo deste MVP
 
 - Cadastro por voz (o servidor fala a ideia, o sistema transcreve e preenche título e descrição). Desejado para uma versão futura.
+- Verificação de anexos por antivírus. Desejada para uma versão futura; depende de informações ainda não disponíveis (por exemplo, se o TRE-PI já tem um serviço de verificação que possa ser integrado). No MVP, a proteção vem da verificação de tipo pelo conteúdo (FR-012) e da entrega segura (FR-014).
 - Campanhas ou ciclos de avaliação com prazo.
 - Integração com sistemas de gestão de projetos para acompanhar a execução.
 - Edição de ideias publicadas e preferências de notificação.
