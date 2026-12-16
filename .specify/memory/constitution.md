@@ -1,27 +1,34 @@
 <!--
 Sync Impact Report
 ==================
-Versão: 1.0.0 → 1.1.0
-Tipo de mudança: MINOR — ampliação material das Restrições Técnicas (ambiente de
-desenvolvimento e testes definido; implantação em OpenShift adiada).
+Versão: 1.1.0 → 1.2.0
+Tipo de mudança: MINOR — ampliação material do Princípio III (exceção para o Laboratório de
+Inovação e regra de revelação do autor). Projetos conformes à versão anterior continuam
+conformes: a exceção é uma permissão, não uma obrigação.
 
-Princípios modificados: nenhum.
+Princípios modificados:
+- III. Avaliação Imparcial (título mantido):
+  - membros do Laboratório de Inovação PODEM ver o autor durante a avaliação, para a curadoria;
+    o perfil Gestão e os demais usuários continuam sem acesso;
+  - o autor é revelado na primeira vez em que a avaliação é encerrada (inclusive ao levar a
+    ideia à gestão ou ao priorizá-la) e permanece revelado se a votação for reaberta.
 
 Seções modificadas:
-- Restrições Técnicas: novo item "Desenvolvimento e testes" (Docker Compose);
-  item "Implantação" reescrito — OpenShift continua como alvo, mas a forma do deploy
-  será definida perto da primeira implantação.
+- Fluxo de Desenvolvimento e Portões de Qualidade: item de revisão sobre anonimato passa a
+  verificar também a exceção do Laboratório e a permanência da revelação.
 
 Seções adicionadas: nenhuma.
 Seções removidas: nenhuma.
 
-Templates dependentes: não alterados por este comando.
-- .specify/templates/plan-template.md — planos devem prever Docker Compose para
-  desenvolvimento e testes, sem detalhar o deploy em OpenShift.
+Origem: /speckit-clarify de 2026-12-16 da feature 001-catalogo-ideias-mvp
+(specs/001-catalogo-ideias-mvp/spec.md, FR-060, FR-061, FR-085 e FR-088).
+
+Templates dependentes: não alterados por este comando (leem a constituição em tempo de
+execução).
 
 TODOs pendentes:
-- TODO(DEPLOY_OPENSHIFT): definir a forma do deploy em OpenShift perto da primeira
-  implantação e registrar em nova emenda desta constituição.
+- TODO(DEPLOY_OPENSHIFT): definir a forma do deploy em OpenShift perto da primeira implantação
+  e registrar em nova emenda desta constituição (herdado da versão 1.1.0).
 -->
 
 # Constituição do Catálogo de Inovação do TRE-PI
@@ -60,12 +67,20 @@ melhorar a proposta, mas não pode virar um filtro opaco.
 ### III. Avaliação Imparcial
 
 - Durante a avaliação pela comunidade, a identidade do autor da ideia NÃO DEVE ser exibida em
-  nenhuma tela, resposta de API ou notificação acessível a outros usuários.
-- O autor só é revelado após o fim da avaliação ou quando a ideia é levada à gestão.
+  nenhuma tela, resposta de API ou notificação acessível a outros usuários, inclusive aos que têm
+  o perfil Gestão.
+- Única exceção: membros do Laboratório de Inovação PODEM ver a identidade do autor durante a
+  avaliação, para apoiar a curadoria. Eles NÃO DEVEM divulgá-la pelo sistema a outros usuários.
+- O autor é revelado na primeira vez em que a avaliação é encerrada, inclusive quando a ideia é
+  levada à gestão ou priorizada. Uma vez revelado, o autor DEVE permanecer visível, mesmo que a
+  votação seja reaberta.
 - Quem avalia e quem comenta é identificado pelo nome.
 
 **Justificativa**: a ideia deve ser julgada pelo conteúdo, não por quem a propôs. Identificar
-avaliadores e comentaristas mantém a discussão responsável.
+avaliadores e comentaristas mantém a discussão responsável. O Laboratório precisa saber quem é
+o autor para fazer a curadoria e não vota as ideias. Por isso a exceção não compromete a
+imparcialidade da comunidade nem a da Gestão. Ocultar de novo um autor já revelado não
+restauraria o anonimato e só criaria uma falsa sensação de sigilo.
 
 ### IV. Pouco Atrito e Acessibilidade
 
@@ -137,7 +152,8 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
 - Nas tarefas, os testes DEVEM vir antes da implementação correspondente (Princípio I).
 - Uma mudança só pode ser integrada com todos os testes passando.
 - Toda revisão de código DEVE verificar, no mínimo:
-  - anonimato do autor durante a avaliação (Princípio III);
+  - anonimato do autor durante a avaliação, incluindo a exceção restrita ao Laboratório e a
+    permanência da revelação após reabertura (Princípio III);
   - dados enviados à IA e tratamento de anexos (Princípio V);
   - acessibilidade das telas novas ou alteradas (Princípio IV).
 
@@ -153,4 +169,4 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
 - Planos e revisões DEVEM verificar a conformidade com estes princípios.
 - Qualquer complexidade extra DEVE ser justificada.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16
+**Version**: 1.2.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-16
