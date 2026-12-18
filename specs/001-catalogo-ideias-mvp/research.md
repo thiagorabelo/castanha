@@ -1,0 +1,455 @@
+# Research: Catálogo de Ideias de Inovação do TRE-PI — MVP
+
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17 | **Plano**: [plan.md](./plan.md)
+
+Este documento resolve as incógnitas do Contexto Técnico do plano. Cada decisão segue o formato
+Decisão / Justificativa / Alternativas consideradas. As versões das tecnologias vêm das
+Restrições Técnicas da constituição e não são rediscutidas aqui.
+
+---
+
+## R1. Busca por texto no catálogo (FR-051, SC-009)
+
+**Decisão**: full-text search nativo do PostgreSQL 18, sem Elasticsearch nem outro serviço de
+busca (decisão do solicitante em 2026-12-17).
+
+- **Configuração de busca própria** `pt_unaccent`, criada por migração:
+  ```sql
+  CREATE EXTENSION IF NOT EXISTS unaccent;
+  CREATE TEXT SEARCH CONFIGURATION pt_unaccent (COPY = portuguese);
+  ALTER TEXT SEARCH CONFIGURATION pt_unaccent
+    ALTER MAPPING FOR hword, hword_part, word WITH unaccent, portuguese_stem;
+  ```
+  O `unaccent` roda antes do stemmer de português, no documento e na consulta. Por isso
+  "inovacao", "Inovação" e "INOVAÇÕES" caem no mesmo lexema. Isso atende ao requisito de ignorar
+  maiúsculas, minúsculas e acentos.
+- **Coluna gerada e indexada** em `Idea`:
+  `search_vector = setweight(to_tsvector('pt_unaccent', coalesce(title,'')), 'A') ||
+  setweight(to_tsvector('pt_unaccent', coalesce(description,'')), 'B')`.
+  Ela é declarada no Django como `GeneratedField(..., output_field=SearchVectorField(),
+  db_persist=True)` e tem um índice `GinIndex`. `to_tsvector(regconfig, text)` é `IMMUTABLE`,
+  então pode ser usado numa coluna gerada. O banco mantém o vetor sozinho, sem trigger nem
+  código em `save()`.
+  - *Plano B*: se o compilador de expressões do Django recusar o `SearchVector` dentro de
+    `GeneratedField`, a coluna é criada por `RunSQL` (`ADD COLUMN ... GENERATED ALWAYS AS (...)
+    STORED`) e mapeada como `SearchVectorField(editable=False)`. Um teste de migração cobre esse
+    ponto.
+- **Consulta**: o texto do usuário é normalizado no backend. Ele é dividido em palavras, os
+  caracteres especiais do `tsquery` são descartados e cada palavra vira um prefixo (`termo:*`),
+  com as palavras unidas por AND. Depois ele é aplicado com
+  `to_tsquery('pt_unaccent', ...)` e `search_vector @@ query`. Usar prefixo permite achar
+  "inovação" ao digitar "inova". A entrada nunca é interpolada em SQL; ela vai como parâmetro.
+  - Se a consulta virar vazia (por exemplo, só stopwords como "de"), o resultado é vazio e a
+    tela informa que nada foi encontrado.
+- **Ordenação**: a busca é só um filtro. A ordem continua sendo a escolhida pelo usuário
+  (avaliação ou data de publicação, FR-052). Ordenar por relevância (`ts_rank`) não está na
+  spec e fica fora do MVP (YAGNI). Os pesos A/B já preparam esse uso futuro sem migração.
+- **Anonimato**: o vetor contém **apenas** título e descrição. Nome do autor, comentários e
+  nomes de anexos nunca entram no índice. Assim, buscar o nome de alguém não pode revelar a
+  autoria de uma ideia "Em avaliação" (FR-060, SC-006). Um teste de anonimato verifica isso.
+
+**Justificativa**:
+
+- Atende a SC-009 com folga: com 5.000 ideias (no máximo cerca de 10 mil caracteres cada), uma
+  consulta GIN leva milissegundos.
+- Não acrescenta nenhum serviço novo (Princípio VI). O índice é atualizado na mesma transação
+  que grava a ideia, então nunca há resultado desatualizado nem fila de sincronização.
+- Stemming em português ("ideias" acha "ideia") e insensibilidade a acentos vêm do próprio
+  PostgreSQL.
+
+**Limitação aceita**: a busca encontra palavras (e prefixos de palavras), não trechos no meio
+de uma palavra. Por exemplo, "ção" não acha "inovação". Para um catálogo de ideias isso é o
+comportamento esperado de "contém o termo" (cenário 1 da US4). Se for preciso, `pg_trgm` pode
+ser acrescentado depois, também sem serviço novo.
+
+**Alternativas consideradas**:
+
+- *Elasticsearch/OpenSearch*: descartado pelo solicitante. Também seria um serviço a mais para
+  operar e sincronizar, desproporcional a 5.000 documentos.
+- *`icontains` + `unaccent` (`ILIKE '%termo%'`)*: é simples, mas não usa índice (varredura
+  completa), não faz stemming e escala mal. Seria aceitável para 5.000 linhas, mas o FTS custa
+  praticamente o mesmo e é melhor.
+- *`pg_trgm` como mecanismo principal*: é bom para trechos e erros de digitação, mas não faz
+  stemming em português e gera falsos positivos. Fica como complemento futuro.
+- *Trigger `tsvector_update_trigger`*: funciona, mas a coluna gerada é declarativa e dispensa
+  código de trigger.
+- *`websearch_to_tsquery`*: aceita sintaxe de usuário (aspas, `-`), mas não faz busca por
+  prefixo. A busca por prefixo é mais útil a quem digita o começo de uma palavra.
+
+---
+
+## R2. Autenticação com Keycloak (FR-001, FR-002)
+
+**Decisão**: o backend é um cliente OIDC *confidential* do realm TRE-PI, com
+**`mozilla-django-oidc`** (Authorization Code Flow). Depois do login, a sessão é do Django:
+cookie `HttpOnly`, `Secure`, `SameSite=Lax`, com proteção CSRF. O Angular é servido na mesma
+origem que a API e não manipula tokens. A API Ninja usa autenticação por sessão com CSRF.
+
+- No primeiro acesso, o sistema cria o `User` só com `sub` (identificador), nome e e-mail
+  (FR-002), e não grava outras *claims*.
+- Os perfis Laboratório e Gestão ficam **no banco da aplicação**, não no Keycloak, porque são
+  concedidos dentro do sistema (FR-004, FR-005). Eles são lidos do banco a cada requisição, o
+  que garante a revogação "a partir da próxima ação".
+- Os membros iniciais do Laboratório (FR-006) vêm da variável `LAB_INITIAL_MEMBERS` (lista de
+  `preferred_username`). O perfil é aplicado **somente quando o usuário é criado** (primeiro
+  acesso), com registro em `RoleGrant` e responsável "sistema". Assim, quem for removido depois
+  não volta ao Laboratório ao entrar de novo.
+
+**Justificativa**: não há tokens no navegador (menos superfície para XSS roubar credenciais),
+o fluxo é o padrão do Django e não há validação de JWT a cada chamada.
+
+**Alternativas consideradas**:
+
+- *SPA com PKCE (`keycloak-angular`) + API validando bearer JWT*: popular, mas expõe tokens ao
+  JavaScript e exige renovação de token no front e validação de JWKS no back. Não traz
+  vantagem para um sistema de mesma origem.
+- *`django-allauth`*: é mais amplo do que o necessário (cadastro local, vários provedores),
+  contrariando o YAGNI.
+
+**Premissa registrada**: só é possível conceder perfil a quem já entrou no sistema ao menos uma
+vez, pois antes disso o usuário não existe localmente. A tela de concessão informa isso.
+
+---
+
+## R3. Tarefas assíncronas e e-mail (FR-015, FR-018, FR-091, SC-004, SC-005)
+
+**Decisão**: **Celery + Redis**, para duas tarefas assíncronas reais: avaliação por IA e envio
+de e-mail. O **Celery beat** reenvia e-mails pendentes e recupera avaliações travadas.
+
+- **E-mail com *outbox***: cada evento grava uma `Notification` (destinatário, motivo, assunto
+  e corpo já renderizados) **na mesma transação** da ação. `transaction.on_commit` enfileira o
+  envio. A tarefa tenta enviar com *retry* exponencial. Um *job* periódico (a cada minuto)
+  reenvia as pendentes ou que falharam (até N tentativas). Se o SMTP estiver fora, nenhuma ação
+  do usuário falha (FR-091).
+- **Anonimato no e-mail**: o corpo é renderizado no momento do evento a partir de *templates*
+  que recebem um contexto já filtrado pela política de anonimato (R7). Nenhum *template* de
+  e-mail enviado a terceiros recebe o objeto autor.
+- **Dev/testes**: Mailpit no Docker Compose. Nos testes automatizados, o backend de e-mail em
+  memória do Django.
+
+**Justificativa**: há assincronia real (a IA pode levar minutos; o SMTP pode cair), e o Celery
+está previsto na constituição. O *outbox* garante que nenhum e-mail se perde quando o
+Redis ou o SMTP falham.
+
+**Alternativas consideradas**: *threads ou `asyncio` no processo web* (perde trabalho em
+reinício, sem *retry*); *django-q / Dramatiq* (fora das Restrições Técnicas); *Celery sem
+outbox* (perde a notificação se o Redis estiver fora no momento do commit).
+
+---
+
+## R4. Integração com a IA via LiteLLM (FR-015 a FR-020, FR-027, Princípio II, Princípio V)
+
+**Decisão**: o framework Python **Agno** (`agno`, versão fixada no `uv.lock`; a mais recente
+no PyPI em 2026-12-17 é a 3.3.4, de 14/12/2026) é a camada de acesso ao modelo. Ele se conecta
+**exclusivamente** à API interna do LiteLLM do TRE pelo endpoint compatível com a OpenAI.
+
+- **Classe de modelo**: `from agno.models.litellm import LiteLLMOpenAI`, uma subclasse de
+  `OpenAILike` feita para o proxy do LiteLLM. Ela recebe `id=AI_MODEL`,
+  `base_url=LITELLM_BASE_URL` e `api_key=LITELLM_API_KEY`, todos vindos de variáveis de
+  ambiente e **sempre passados explicitamente**. A classe genérica
+  `agno.models.openai.like.OpenAILike` fica como reserva, caso a classe específica deixe de
+  servir. Por baixo, as duas usam o pacote `openai` como cliente HTTP, então ele entra como
+  dependência transitiva. Fontes:
+  docs.agno.com/integrations/models/gateways/litellm-openai/overview e
+  docs.agno.com/models/openai-like.
+- **Agente sem estado**: cada avaliação cria um `Agent` novo e o descarta ao fim. O módulo
+  `ai_evaluation/client.py` é o único lugar que instancia o Agno.
+- **Saída estruturada**: o agente recebe `output_schema=AIEvaluationResult`, um modelo
+  Pydantic com o schema de [contracts/ai-evaluation.md](./contracts/ai-evaluation.md).
+  - Se o modelo configurado suportar saída imposta pelo modelo, usa-se
+    `structured_outputs=True`. Se não suportar, usa-se `use_json_mode=True`. A escolha vem da
+    variável `AI_STRUCTURED_OUTPUTS`.
+  - O resultado chega em `run_output.content`. A própria documentação avisa que, quando o
+    *parse* falha, `content` pode vir como texto. Por isso, o código só aceita o resultado se
+    `isinstance(content, AIEvaluationResult)`; caso contrário, a avaliação vira `FAILED`.
+  - A validação Pydantic das notas (inteiras de 0 a 5) e das sugestões (não vazias) é feita
+    sempre, mesmo que o servidor diga respeitar o schema. Qualquer desvio vira `FAILED`
+    (FR-027, Edge Case "resposta inválida").
+  - Fontes: docs.agno.com/input-output/structured-output/agent e
+    docs.agno.com/reference/agents/agent.
+- **Entrada mínima** (FR-017): o conteúdo enviado é montado por **uma única função**,
+  `build_ai_payload(idea)`, que só lê `title`, `description` e os anexos. O cliente Agno
+  recebe o resultado dessa função e não tem acesso a nenhum objeto `User` nem à ideia
+  completa. Um teste de contrato inspeciona o que chega ao `ai-stub` e garante que não há nome,
+  e-mail, `sub`, votos nem comentários (SC-007).
+- **Anexos para a IA**:
+  - PDF: texto extraído com `pypdf`, limitado a N caracteres.
+  - Imagem: enviada como imagem pelos recursos de mídia do `Agent.run` (a API exata será
+    confirmada na implementação), **somente se** `AI_SUPPORTS_VISION=true`. Caso contrário, é
+    listada como não considerada.
+  - Vídeo: sempre listado como não considerado.
+  - A lista vai em `skipped_attachments` e aparece ao autor.
+- **Controle de concorrência** (FR-019): um índice único parcial garante no máximo uma
+  avaliação `pending`/`running` por ideia. Um pedido repetido retorna a avaliação em andamento.
+- **Versão da ideia** (FR-020): `Idea.content_version` é incrementado a cada edição de título,
+  descrição ou anexos. A avaliação guarda a versão avaliada, e a interface a mostra como
+  "referente a uma versão anterior" quando as versões diferem.
+- **Resiliência: o Celery é o único dono das novas tentativas**.
+  - A fila, as novas tentativas com *backoff* e a recuperação de avaliações travadas ficam no
+    Celery: a tarefa com `autoretry_for` e o *job* periódico que recoloca na fila avaliações
+    `pending` antigas (IA que volta a funcionar, cenário 5 da US1).
+  - Para não multiplicar tentativas (Celery × Agno × SDK), o Agno faz **uma única chamada por
+    execução da tarefa**:
+    - no modelo, `retries=0` (o padrão);
+    - no `Agent`, `retries=0` (o padrão; esse parâmetro repete a execução inteira);
+    - no cliente `openai` subjacente, `max_retries=0`, passado explicitamente. O padrão
+      documentado é `None`, que deixa a decisão ao SDK, e o SDK faz novas tentativas por
+      conta própria.
+  - O *timeout* por chamada vem de `AI_TIMEOUT_SECONDS`.
+  - Um teste unitário verifica esses três valores no agente montado.
+  - Fonte: docs.agno.com/models/overview e
+    docs.agno.com/models/providers/native/openai/completion/overview. A documentação não
+    confirma qual é o comportamento do SDK quando o valor é `None`. Por isso o zero é explícito.
+
+**Cuidados de LGPD e das Restrições Técnicas** (cada item tem um teste unitário sobre o agente
+montado):
+
+1. **Só o LiteLLM**: o agente **sempre** recebe `model=LiteLLMOpenAI(...)`. Sem modelo, o Agno
+   cai num modelo padrão da OpenAI: `OpenAIResponses` com `gpt-5.4`, conforme
+   docs.agno.com/faq/default-model. Isso violaria a restrição "nunca chamar provedores externos
+   diretamente".
+   - Os testes verificam a classe do modelo e que `base_url == LITELLM_BASE_URL`.
+   - A variável `OPENAI_API_KEY` não é definida em nenhum contêiner da aplicação. Assim, um
+     eventual uso do modelo padrão falharia em vez de chamar a OpenAI.
+2. **Sem memória, sessões ou base de conhecimento**: o agente é criado sem `db`,
+   `memory_manager`, `knowledge` e `learning`. Também ficam desligados
+   `enable_agentic_memory`, `update_memory_on_run`, `enable_session_summaries`,
+   `add_history_to_context` e `add_knowledge_to_context`. Todos já são desligados por padrão
+   (docs.agno.com/reference/agents/agent), mas o código os fixa explicitamente para que uma
+   mudança de padrão numa versão futura não os ligue sem aviso. Nenhum conteúdo de ideia fica
+   guardado pelo Agno, e o único registro da avaliação é o `AIEvaluation` no banco.
+3. **Telemetria desligada**: a variável `AGNO_TELEMETRY=false` é definida em todas as imagens
+   que rodam o Agno (backend e worker). Ela desliga a telemetria de agentes, *teams* e
+   *workflows* (docs.agno.com/faq/environment-variables). Além disso, o agente é criado com
+   `telemetry=False` (parâmetro do `Agent`, padrão `True`). O AgentOS e as *evals* do Agno não
+   são usados.
+4. **Atualização do Agno**: a versão é fixada no `uv.lock`. Toda atualização revisa as notas de
+   versão para verificar modelo padrão, telemetria e memória, e roda os testes dos itens 1 a 3.
+
+**Justificativa**:
+
+- **Expansão a outros tribunais**: isso ainda não foi discutido formalmente, mas o projeto pode
+  virar uma colaboração com outros tribunais. Com o Agno como camada de acesso aos modelos,
+  trocar de modelo ou de provedor (por exemplo, num tribunal com outra infraestrutura de IA)
+  passa a ser uma questão de configurar outra classe de modelo, sem reescrever a integração.
+  `build_ai_payload`, o schema Pydantic, os *prompts* e o tratamento de falhas continuam iguais.
+- **Recursos prontos**: o Agno já oferece saída estruturada com Pydantic e suporte a mídia
+  (imagens), que de outra forma seriam código próprio.
+- **Custo (Princípio VI)**: o Agno é uma dependência maior que o SDK `openai`. O plano usa só o
+  `Agent` com um modelo, sem *tools*, memória, *teams*, *workflows* nem AgentOS. A troca é
+  aceita pela portabilidade acima.
+
+**Limite constitucional**: hoje a constituição obriga a usar **somente** a API interna do
+LiteLLM do TRE. Usar provedores fora do LiteLLM, como no cenário de outro tribunal, exigiria
+uma **emenda à constituição** antes de qualquer mudança de configuração. Este plano continua
+restrito ao LiteLLM. A portabilidade do Agno é uma preparação, não uma autorização.
+
+**Alternativas consideradas**:
+
+- *SDK `openai` direto contra o LiteLLM*: era a decisão anterior. É mais enxuto e também cobre
+  *timeouts* e saída estruturada, mas amarra o código ao formato da OpenAI. Trocar de provedor
+  exigiria reescrever o cliente.
+- *`httpx` direto*: menos dependências, mas exige código próprio de *retry*, parsing e mídia, e
+  tem a mesma falta de portabilidade.
+- *Biblioteca `litellm` no backend*: dispensável, porque o proxy já é o LiteLLM. Seria uma
+  dependência grande, e chamar provedores a partir do backend esbarra na mesma restrição
+  constitucional.
+
+---
+
+## R5. Anexos: validação, limpeza e entrega (FR-012 a FR-014, FR-028, FR-029, Princípio V)
+
+**Decisão**:
+
+- **Detecção do tipo pelo conteúdo**: `python-magic` (libmagic) sobre os primeiros bytes do
+  arquivo, com uma lista de tipos permitidos: `application/pdf`, `image/jpeg`, `image/png`,
+  `image/webp`, `video/mp4`, `video/webm`, `video/quicktime`. A extensão e o `Content-Type`
+  enviados são ignorados. SVG (XML com script), HTML e qualquer outro tipo são recusados.
+  Também se exige que o arquivo abra no parser do seu tipo (Pillow para imagem, pikepdf para
+  PDF).
+- **Limites** (FR-013): 5 anexos por ideia, 20 MB por PDF ou imagem e 200 MB por vídeo,
+  configuráveis por variáveis de ambiente e expostos à interface por `GET /api/v1/config`.
+  O limite também é aplicado no proxy e no Django (`DATA_UPLOAD_MAX_MEMORY_SIZE` e
+  `FILE_UPLOAD_MAX_MEMORY_SIZE`, com arquivos grandes gravados em disco temporário).
+- **Remoção de metadados** (FR-028), feita **no recebimento, antes de gravar**. Só a versão
+  limpa é armazenada, então nunca existe uma cópia com metadados.
+  - Imagens: Pillow aplica a orientação EXIF e regrava a imagem sem EXIF, XMP, ICC de texto nem
+    GPS.
+  - PDF: `pikepdf` remove o `/Info` (Author, Creator, Producer...), os metadados XMP e os
+    anexos embutidos e JavaScript (`/Names/EmbeddedFiles` e `/JavaScript`, `/OpenAction`).
+  - Vídeo: não é limpo. A interface avisa o autor no envio.
+- **Nomes** (FR-029): a chave no object storage é aleatória (`attachments/<uuid4>`), sem o nome
+  original. O nome de exibição a terceiros é `anexo-<8 hex aleatórios>.<ext do tipo
+  verificado>`. O nome original fica só no banco e é serializado apenas para o autor e o
+  Laboratório.
+- **Armazenamento**: `django-storages` (backend S3 com `boto3`) contra o `pgsty/silo`. O
+  bucket é privado.
+- **Entrega** (FR-014): pelo endpoint do backend
+  `GET /api/v1/attachments/{id}/download`, que verifica permissão (ideia visível ao usuário) e
+  transmite o objeto do S3 em *streaming*, repassando `Range` (necessário para tocar vídeo).
+  Os cabeçalhos são sempre `Content-Disposition: attachment; filename="<nome conforme quem
+  pede>"`, `Content-Type` = tipo verificado, `X-Content-Type-Options: nosniff`,
+  `Content-Security-Policy: default-src 'none'; sandbox` e `Cache-Control: private`. Tags
+  `<img>` e `<video>` exibem o conteúdo normalmente, mas abrir o link nunca renderiza o
+  arquivo como página.
+
+**Justificativa**: o *proxy* pelo backend é o único jeito de aplicar a regra de nome por
+usuário (FR-029), a permissão (rascunho e ideia ocultada) e os cabeçalhos de segurança. Uma URL
+pré-assinada não permite `nosniff` nem CSP por requisição. O volume esperado (uso interno,
+poucos vídeos) cabe no processo web. Se pesar, um passo futuro pode delegar ao proxy com
+`X-Accel-Redirect` sem mudar o contrato.
+
+**Alternativas consideradas**: *biblioteca `filetype`* (pura Python, mas detecta pior conteúdo
+textual como HTML); *URLs pré-assinadas* (ver acima); *ExifTool* (binário externo; Pillow e
+pikepdf bastam para PDF e imagem); *limpar só no download* (manteria uma cópia com metadados
+no storage).
+
+---
+
+## R6. Ciclo de vida, reversão e auditoria (FR-070 a FR-079, FR-086 a FR-088)
+
+**Decisão**: uma máquina de estados em Python puro, num serviço de domínio
+(`ideas/services/lifecycle.py`). Ela tem uma tabela de transições por papel
+(`AUTHOR: {DRAFT→IN_REVIEW}`, `LAB: {...FR-071}`, `MANAGEMENT: {IN_REVIEW|REVIEW_CLOSED|
+SENT_TO_MANAGEMENT → PRIORITIZED}`). Toda mudança passa por `transition(idea, to, actor,
+role)`, que, numa única transação com `select_for_update` na ideia:
+
+1. valida a transição e o papel;
+2. ao sair de "Em avaliação", marca `author_revealed=True` (e `revealed_at`), que nunca volta a
+   `False` (FR-061);
+3. grava um `StatusChange` (de, para, ator, papel, `actor_is_author`, data);
+4. gera as `Notification` (autor; Laboratório quando o papel é Gestão, FR-073).
+
+**Reversão** (FR-088): o serviço `revert(idea, actor, justification)` procura a mudança mais
+recente **efetiva**, ou seja, que não é uma reversão e não foi revertida. Se ela for a
+publicação (Rascunho → Em avaliação), a ação é recusada. Caso contrário, grava um novo
+`StatusChange` com `is_revert=True`, `reverts=<mudança>`, a justificativa obrigatória e o
+destino = `from_status` da mudança revertida. Repetir a ação volta um status de cada vez.
+Voltar a "Em avaliação" reabre a votação, mas `author_revealed` continua `True`.
+
+**Justificativa**: o ciclo é pequeno e fixo. Uma tabela explícita é legível, fácil de testar
+exaustivamente (todas as combinações de status × papel) e não precisa de biblioteca.
+
+**Alternativas consideradas**: *`django-fsm`/`viewflow`* (dependência para cerca de dez
+transições; a biblioteca está em manutenção reduzida); *reversão por "status anterior" gravado
+na ideia* (não suporta desfazer várias vezes).
+
+---
+
+## R7. Política de anonimato aplicada em um só lugar (Princípio III, FR-060, FR-061, FR-085, SC-006)
+
+**Decisão**:
+
+- Uma função de política, `can_see_author(user, idea) -> bool`:
+  `idea.author_id == user.id or user.is_lab or idea.author_revealed`.
+- **Nenhum schema de saída expõe `author` diretamente.** Os schemas Ninja de ideia têm o campo
+  `author: AuthorOut | None`, resolvido por um *resolver* que chama a política com o usuário da
+  requisição. A mesma regra vale para o `original_name` do anexo
+  (`can_see_original_filename = autor ou Laboratório`), para a avaliação da IA
+  (`autor, Laboratório, ou Gestão no painel`) e para o contexto dos *templates* de e-mail.
+- Não há no payload nenhum dado que permita **inferir** o autor: o JSON não leva `author_id`,
+  `is_mine` vai só ao próprio autor, a lista de avaliadores não marca o autor (ele não vota),
+  comentários do autor não têm marcação (FR-042) e o índice de busca não contém o autor (R1).
+- **Suíte de testes de anonimato** (`backend/tests/anonymity/`): para cada endpoint que devolve
+  dados de ideia (catálogo, busca, detalhe, comentários, avaliadores, painel, download de
+  anexo) e para cada e-mail, ela cria uma ideia "Em avaliação" de um autor com nome e e-mail
+  únicos e verifica, como servidor comum e como Gestão sem Laboratório, que nem o nome, nem o
+  e-mail, nem o `sub`, nem o id do autor aparecem em lugar algum da resposta serializada
+  (busca na string). Isso cobre SC-006 e serve de portão de revisão.
+
+**Justificativa**: centralizar a regra torna a revisão exigida pela constituição verificável:
+basta conferir a política, os *resolvers* e a suíte.
+
+---
+
+## R8. Média, contagem e ordenação por avaliação (FR-034, FR-052, FR-081, SC-002)
+
+**Decisão**: campos desnormalizados em `Idea`: `vote_count` e `vote_sum`. Eles são atualizados
+no mesmo serviço e transação do voto (`select_for_update` na ideia; o voto é *upsert* por
+`unique(user, idea)`). A média é `vote_sum / vote_count`, arredondada a uma casa na
+serialização. A ordenação por avaliação usa `ORDER BY (vote_sum::numeric / NULLIF(vote_count,0))
+DESC NULLS LAST, vote_count DESC, published_at DESC`, com índice de expressão.
+
+**Justificativa**: a ordenação por média é a mais usada (catálogo e painel). Com a média na
+linha, a consulta não precisa de `GROUP BY` sobre votos. A atualização transacional evita
+divergência. `select_for_update` serializa votos concorrentes na mesma ideia, o que é
+aceitável no volume esperado.
+
+**Alternativas consideradas**: *agregar com `annotate(Avg, Count)` a cada listagem* (correto e
+simples, mas junta todos os votos em cada página; viável em 5.000 ideias, porém sem índice para
+ordenar); *view materializada* (atualização assíncrona, resultado defasado, contraria SC-002).
+
+**Verificação**: um teste de integração recalcula `vote_sum`/`vote_count` a partir de `Vote` e
+compara com os campos desnormalizados depois de sequências de votos e trocas.
+
+---
+
+## R9. Frontend (Princípio IV, FR-092, FR-093, SC-010)
+
+**Decisão**:
+
+- **Angular 22** (a versão LTS em dez/2026, conforme a política de suporte do Angular;
+  confirmar no início da implementação), com componentes *standalone*, *signals*, *router* com
+  *guards* por perfil (a fonte da verdade é sempre o backend) e `HttpClient` com
+  `withXsrfConfiguration` lendo o cookie CSRF do Django.
+- **Tailwind CSS** para o estilo. Nenhuma biblioteca de componentes: os poucos componentes
+  interativos (estrelas, diálogo de confirmação, *upload*) são próprios, seguindo os padrões
+  ARIA do WAI-ARIA APG.
+- **Votação por estrelas acessível**: grupo de `radio` nativos (`role="radiogroup"`, rótulos
+  "1 estrela" a "5 estrelas"). Um clique ou seleção pelo teclado envia o voto imediatamente,
+  sem confirmação (FR-030). O resultado é anunciado por `aria-live="polite"`.
+- **Testes**: Vitest (o *runner* padrão do Angular CLI) para unidades e componentes; Playwright
+  para as jornadas ponta a ponta; `@axe-core/playwright` em cada tela para as verificações
+  automáticas de acessibilidade (base para eMAG/SC-010), complementadas por um roteiro manual
+  de teclado e leitor de tela em [quickstart.md](./quickstart.md).
+- **Entrega**: build estático servido por um contêiner `nginx`, que também faz proxy de `/api`,
+  `/oidc` e `/admin` para o Django. Assim, front e back ficam na mesma origem (cookies de sessão
+  e CSRF sem CORS).
+
+**Alternativas consideradas**: *Angular Material/PrimeNG* (camada visual a mais, conflita com
+Tailwind; a acessibilidade de bibliotecas genéricas ainda precisa ser validada para o eMAG);
+*servir o build pelo Django/WhiteNoise* (mistura responsabilidades e acopla o deploy do front
+ao do back).
+
+---
+
+## R10. Testes, ambiente e estrutura (Princípio I, Restrições Técnicas)
+
+**Decisão**:
+
+- **Backend**: `pytest` + `pytest-django` + `factory_boy`. As camadas de teste são: `unit`
+  (política de anonimato, máquina de estados, montagem do payload da IA, detecção de tipo),
+  `integration` (serviços com banco real PostgreSQL 18, busca FTS, outbox), `contract` (schemas
+  da API contra [contracts/api.md](./contracts/api.md), usando o OpenAPI gerado pelo Ninja) e
+  `anonymity` (R7). A IA é substituída por um servidor falso (stub HTTP) nos testes. O S3 usa o
+  próprio Silo do Compose.
+- **Gerência de dependências Python**: `uv` com `pyproject.toml` e `uv.lock`.
+- **Docker Compose** com todos os serviços: `backend`, `worker` (Celery), `beat`, `frontend`
+  (nginx), `db` (postgres:18), `redis`, `silo` + `mc` (cria o bucket), `keycloak` (24.0.4, com
+  realm TRE-PI de desenvolvimento importado), `mailpit` e `ai-stub` (só em dev/testes). Os
+  testes rodam com `docker compose run --rm backend pytest`.
+- **Configuração**: tudo por variáveis de ambiente (`django-environ`), sem nada exclusivo do
+  Compose, como exige a constituição para o OpenShift futuro.
+- **Registros de arquitetura**: ADRs curtos em `docs/adr/`. Os primeiros são a busca em
+  PostgreSQL FTS (R1), a sessão OIDC no backend (R2), a entrega de anexos via backend (R5), a
+  política de anonimato centralizada (R7) e o Agno como camada de acesso ao LiteLLM (R4).
+
+---
+
+## Resumo das dependências novas (Princípio VI)
+
+| Dependência | Uso | Por que não algo mais simples |
+|-------------|-----|-------------------------------|
+| `mozilla-django-oidc` | Login OIDC com Keycloak | Implementar OIDC à mão é arriscado; é a biblioteca mais enxuta para Django |
+| `celery[redis]` | IA e e-mail assíncronos | Previsto na constituição; há assincronia real |
+| `django-storages[s3]` / `boto3` | Anexos no Silo (S3) | Padrão do ecossistema Django para S3 |
+| `python-magic` | Tipo pelo conteúdo | Exigência do Princípio V; libmagic é a referência |
+| `Pillow` | Validar e limpar imagens | Já é a biblioteca de imagem padrão do Python |
+| `pikepdf` | Validar e limpar PDF | Remove metadados, JS e anexos embutidos com segurança |
+| `pypdf` | Extrair texto de PDF para a IA | Leve, pura Python |
+| `agno` | Acesso ao modelo via LiteLLM (traz `openai` como dependência transitiva) | Portabilidade de modelo e provedor sem reescrever a integração (possível colaboração com outros tribunais); saída estruturada com Pydantic e mídia prontas. Uso restrito a `Agent` + `LiteLLMOpenAI`, sem memória, armazenamento, conhecimento nem telemetria (R4) |
+| `django-environ` | Configuração por ambiente | Pequena; evita código de *parsing* próprio |
+| nginx (contêiner) | Servir o Angular e fazer proxy na mesma origem | Necessário para servir o SPA; evita CORS |
+| Mailpit, ai-stub (só dev/teste) | Capturar e-mails; IA falsa | Testes determinísticos sem serviços reais |
+
+Nenhum serviço de busca foi acrescentado: a busca usa o PostgreSQL já exigido (R1).

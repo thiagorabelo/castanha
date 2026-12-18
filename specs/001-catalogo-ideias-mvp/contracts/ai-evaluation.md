@@ -1,0 +1,97 @@
+# Contrato da Avaliação por IA (LiteLLM)
+
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17
+
+Este contrato cobre a integração com a API interna do LiteLLM do TRE, que é compatível com a
+API da OpenAI (`POST {LITELLM_BASE_URL}/chat/completions`). O modelo vem de `AI_MODEL`. A
+decisão e os cuidados de LGPD estão em research R4.
+
+## Cliente
+
+- O acesso é feito pelo framework **Agno**, com um `Agent` sem estado criado a cada avaliação
+  em `ai_evaluation/client.py`, o único módulo que importa o Agno. O modelo é sempre
+  `agno.models.litellm.LiteLLMOpenAI(id=AI_MODEL, base_url=LITELLM_BASE_URL,
+  api_key=LITELLM_API_KEY)`, passado explicitamente. O agente nunca é criado sem modelo, porque
+  o Agno cairia no modelo padrão da OpenAI.
+- O agente não tem `db`, memória, resumos de sessão, histórico, `knowledge` nem *tools*.
+  Também é criado com `telemetry=False`, e `AGNO_TELEMETRY=false` fica no ambiente.
+- O agente faz **uma única chamada por execução**: `retries=0` no modelo e no `Agent`, e
+  `max_retries=0` no cliente `openai` subjacente. As novas tentativas são todas do Celery
+  (ver "Tratamento de falhas").
+- O cliente recebe apenas o resultado de `build_ai_payload` e devolve um `AIEvaluationResult`
+  ou uma falha classificada (transitória ou definitiva). Ele não acessa o banco nem objetos de
+  usuário.
+
+## Entrada (o que sai do sistema)
+
+O conteúdo é montado **exclusivamente** por `build_ai_payload(idea)`. Os campos permitidos são:
+
+| Origem | Como vai |
+|--------|----------|
+| `idea.title` | texto, na mensagem do usuário |
+| `idea.description` | texto, na mensagem do usuário |
+| Anexo PDF | texto extraído (`pypdf`), truncado em `AI_PDF_MAX_CHARS` (padrão 20.000), identificado só pelo `display_name` |
+| Anexo imagem | imagem (bytes da versão já sem metadados), entregue ao `Agent.run` pelos recursos de mídia do Agno, que a enviam como `image_url` base64; só se `AI_SUPPORTS_VISION=true` |
+| Anexo vídeo | não enviado; listado em `skipped_attachments` |
+
+**Proibido** (o teste de contrato falha se aparecer no payload serializado): nome, e-mail,
+`username`, `keycloak_sub` ou id de qualquer usuário; `original_name` de anexos; votos;
+comentários; status; datas (FR-017, SC-007).
+
+Mensagem de sistema (resumo; o texto final fica em `ai_evaluation/prompts.py` e é versionado):
+
+> Você avalia propostas de inovação de um tribunal eleitoral. Dê notas inteiras de 0 a 5 para
+> custo (5 = muito barato), viabilidade técnica (5 = muito viável) e execução (5 = executável
+> em pouco tempo), e escreva sugestões objetivas para melhorar a proposta. Responda somente no
+> formato JSON pedido, em português do Brasil.
+
+Parâmetros:
+
+- `output_schema=AIEvaluationResult` (Pydantic, equivalente ao schema abaixo), com
+  `structured_outputs=True` quando o modelo suporta saída imposta pelo modelo. Nos demais
+  casos, `use_json_mode=True`. A escolha vem de `AI_STRUCTURED_OUTPUTS`.
+- `temperature` baixa (configurável).
+- `timeout` de `AI_TIMEOUT_SECONDS` (padrão 120).
+
+## Saída esperada
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cost_score", "feasibility_score", "execution_score", "suggestions"],
+  "properties": {
+    "cost_score":        {"type": "integer", "minimum": 0, "maximum": 5},
+    "feasibility_score": {"type": "integer", "minimum": 0, "maximum": 5},
+    "execution_score":   {"type": "integer", "minimum": 0, "maximum": 5},
+    "suggestions":       {"type": "string", "minLength": 1, "maxLength": 5000}
+  }
+}
+```
+
+A resposta é validada com Pydantic **mesmo que o servidor diga respeitar o schema**. O
+resultado do Agno (`run_output.content`) só é aceito se for uma instância de
+`AIEvaluationResult`. Se o *parse* falhar e vier texto, a avaliação é tratada como resposta
+inválida.
+
+## Tratamento de falhas
+
+| Situação | Resultado |
+|----------|-----------|
+| Timeout, erro de rede, HTTP 429/5xx | Nova tentativa **da tarefa Celery** com *backoff* (até `AI_MAX_ATTEMPTS`, padrão 5); continua `PENDING`/`RUNNING`. O Agno e o SDK não repetem a chamada. |
+| Tentativas esgotadas | `FAILED`; o autor pode pedir de novo |
+| JSON inválido, campo faltando, nota fora de 0–5 | `FAILED` imediato (sem *retry*) |
+| HTTP 4xx (exceto 429) | `FAILED` imediato; registra `failure_reason` |
+| Avaliação `PENDING` há mais de `AI_STALE_MINUTES` | O *job* periódico a coloca de novo na fila |
+
+Em nenhum caso a falha afeta a ideia (status, visibilidade, ordem), conforme o Princípio II e
+FR-024.
+
+## Stub de desenvolvimento e testes
+
+O serviço `ai-stub` do Compose implementa `POST /chat/completions` e responde de forma
+determinística conforme marcadores no título (por exemplo, `[ai:fail]`, `[ai:invalid]`,
+`[ai:slow]`). Ele grava o último payload recebido em `GET /_last_request`, que os testes usam
+para verificar SC-007. Como o Agno usa o endpoint compatível com a OpenAI, o stub é o mesmo e precisa aceitar
+os dois modos de saída que o Agno envia: `response_format` com `json_schema` e o modo JSON.
+Os testes de integração do cliente rodam contra o stub, com o Agno real, sem *mocks* do Agno.

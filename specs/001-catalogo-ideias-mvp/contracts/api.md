@@ -1,0 +1,158 @@
+# Contrato da API HTTP — v1
+
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17
+
+A API é implementada com Django Ninja em `/api/v1`, com JSON em UTF-8. O OpenAPI gerado pelo
+Ninja (`/api/v1/openapi.json`) é a fonte executável deste contrato, e os testes de contrato
+comparam os dois.
+
+## Convenções
+
+- **Autenticação**: sessão Django obtida pelo fluxo OIDC (`/oidc/authenticate/` →
+  Keycloak → `/oidc/callback/`; `/oidc/logout/`). Todas as rotas `/api/v1/*` exigem sessão,
+  exceto `GET /api/v1/config`. Métodos de escrita exigem o cabeçalho `X-CSRFToken`.
+- **Erros**: `{"code": "<slug>", "message": "<texto pt-BR>"}`.
+  - `401` sem sessão.
+  - `403` sem perfil.
+  - `404` recurso inexistente **ou não visível** (um rascunho alheio responde 404, sem revelar
+    que existe).
+  - `409` regra de estado (por exemplo, `voting_closed`, `discussion_closed`,
+    `invalid_transition`, `evaluation_in_progress`, `last_lab_member`).
+  - `413` arquivo grande demais.
+  - `415` tipo de arquivo não permitido.
+  - `422` validação.
+- **Paginação**: `?limit=20&offset=0` (máx. 100). Resposta:
+  `{"items": [...], "count": <total>}`.
+- **Datas**: ISO 8601 com fuso.
+- **Anonimato**: os campos marcados com 🔒 seguem a política de research R7. Quando o usuário
+  não pode ver o dado, o campo vem `null`. Ele nunca é omitido de um jeito que permita inferir
+  alguma coisa, e nenhum outro campo (ids, flags) permite deduzir o valor.
+
+## Schemas
+
+```text
+AuthorOut        { id: uuid, name: str }
+IdeaSummaryOut   { id, title, status, published_at, average: float|null,
+                   vote_count: int, author: AuthorOut|null 🔒, is_hidden: bool* }
+IdeaDetailOut    IdeaSummaryOut + { description, attachments: AttachmentOut[],
+                   voting_open, discussion_open, editable**, my_vote: int|null,
+                   can_vote: bool, can_prioritize: bool, allowed_transitions: str[]***,
+                   can_revert: bool***, content_version** }
+AttachmentOut    { id, name: str 🔒(original p/ autor e Laboratório; display_name p/ os demais),
+                   kind: "PDF"|"IMAGE"|"VIDEO", mime_type, size_bytes,
+                   metadata_stripped: bool, download_url }
+AIEvaluationOut  { status: "PENDING"|"RUNNING"|"DONE"|"FAILED", cost_score, feasibility_score,
+                   execution_score, suggestions, skipped_attachments: str[],
+                   outdated: bool, requested_at, completed_at,
+                   disclaimer: "Avaliação gerada automaticamente por IA; é apenas uma orientação." }
+CommentOut       { id, parent_id: uuid|null, hidden: bool, author: AuthorOut|null,
+                   text: str|null, created_at, replies: CommentOut[] }
+VoterOut         { id, name }                     // nunca inclui estrelas
+StatusChangeOut  { from_status, to_status, actor: AuthorOut, actor_role, actor_is_author,
+                   is_revert, justification, created_at }
+UserOut          { id, name, email, is_lab, is_management }
+```
+
+`*` só para o Laboratório; para os demais é sempre `false`, porque ideias ocultas não lhes são
+entregues. `**` só para o autor (nos demais, `false`/`null`). `***` só para o Laboratório e a
+Gestão.
+
+## Endpoints
+
+### Sessão e configuração
+
+| Método e rota | Quem | Descrição |
+|---------------|------|-----------|
+| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[]}` |
+| `GET /me` | autenticado | `UserOut` do usuário atual |
+
+### Ideias (US1, US4)
+
+| Método e rota | Quem | Descrição / regras |
+|---------------|------|--------------------|
+| `GET /ideas` | autenticado | Catálogo (FR-050–053). Query: `q` (texto, máx. 200), `status` (um `IdeaStatus` ≠ DRAFT), `sort` = `rating` \| `published` (padrão `published`), `include_hidden` (só o Laboratório). Retorna `IdeaSummaryOut` paginado. Nunca inclui DRAFT. |
+| `POST /ideas` | autenticado | Cria um rascunho `{title, description}` → `201 IdeaDetailOut`. Enfileira a avaliação da IA (FR-011, FR-015). |
+| `GET /ideas/mine` | autenticado | Ideias do usuário em qualquer status, incluindo DRAFT e ocultas (FR-062). |
+| `GET /ideas/{id}` | conforme visibilidade | `IdeaDetailOut`. Rascunho: só o autor. Oculta: o autor e o Laboratório. |
+| `PATCH /ideas/{id}` | autor, DRAFT | `{title?, description?}`. Incrementa `content_version`. `409 not_editable` fora de DRAFT. |
+| `DELETE /ideas/{id}` | autor, DRAFT | `204` (FR-021). |
+| `POST /ideas/{id}/publish` | autor, DRAFT | → IN_REVIEW, `published_at` (FR-022). Funciona com a IA pendente ou indisponível. |
+
+**Busca (`q`)**: PostgreSQL FTS com a configuração `pt_unaccent` sobre título e descrição
+(research R1). Cada palavra é tratada como prefixo e as palavras são unidas por AND. A
+consulta ignora maiúsculas, minúsculas e acentos e usa stemming em português. Ela não procura no
+nome do autor, em comentários ou em anexos. A ordenação continua a de `sort`. Uma consulta que
+se reduz a vazio (só stopwords) retorna `items: []`.
+
+**Ordenação `rating`**: média desc (ideias sem votos por último), depois `vote_count` desc e
+`published_at` desc (FR-052).
+
+### Anexos (US1)
+
+| Método e rota | Quem | Descrição / regras |
+|---------------|------|--------------------|
+| `POST /ideas/{id}/attachments` | autor, DRAFT | `multipart/form-data` (`file`). Verifica o tipo pelo conteúdo, valida limites e remove metadados de PDF e imagem antes de gravar. `201 AttachmentOut`; `415 unsupported_type` (a mensagem lista os formatos aceitos); `413 file_too_large`; `409 too_many_attachments`. |
+| `DELETE /ideas/{id}/attachments/{aid}` | autor, DRAFT | `204`. |
+| `GET /attachments/{aid}/download` | quem vê a ideia | Streaming com suporte a `Range`. Cabeçalhos obrigatórios: `Content-Disposition: attachment; filename="<nome conforme quem pede>"`, `Content-Type: <tipo verificado>`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-store` (FR-014, FR-029). |
+
+### Avaliação da IA (US1, US5, US6)
+
+| Método e rota | Quem | Descrição / regras |
+|---------------|------|--------------------|
+| `GET /ideas/{id}/ai-evaluation` | autor, Laboratório | `AIEvaluationOut` ou `204` se nunca foi pedida. A Gestão vê as notas só pelo painel (FR-025). Os demais recebem `404`. |
+| `POST /ideas/{id}/ai-evaluation` | autor, DRAFT | Pede uma nova avaliação. `202 AIEvaluationOut`. Se já houver uma em andamento, retorna a existente com `200` (FR-019). |
+
+### Votos (US2)
+
+| Método e rota | Quem | Descrição / regras |
+|---------------|------|--------------------|
+| `PUT /ideas/{id}/vote` | autenticado | `{stars: 1..5}` → `200 {average, vote_count, my_vote}`. `409 voting_closed` (fora de IN_REVIEW); `403 author_cannot_vote`; `403 lab_cannot_vote` (FR-030–036). Idempotente. |
+| `GET /ideas/{id}/voters` | quem vê a ideia | `VoterOut[]` paginado, ordenado por nome. Nunca inclui as estrelas (FR-035). |
+
+### Comentários (US3)
+
+| Método e rota | Quem | Descrição / regras |
+|---------------|------|--------------------|
+| `GET /ideas/{id}/comments` | quem vê a ideia | Árvore de `CommentOut`, do mais antigo ao mais recente. Comentário oculto: `hidden: true`, `author: null`, `text: null` (exceto para o Laboratório). Respostas preservadas. |
+| `POST /ideas/{id}/comments` | autenticado | `{text, parent_id?}` → `201 CommentOut`. `409 discussion_closed` (FR-045). Gera notificações (FR-043, FR-044). |
+
+### Curadoria e moderação (US5, US6)
+
+| Método e rota | Quem | Descrição / regras |
+|---------------|------|--------------------|
+| `POST /ideas/{id}/transitions` | Laboratório, Gestão | `{to_status, as_role?: "LAB"\|"MANAGEMENT"}`. A confirmação é feita na interface (FR-072). `200 IdeaDetailOut`; `409 invalid_transition`; `403` se o papel não permite. |
+| `POST /ideas/{id}/transitions/revert` | Laboratório | `{justification}` (obrigatória, não vazia). `200`; `409 nothing_to_revert` (FR-088). |
+| `GET /ideas/{id}/status-history` | Laboratório | `StatusChangeOut[]`. |
+| `POST /ideas/{id}/hide` · `POST /ideas/{id}/restore` | Laboratório | `{justification}` obrigatória em `hide` (`422` sem ela) (FR-074, FR-075). |
+| `POST /comments/{cid}/hide` · `POST /comments/{cid}/restore` | Laboratório | Idem. |
+
+### Perfis (US5)
+
+| Método e rota | Quem | Descrição / regras |
+|---------------|------|--------------------|
+| `GET /users?q=` | Laboratório | Busca usuários já registrados por nome ou login (`unaccent` + `icontains`; tabela pequena). |
+| `GET /roles/lab` · `GET /roles/management` | Laboratório | Membros atuais (`UserOut[]`). |
+| `POST /roles/lab` · `POST /roles/management` | Laboratório | `{user_id}` → `201`. Registra um `RoleGrant`. |
+| `DELETE /roles/lab/{uid}` · `DELETE /roles/management/{uid}` | Laboratório | `204`; `409 last_lab_member` (FR-005). |
+
+### Painel da Gestão (US6)
+
+Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais recebem `403`.
+
+| Método e rota | Descrição |
+|---------------|-----------|
+| `GET /dashboard/ranking` | `IdeaSummaryOut` + `{ai: {cost_score, feasibility_score, execution_score}\|null, ai_disclaimer}` paginado, na ordem `rating`, só ideias publicadas e não ocultas (FR-081, FR-084). `author` 🔒 conforme FR-085. |
+| `GET /dashboard/status-counts` | `{<status>: int}` das ideias publicadas e não ocultas (FR-082). |
+| `GET /dashboard/participation?from=YYYY-MM-DD&to=YYYY-MM-DD` | Padrão: o ano corrente. `{ideas_published, votes, comments, distinct_participants}` (FR-083). Conta votos pela data da última alteração. |
+
+## Matriz de visibilidade do autor (🔒)
+
+| Quem pede ↓ / status da ideia → | IN_REVIEW, não revelado | IN_REVIEW, revelado (reaberta) | Demais status publicados |
+|---------------------------------|-------------------------|--------------------------------|--------------------------|
+| O próprio autor | vê | vê | vê |
+| Laboratório | vê | vê | vê |
+| Gestão (sem Laboratório) | **null** | vê | vê |
+| Servidor | **null** | vê | vê |
+
+Testes: `backend/tests/anonymity/` percorre todas as rotas acima e verifica que o nome, o
+e-mail, o `sub` e o id do autor nunca aparecem nas células **null** (SC-006).

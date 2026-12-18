@@ -1,0 +1,302 @@
+# Data Model: Catálogo de Ideias de Inovação do TRE-PI — MVP
+
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17 | **Plano**: [plan.md](./plan.md)
+
+Banco: PostgreSQL 18. Os nomes de tabelas e campos estão em inglês (constituição) e as
+descrições, em português. Toda chave primária pública é UUID, para não expor a contagem nem a
+ordem de criação. Os campos `created_at`/`updated_at` são omitidos quando óbvios.
+
+## Visão geral
+
+```text
+User 1───* Idea 1───* Attachment
+  │          │ 1───* AIEvaluation
+  │          │ 1───* Vote *───1 User
+  │          │ 1───* Comment *───1 User   (Comment.parent → Comment)
+  │          │ 1───* StatusChange *───1 User (actor)
+  │          │ 1───* ModerationAction (alvo: Idea ou Comment)
+  │          └ 1───* Notification *───1 User (recipient)
+  └ 1───* RoleGrant (subject, actor)
+```
+
+---
+
+## User (`accounts.User`)
+
+Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (FR-002).
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| keycloak_sub | varchar(255) | único, obrigatório; claim `sub` |
+| username | varchar(150) | único; `preferred_username` (usado em `LAB_INITIAL_MEMBERS`) |
+| full_name | varchar(255) | obrigatório; atualizado a cada login |
+| email | email | obrigatório; institucional; atualizado a cada login |
+| is_lab | bool | padrão `false`; perfil Laboratório |
+| is_management | bool | padrão `false`; perfil Gestão |
+| is_active | bool | padrão `true` |
+| date_joined, last_login | timestamptz | |
+
+- O sistema não guarda senha utilizável (`set_unusable_password`) nem outras claims (FR-002).
+- Perfil Servidor = todo usuário autenticado (implícito).
+- Invariante (FR-005): sempre existe pelo menos um `is_lab=true`. Ela é garantida pelo serviço
+  de remoção, com `select_for_update` sobre os membros do Laboratório.
+
+## RoleGrant (`accounts.RoleGrant`)
+
+Registro imutável de concessões e revogações (FR-004, FR-005, FR-006).
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| subject | FK User | quem recebe ou perde o perfil |
+| role | enum `LAB`, `MANAGEMENT` | |
+| action | enum `GRANT`, `REVOKE` | |
+| actor | FK User, nulo | nulo = sistema (membros iniciais, FR-006) |
+| created_at | timestamptz | |
+
+---
+
+## Idea (`ideas.Idea`)
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| author | FK User (PROTECT) | obrigatório; **nunca serializado diretamente** (ver política) |
+| title | varchar(150) | obrigatório, sem só espaços |
+| description | text | obrigatório; máx. 10.000 caracteres (validado no schema e por `CHECK`) |
+| status | enum (abaixo) | padrão `DRAFT` |
+| content_version | int | começa em 1; +1 a cada edição de título, descrição ou anexos |
+| published_at | timestamptz, nulo | preenchido ao publicar (FR-022) |
+| author_revealed | bool | padrão `false`; vira `true` na 1ª saída de `IN_REVIEW`; **nunca volta** (FR-061) |
+| revealed_at | timestamptz, nulo | |
+| is_hidden | bool | padrão `false`; moderação (FR-074) |
+| vote_count | int | padrão 0; desnormalizado (research R8) |
+| vote_sum | int | padrão 0; desnormalizado |
+| search_vector | tsvector **gerado** | `setweight(to_tsvector('pt_unaccent', title),'A') \|\| setweight(to_tsvector('pt_unaccent', description),'B')`; nunca contém dados do autor (research R1) |
+| created_at, updated_at | timestamptz | |
+
+**Status** (`IdeaStatus`): `DRAFT` (Rascunho), `IN_REVIEW` (Em avaliação), `REVIEW_CLOSED`
+(Avaliação encerrada), `SENT_TO_MANAGEMENT` (Levada à gestão), `PRIORITIZED` (Priorizada),
+`IN_EXECUTION` (Em execução), `IMPLEMENTED` (Implantada), `ARCHIVED` (Arquivada).
+
+**Índices**:
+
+- `GIN(search_vector)`: busca por texto (FR-051, SC-009).
+- `(status, is_hidden, published_at DESC)`: catálogo por data e filtro por status.
+- Expressão `((vote_sum::numeric / NULLIF(vote_count,0)) DESC NULLS LAST, vote_count DESC)`:
+  ordenação por avaliação.
+- `(author, created_at DESC)`: "minhas ideias" (FR-062).
+
+**Constraints**:
+
+- `CHECK (status = 'DRAFT') = (published_at IS NULL)`.
+- `CHECK (NOT author_revealed OR status <> 'DRAFT')`.
+- `CHECK (vote_count >= 0 AND vote_sum BETWEEN vote_count AND 5*vote_count)`.
+
+**Regras derivadas** (calculadas, não armazenadas):
+
+- `average = round(vote_sum / vote_count, 1)` ou nulo ("sem avaliações").
+- `voting_open = (status == IN_REVIEW)`.
+- `discussion_open = status in {IN_REVIEW, REVIEW_CLOSED, SENT_TO_MANAGEMENT, PRIORITIZED}`
+  (FR-045).
+- `editable = (status == DRAFT)` (FR-019, FR-023).
+- `in_catalog = status != DRAFT and not is_hidden` (FR-050).
+
+### Máquina de estados
+
+```text
+          AUTHOR                LAB                        LAB
+DRAFT ───────────▶ IN_REVIEW ─────────▶ REVIEW_CLOSED ─────────▶ SENT_TO_MANAGEMENT
+                       │  LAB (encerra)                 │ LAB          │ LAB
+                       └────────────────────────────────┼──────────────┘
+                                                        ▼               ▼
+                                                    ARCHIVED ◀──── (LAB, de REVIEW_CLOSED
+                                                                    ou SENT_TO_MANAGEMENT)
+SENT_TO_MANAGEMENT ──LAB──▶ PRIORITIZED ──LAB──▶ IN_EXECUTION ──LAB──▶ IMPLEMENTED
+
+MANAGEMENT: IN_REVIEW | REVIEW_CLOSED | SENT_TO_MANAGEMENT ──▶ PRIORITIZED
+```
+
+| De | Para | Papel | Efeitos |
+|----|------|-------|---------|
+| DRAFT | IN_REVIEW | AUTHOR | `published_at=now`; registra `StatusChange` (não reversível) |
+| IN_REVIEW | REVIEW_CLOSED | LAB | revela o autor; e-mail ao autor |
+| IN_REVIEW | SENT_TO_MANAGEMENT | LAB | encerra a votação e revela o autor no mesmo ato |
+| REVIEW_CLOSED | SENT_TO_MANAGEMENT | LAB | |
+| SENT_TO_MANAGEMENT | PRIORITIZED | LAB | |
+| PRIORITIZED | IN_EXECUTION | LAB | discussão passa a ser só de leitura |
+| IN_EXECUTION | IMPLEMENTED | LAB | |
+| REVIEW_CLOSED, SENT_TO_MANAGEMENT | ARCHIVED | LAB | discussão passa a ser só de leitura |
+| IN_REVIEW, REVIEW_CLOSED, SENT_TO_MANAGEMENT | PRIORITIZED | MANAGEMENT | revela o autor se vier de IN_REVIEW; e-mail ao autor **e** ao Laboratório |
+| *(qualquer, exceto a publicação)* | status anterior | LAB (reversão) | justificativa obrigatória; voltar a IN_REVIEW reabre a votação; o autor continua revelado (FR-088) |
+
+Qualquer par fora da tabela é recusado (FR-071, FR-086). Um usuário com `is_lab` **e**
+`is_management` age como LAB, exceto ao priorizar a partir de IN_REVIEW ou REVIEW_CLOSED, que é
+exclusivo de MANAGEMENT. Nesse caso, o papel registrado é o escolhido na ação (a API recebe
+`as_role`).
+
+---
+
+## Attachment (`attachments.Attachment`)
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| idea | FK Idea (CASCADE) | só é criado ou removido com a ideia em DRAFT |
+| storage_key | varchar | `attachments/<uuid4>`, aleatório; sem o nome original |
+| original_name | varchar(255) | visível só ao autor e ao Laboratório (FR-029) |
+| display_name | varchar(64) | `anexo-<8 hex>.<ext>`; gerado no envio |
+| mime_type | varchar(100) | tipo **verificado** pelo conteúdo; lista permitida em research R5 |
+| kind | enum `PDF`, `IMAGE`, `VIDEO` | |
+| size_bytes | bigint | ≤ limite por tipo |
+| metadata_stripped | bool | `true` para PDF e imagem; `false` para vídeo (FR-028) |
+
+Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serviço com
+`select_for_update` na ideia. Incluir ou remover um anexo incrementa `Idea.content_version`.
+
+---
+
+## AIEvaluation (`ai_evaluation.AIEvaluation`)
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| idea | FK Idea (CASCADE) | |
+| status | enum `PENDING`, `RUNNING`, `DONE`, `FAILED` | |
+| evaluated_version | int | `Idea.content_version` no momento do pedido |
+| cost_score | smallint, nulo | 0–5 (`CHECK`); obrigatório se DONE |
+| feasibility_score | smallint, nulo | 0–5 |
+| execution_score | smallint, nulo | 0–5 |
+| suggestions | text | obrigatório se DONE |
+| skipped_attachments | jsonb | lista de `display_name` não considerados |
+| model_name | varchar | modelo configurado usado |
+| failure_reason | varchar, nulo | interno; o autor vê só "falhou" |
+| attempts | smallint | |
+| requested_at, completed_at | timestamptz | |
+
+**Constraints**:
+
+- Índice único parcial `(idea) WHERE status IN ('PENDING','RUNNING')`: no máximo uma avaliação
+  em andamento por ideia (FR-019).
+- `CHECK` de que, quando `status='DONE'`, as três notas e as sugestões não são nulas.
+
+**Estados**: `PENDING → RUNNING → DONE | FAILED`. `FAILED` permite um novo pedido, que cria um
+novo registro. A avaliação exibida é a mais recente com `status` DONE, PENDING ou RUNNING.
+Se `evaluated_version < idea.content_version`, ela é marcada como "versão anterior" (FR-020).
+Pode ser concluída depois da publicação (Edge Case).
+
+---
+
+## Vote (`community.Vote`)
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| idea | FK Idea (CASCADE) | |
+| voter | FK User (PROTECT) | |
+| stars | smallint | 1–5 (`CHECK`) |
+| updated_at | timestamptz | |
+
+- `UNIQUE(idea, voter)` (FR-032).
+- Regras no serviço, numa única transação com `select_for_update` na ideia:
+  `idea.status == IN_REVIEW` (FR-033); `voter != idea.author` (FR-031); `not voter.is_lab`
+  (FR-036); *upsert* e ajuste de `vote_sum`/`vote_count`.
+- `stars` **nunca é serializado** a ninguém além do próprio votante, para que ele veja o
+  próprio voto (FR-035).
+
+---
+
+## Comment (`community.Comment`)
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| idea | FK Idea (CASCADE) | |
+| author | FK User (PROTECT) | nome sempre exibido (FR-041) |
+| parent | FK Comment, nulo | resposta; deve ser da mesma ideia |
+| text | text | obrigatório; máx. 5.000 caracteres (premissa do plano) |
+| is_hidden | bool | moderação |
+| created_at | timestamptz | |
+
+- Só é criado se `idea.discussion_open` e `idea.in_catalog`, ou se o usuário for do
+  Laboratório e a ideia estiver oculta (FR-045).
+- Serialização: nome e data do autor do comentário; **sem** indicador de autoria da ideia
+  (FR-042). Comentário oculto é devolvido como
+  `{id, hidden: true, replies: [...]}`, sem texto nem autor, exceto para o Laboratório.
+- Exibição: árvore com respostas aninhadas a qualquer comentário. A interface indenta até 2
+  níveis e mostra "em resposta a <nome>" nos mais profundos.
+
+---
+
+## StatusChange (`ideas.StatusChange`)
+
+Registro imutável (FR-073, FR-079, FR-087, FR-088).
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| idea | FK Idea (CASCADE) | |
+| from_status | enum IdeaStatus | |
+| to_status | enum IdeaStatus | |
+| actor | FK User (PROTECT) | |
+| actor_role | enum `AUTHOR`, `LAB`, `MANAGEMENT` | |
+| actor_is_author | bool | `actor == idea.author` (FR-079) |
+| is_revert | bool | |
+| reverts | FK StatusChange, nulo, único | a mudança desfeita |
+| justification | text, nulo | obrigatória quando `is_revert` (`CHECK`) |
+| created_at | timestamptz | |
+
+**Mudança efetiva** = `is_revert=false` e não referenciada por nenhum `reverts`. Desfazer age
+sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação é recusada.
+
+## ModerationAction (`curation.ModerationAction`)
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| target_idea | FK Idea, nulo | exatamente um dos dois alvos (`CHECK`) |
+| target_comment | FK Comment, nulo | |
+| action | enum `HIDE`, `RESTORE` | |
+| justification | text, nulo | obrigatória em `HIDE` (`CHECK`, FR-074) |
+| actor | FK User (PROTECT) | sempre um humano do Laboratório (FR-076) |
+| actor_is_author | bool | autor do conteúdo **ou** da ideia (FR-079) |
+| created_at | timestamptz | |
+
+---
+
+## Notification (`notifications.Notification`)
+
+*Outbox* de e-mails (research R3).
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| recipient | FK User | |
+| reason | enum | `AI_EVALUATION_READY`, `NEW_COMMENT`, `NEW_REPLY`, `STATUS_CHANGED`, `MANAGEMENT_PRIORITIZED` (ao Laboratório), `CONTENT_HIDDEN` |
+| idea | FK Idea | link obrigatório no e-mail (FR-090) |
+| subject | varchar(200) | renderizado no evento, já filtrado pela política de anonimato |
+| body_text | text | idem |
+| status | enum `PENDING`, `SENT`, `FAILED` | |
+| attempts | smallint | máximo configurável (padrão 10) |
+| last_error | text, nulo | |
+| created_at, sent_at | timestamptz | |
+
+- É criada na mesma transação da ação que a origina.
+- Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044).
+- `MANAGEMENT_PRIORITIZED`: uma por membro do Laboratório na hora do evento.
+- O catálogo de mensagens e as regras de conteúdo estão em
+  [contracts/notifications.md](./contracts/notifications.md).
+
+---
+
+## Configuração de busca (migração inicial de `ideas`)
+
+```sql
+CREATE EXTENSION IF NOT EXISTS unaccent;          -- extensão "trusted" no PG ≥ 13
+CREATE TEXT SEARCH CONFIGURATION pt_unaccent (COPY = portuguese);
+ALTER TEXT SEARCH CONFIGURATION pt_unaccent
+  ALTER MAPPING FOR hword, hword_part, word WITH unaccent, portuguese_stem;
+```
+
+Precisa vir antes da criação da coluna `search_vector`. Detalhes e plano B em research R1.

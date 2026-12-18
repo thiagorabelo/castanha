@@ -1,0 +1,138 @@
+# Quickstart e Roteiro de Validação — MVP
+
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17
+
+Este guia mostra como subir o ambiente e verificar, de ponta a ponta, que o MVP atende à spec.
+Os detalhes de API e dados estão em [contracts/api.md](./contracts/api.md) e
+[data-model.md](./data-model.md).
+
+## Pré-requisitos
+
+- Docker e Docker Compose v2.
+- Portas livres: 8080 (aplicação), 8180 (Keycloak), 8025 (Mailpit), 9001 (console do Silo).
+- Arquivo `.env` copiado de `.env.example`. Os valores padrão já apontam para os serviços do
+  Compose e para o `ai-stub`. Para usar o LiteLLM real, ajuste `LITELLM_BASE_URL`,
+  `LITELLM_API_KEY` e `AI_MODEL`. `AGNO_TELEMETRY=false` já vem no `.env.example` e não deve ser removida.
+  Não defina `OPENAI_API_KEY`: a IA só é acessada pelo LiteLLM (research R4).
+
+## Subir o ambiente
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose run --rm backend python manage.py migrate
+```
+
+- Aplicação: http://localhost:8080
+- Mailpit (e-mails capturados): http://localhost:8025
+- Keycloak de desenvolvimento (realm `TRE-PI`, importado de `infra/keycloak/`): usuários
+  `lab1`, `gestor1`, `servidor1`, `servidor2` (senha = nome do usuário).
+  `LAB_INITIAL_MEMBERS=lab1` no `.env` faz de `lab1` o primeiro membro do Laboratório no seu
+  primeiro login (FR-006).
+
+## Rodar os testes
+
+```bash
+docker compose run --rm backend pytest                        # backend inteiro
+docker compose run --rm backend pytest tests/anonymity        # SC-006
+docker compose run --rm backend pytest -k search              # busca FTS
+docker compose run --rm frontend-test npm test                # Vitest
+docker compose run --rm e2e npx playwright test               # jornadas + axe
+```
+
+Resultado esperado: todos passam. O CI exige o mesmo (constituição: "uma mudança só pode ser
+integrada com todos os testes passando").
+
+## Cenários de validação
+
+Cada cenário indica a história ou requisito que verifica. Os testes automatizados
+correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
+
+### 1. Cadastro e IA (US1)
+
+1. Entre como `servidor1`, crie uma ideia "Painel de filas no atendimento" com um PDF. Ela
+   aparece como Rascunho na hora.
+2. Em até alguns segundos (stub), o Mailpit mostra o e-mail "avaliação pronta". A página mostra
+   três notas de 0 a 5, sugestões e o aviso de orientação gerada por IA.
+3. Edite a descrição. A avaliação aparece marcada como "referente a uma versão anterior".
+   Peça uma nova avaliação.
+4. Crie outra ideia com título contendo `[ai:fail]`. A avaliação mostra "falhou" e oferece uma
+   nova tentativa. Publique-a mesmo assim; ela vai a "Em avaliação" (SC-003).
+5. Tente anexar `teste.png` cujo conteúdo é HTML. O envio é recusado com a lista de formatos
+   (SC-008).
+6. Baixe o PDF anexado como `servidor2` depois da publicação. O nome é `anexo-xxxxxxxx.pdf`,
+   não há `Author`/`Producer` nos metadados (`exiftool` ou `pdfinfo`) e há os cabeçalhos
+   `nosniff` e `Content-Disposition: attachment` (FR-014, FR-028, FR-029).
+
+### 2. Votação (US2)
+
+1. Como `servidor2`, abra a ideia publicada e clique em 4 estrelas. A média e a contagem são
+   atualizadas em menos de 1 s, e o nome aparece entre os avaliadores (SC-002).
+2. Troque para 5 estrelas. A contagem continua 1.
+3. Como `servidor1` (autor) e como `lab1`, a votação não aparece. Um `PUT /vote` direto
+   devolve 403.
+4. Faça toda a votação só com o teclado (Tab até o grupo, setas, Espaço) e com leitor de tela
+   (NVDA ou Orca anunciam "4 estrelas, selecionado" e o novo resultado).
+
+### 3. Comentários (US3)
+
+1. `servidor2` comenta. O autor recebe um e-mail que **não** contém o nome do autor da ideia
+   no corpo nem no assunto.
+2. O autor responde. O comentário não tem selo de autor, e `servidor2` recebe o e-mail da
+   resposta.
+3. O autor comenta na própria ideia e não recebe e-mail.
+
+### 4. Catálogo e busca FTS (US4, FR-051, SC-009)
+
+1. Publique ideias com os títulos "Inovação no atendimento", "INOVAÇÕES digitais" e "Gestão de
+   filas".
+2. Busque `inovacao`: as duas primeiras aparecem (sem acento, singular/plural via stemming).
+   Busque `INOVA`: as mesmas (prefixo). Busque `filas atendimento`: só a que tem as duas
+   palavras (AND).
+3. Busque o **nome do autor** de uma ideia "Em avaliação": ela **não** aparece (o índice não
+   contém o autor).
+4. Busque `de`: nenhum resultado, com a mensagem de nada encontrado.
+5. Ordene por avaliação (empate desfeito por votos; ideias sem votos por último) e por data;
+   filtre por "Priorizada".
+6. Desempenho: `docker compose run --rm backend python manage.py seed_ideas --count 5000`
+   e depois `pytest tests/performance -k catalog`. Busca, ordenação e filtro respondem em
+   menos de 2 s (meta interna: menos de 300 ms no backend). Os testes usam `EXPLAIN` para
+   confirmar o uso do índice GIN.
+
+### 5. Curadoria (US5)
+
+1. Como `lab1`, abra uma ideia "Em avaliação": o nome do autor e as notas da IA aparecem.
+2. Encerre a avaliação (com confirmação). O autor passa a ser exibido a todos e recebe um
+   e-mail.
+3. Desfaça com justificativa. A votação reabre, os votos anteriores continuam e o autor
+   **continua** visível.
+4. Tente desfazer de novo: não é possível (só resta a publicação).
+5. Oculte um comentário sem justificativa (recusado) e depois com justificativa. O comentário
+   vira "comentário ocultado pela moderação", as respostas continuam e o autor do comentário
+   recebe um e-mail.
+6. Conceda o perfil Gestão a `gestor1`. Tente remover `lab1`, o único membro do Laboratório:
+   a remoção é recusada.
+
+### 6. Painel da Gestão (US6)
+
+1. Como `gestor1`: ranking, contagem por status, participação no ano corrente e notas da IA
+   lado a lado com a média ("sem avaliação da IA" quando falta).
+2. Uma ideia "Em avaliação" no ranking não mostra o autor a `gestor1`.
+3. Priorize uma ideia "Em avaliação". A votação é encerrada, o autor é revelado e o autor e
+   `lab1` recebem um e-mail.
+4. Como `servidor2`, o acesso a `/painel` e a `/api/v1/dashboard/*` é negado.
+5. Revogue o perfil de `gestor1` com o painel aberto. A próxima ação dele recebe 403.
+
+### 7. Anonimato e LGPD (portões da constituição)
+
+- `pytest tests/anonymity` passa (SC-006).
+- `pytest tests/contract -k ai_payload` passa: o payload enviado ao `ai-stub`
+  (`GET /_last_request`) não contém dados de usuários (SC-007).
+- Revisão manual: no DevTools, durante a navegação como `servidor2`, nenhuma resposta de rede
+  de uma ideia "Em avaliação" contém o nome ou o e-mail do autor.
+
+### 8. Acessibilidade (SC-010)
+
+- `npx playwright test --grep @a11y`: `axe` sem violações em todas as telas.
+- Roteiro manual eMAG: navegação completa só com o teclado (foco visível, ordem lógica, "pular
+  para o conteúdo"), contraste, textos alternativos e anúncio de mensagens de erro e sucesso.
