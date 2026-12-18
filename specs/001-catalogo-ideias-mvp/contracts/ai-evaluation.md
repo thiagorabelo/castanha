@@ -38,7 +38,7 @@ O conteúdo é montado **exclusivamente** por `build_ai_payload(idea)`. Os campo
 | Anexo vídeo | não enviado; listado em `skipped_attachments` |
 
 **Proibido** (o teste de contrato falha se aparecer no payload serializado): nome, e-mail,
-`username`, `keycloak_sub` ou id de qualquer usuário; `original_name` de anexos; votos;
+`username`, `oidc_sub` ou id de qualquer usuário; `original_name` de anexos; votos;
 comentários; status; datas (FR-017, SC-007).
 
 A proibição vale para o que o **sistema** acrescenta. O que o autor escreve no título, na

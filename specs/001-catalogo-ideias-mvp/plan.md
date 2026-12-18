@@ -5,7 +5,7 @@
 **Input**: Feature specification from `specs/001-catalogo-ideias-mvp/spec.md`, mais a diretriz do
 solicitante para o plano: *"as buscas de texto devem usar o full-text search nativo do
 PostgreSQL, sem Elasticsearch por enquanto"*. Atualizado com as clarificações de 2026-12-18 e a
-constituição 1.3.0 (research R11–R14).
+constituição 1.4.0 (research R2, R11–R14).
 
 ## Summary
 
@@ -24,7 +24,9 @@ Abordagem técnica:
   novas tentativas.
 - **Anexos**: object storage S3 (Silo). O tipo é verificado pelo conteúdo, os metadados são
   removidos no recebimento e a entrega passa pelo backend com cabeçalhos seguros.
-- **Login**: OIDC com Keycloak, com sessão Django no backend de no máximo 8 horas.
+- **Login**: OIDC com um único provedor por ambiente, Keycloak ou Google Workspace, escolhido na
+  configuração e restrito aos domínios institucionais. A sessão é do Django, de no máximo 8 horas
+  (R2).
 - **Frontend**: Angular LTS + Tailwind, servido na mesma origem por nginx.
 - **Busca**: **PostgreSQL full-text search** com uma configuração `pt_unaccent` (unaccent +
   stemmer português), uma coluna `tsvector` gerada com índice GIN e consulta por prefixo. Não
@@ -32,7 +34,7 @@ Abordagem técnica:
 
 - **Painel de emergência**: Django admin em `/admin/`, só para pessoas da TI listadas na
   configuração, com login OIDC e registro de cada alteração (R11).
-- **Privacidade**: página `/privacidade`, avisos no contexto, e-mails apagados após 90 dias e logs
+- **Privacidade**: página `/privacidade`, avisos no contexto, e-mails e recusas de acesso apagados após 90 dias e logs
   sem dados pessoais diretos nem conteúdo (R14).
 
 O anonimato do autor é aplicado por uma única política (`can_see_author`), usada por todos os
@@ -74,7 +76,8 @@ atuais.
 - Anexos: tipo pelo conteúdo, metadados removidos (ou envio recusado, FR-028) e entrega como `attachment` + `nosniff` +
   CSP.
 - eMAG e uso completo só com o teclado (SC-010).
-- Configuração 100% por variáveis de ambiente.
+- Configuração 100% por variáveis de ambiente. Sem `OIDC_PROVIDER` ou `OIDC_ALLOWED_DOMAINS`, a
+  aplicação não inicia.
 
 **Scale/Scope**: cerca de 2 mil servidores (estimativa), até 5.000 ideias no horizonte do MVP,
 6 jornadas, cerca de 10 telas (catálogo, ideia, cadastro e edição, minhas ideias, curadoria,
@@ -87,7 +90,7 @@ Não restou nenhum `NEEDS CLARIFICATION`: todas as incógnitas foram resolvidas 
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Verificado contra a constituição **1.3.0**.
+Verificado contra a constituição **1.4.0**.
 
 | Princípio / Restrição | Como o plano atende | Situação |
 |-----------------------|---------------------|----------|
@@ -95,13 +98,13 @@ Verificado contra a constituição **1.3.0**.
 | **II. A IA apenas orienta** | A avaliação é assíncrona (Celery), com a ideia salva antes. `FAILED` e `PENDING` não afetam status, visibilidade nem ordem. A ordenação nunca usa as notas da IA. Há um aviso em toda exibição (R4, contracts/ai-evaluation.md). | ✅ |
 | **III. Avaliação imparcial** | Política única `can_see_author`. `author_revealed` nunca volta a `false`. Há só duas exceções: o Laboratório e o painel de emergência da TI. O painel tem acesso por configuração, login OIDC e registro das alterações, e os perfis Laboratório e Gestão não dão acesso a ele (R11). Ex-membros do Laboratório não votam em ideias publicadas até a sua saída, e a TI com acesso ao painel não vota (R12). A Gestão não vê o autor. O índice de busca não contém o autor. Os e-mails a terceiros não recebem o autor no contexto. Há uma suíte `tests/anonymity` (R7, contracts/api.md, matriz de visibilidade). | ✅ |
 | **IV. Pouco atrito e acessibilidade** | Os campos são só título, descrição e anexos. O voto é dado em 1 clique, sem confirmação. As estrelas são um `radiogroup` nativo. Há axe nos E2E e um roteiro manual eMAG (R9, quickstart §8). Nenhum campo ou passo novo foi criado além dos justificados na spec; o aviso de dados pessoais é fixo e não exige clique (R14). | ✅ |
-| **V. Segurança e LGPD** | O usuário guarda só os identificadores da conta institucional (`sub` e login), nome e e-mail, sem último acesso (R2). E-mails são apagados após 90 dias, arquivos excluídos saem do storage, logs não têm nome, e-mail nem conteúdo, e uma página de privacidade informa os servidores (R14). O LiteLLM repassa o conteúdo a um provedor externo: os servidores são avisados, o envio só ocorre a pedido do autor (FR-015), e a IA vem desligada até a confirmação das garantias (R4, FR-105). A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, com recusa se ela falhar (R13), nomes aleatórios e cabeçalhos seguros (R5). Não há tokens no navegador (R2). | ✅ |
-| **VI. Simplicidade** | Busca no PostgreSQL já existente, **sem Elasticsearch** (R1). Máquina de estados em Python puro, sem biblioteca (R6). Sem biblioteca de componentes de UI. O painel de emergência é o admin do próprio Django, com o `LogEntry` nativo, sem dependência nova (R11). O Agno é uma dependência maior que um cliente HTTP. Ele se justifica pela portabilidade de modelo e provedor (possível colaboração com outros tribunais) e é usado de forma mínima: só `Agent` + modelo, sem *tools*, memória, *teams* nem AgentOS. As novas tentativas ficam só no Celery (R4). As dependências novas estão justificadas uma a uma (research, tabela final). ADRs em `docs/adr/`. | ✅ |
+| **V. Segurança e LGPD** | O usuário guarda só os identificadores da conta institucional (`sub` e login), nome e e-mail, sem último acesso (R2). Contas de fora dos domínios são recusadas, e só o e-mail, a data e a hora ficam registrados, visíveis apenas à TI e apagados após 90 dias (R2, FR-107). E-mails são apagados após 90 dias, arquivos excluídos saem do storage, logs não têm nome, e-mail nem conteúdo, e uma página de privacidade informa os servidores (R14). O LiteLLM repassa o conteúdo a um provedor externo: os servidores são avisados, o envio só ocorre a pedido do autor (FR-015), e a IA vem desligada até a confirmação das garantias (R4, FR-105). A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, com recusa se ela falhar (R13), nomes aleatórios e cabeçalhos seguros (R5). Não há tokens no navegador (R2). | ✅ |
+| **VI. Simplicidade** | Um só módulo e uma só biblioteca atendem aos dois provedores de login, e a migração entre eles fica fora do MVP (R2). Busca no PostgreSQL já existente, **sem Elasticsearch** (R1). Máquina de estados em Python puro, sem biblioteca (R6). Sem biblioteca de componentes de UI. O painel de emergência é o admin do próprio Django, com o `LogEntry` nativo, sem dependência nova (R11). O Agno é uma dependência maior que um cliente HTTP. Ele se justifica pela portabilidade de modelo e provedor (possível colaboração com outros tribunais) e é usado de forma mínima: só `Agent` + modelo, sem *tools*, memória, *teams* nem AgentOS. As novas tentativas ficam só no Celery (R4). As dependências novas estão justificadas uma a uma (research, tabela final). ADRs em `docs/adr/`. | ✅ |
 | Backend Python 3.14 / Django ≥ 5.2.8 / Ninja 1.8.0 / PG 18 / Psycopg 3 | Adotado. | ✅ |
 | Celery + Redis só para assincronia real | Só para a IA, os e-mails e as rotinas de reenvio, recuperação e limpeza. | ✅ |
 | Object storage Silo + `pgsty/mc` na tag fixada | Serviços `silo` e `mc` no Compose, com `RELEASE.2026-12-16T00-00-00Z`. | ✅ |
 | Angular LTS + Tailwind | Angular 22 (LTS; confirmar no início) + Tailwind. | ✅ |
-| Keycloak 24.0.4, realm TRE-PI, sem cadastro local | `mozilla-django-oidc`, sem senha local. Keycloak 24.0.4 no Compose de dev. | ✅ |
+| OIDC com um único provedor ativo (Keycloak 24.0.4, realm TRE-PI, ou Google Workspace restrito aos domínios), sem cadastro local | `mozilla-django-oidc`, sem senha local. `OIDC_PROVIDER` escolhe o provedor, e `OIDC_ALLOWED_DOMAINS` é obrigatório nos dois. No Google, `hd` e `email_verified` são conferidos. Keycloak 24.0.4 no Compose, para desenvolvimento e testes (R2). | ✅ |
 | IA só via LiteLLM interno; modelo configurável | Agno com `LiteLLMOpenAI` (`base_url` = LiteLLM, `id` = `AI_MODEL`), sempre passado explicitamente, para que o modelo padrão da OpenAI do Agno nunca seja usado. `OPENAI_API_KEY` não é definida nos contêineres. Testes verificam a classe do modelo e o `base_url`. Usar provedores fora do LiteLLM exigiria uma emenda à constituição (R4). | ✅ |
 | Docker Compose para dev e testes | Todos os serviços em contêineres; os testes rodam via `docker compose run`. | ✅ |
 | Deploy OpenShift não detalhado | Só contêineres e variáveis de ambiente. Nada específico do Compose dentro das imagens. | ✅ |
@@ -110,7 +113,7 @@ Verificado contra a constituição **1.3.0**.
 **Resultado do gate (pré-pesquisa)**: aprovado, sem violações.
 
 **Reavaliação pós-design (Fase 1)**: aprovado. O data model, os contratos e o quickstart não
-introduziram violações, também depois da atualização de 2026-12-18. Há três pontos de atenção
+introduziram violações, também depois da atualização de 2026-12-18. Há quatro pontos de atenção
 para a revisão de código, todos cobertos por testes planejados:
 
 1. O endpoint de download de anexo é o único caminho de entrega, para garantir o nome por
@@ -122,6 +125,9 @@ para a revisão de código, todos cobertos por testes planejados:
 3. O painel de emergência não passa pelos serviços de domínio. Alterações em votos e perfis são
    as exceções e chamam os serviços, para manter a média, o `RoleGrant` e a regra de ex-membros
    corretos (R11). O acesso ao painel não pode ampliar o que a pessoa vê na API.
+4. O e-mail define quem acessa o painel e quem inicia no Laboratório, mas **não** identifica a pessoa
+   no login; isso cabe só ao `oidc_sub`. Por isso, o e-mail não pode ser editado no painel, e um
+   e-mail já cadastrado com outro `sub` é recusado (R2, R11).
 
 ## Project Structure
 
@@ -165,7 +171,7 @@ backend/
 ├── config/                  # settings (django-environ), urls, celery.py, wsgi.py,
 │                            # admin_site.py (painel de emergência: acesso e login OIDC)
 ├── apps/
-│   ├── accounts/            # User, RoleGrant, backend OIDC, bootstrap do Laboratório, API de perfis
+│   ├── accounts/            # User, RoleGrant, AccessRefusal, oidc.py (dois provedores), bootstrap do Laboratório, API de perfis
 │   ├── ideas/               # Idea, StatusChange, lifecycle.py (máquina de estados),
 │   │                        # search.py (FTS pt_unaccent), policies.py (can_see_author), API
 │   ├── attachments/         # Attachment, validação por conteúdo, limpeza, storage, download
@@ -194,6 +200,7 @@ frontend/
 │       ├── idea/            # página da ideia, votos, comentários
 │       ├── idea-editor/     # cadastro/edição de rascunho, anexos, avaliação da IA
 │       ├── my-ideas/
+│       ├── access/          # telas públicas /acesso-recusado e /saida (FR-001, FR-009)
 │       ├── privacy/         # página de privacidade (FR-100)
 │       ├── curation/        # transições, reversão, moderação, histórico
 │       ├── roles/           # Laboratório e Gestão

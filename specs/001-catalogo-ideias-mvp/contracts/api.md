@@ -9,7 +9,7 @@ comparam os dois.
 ## Convenções
 
 - **Autenticação**: sessão Django obtida pelo fluxo OIDC (`/oidc/authenticate/` →
-  Keycloak → `/oidc/callback/`; `/oidc/logout/`). Todas as rotas `/api/v1/*` exigem sessão,
+  provedor ativo → `/oidc/callback/`; `/oidc/logout/`). Ver "Login e saída". Todas as rotas `/api/v1/*` exigem sessão,
   exceto `GET /api/v1/config`. Métodos de escrita exigem o cabeçalho `X-CSRFToken`.
 - **Erros**: `{"code": "<slug>", "message": "<texto pt-BR>"}`.
   - `401` sem sessão, sessão expirada ou usuário desativado (FR-009).
@@ -69,8 +69,22 @@ e `"AUTHOR"` só chega ao próprio autor. Ele segue a ordem de research R12.
 
 | Método e rota | Quem | Descrição |
 |---------------|------|-----------|
-| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, ai_provider_notice}`. Os três últimos alimentam a página de privacidade (FR-100, FR-102). |
+| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, access_refusal_retention_days, ai_provider_notice, login_provider: "KEYCLOAK"\|"GOOGLE"}`. `privacy_contact`, os dois prazos e `ai_provider_notice` alimentam a página de privacidade (FR-100, FR-102). `login_provider` define o texto do botão de entrada e do aviso de saída (FR-009, FR-108). |
 | `GET /me` | autenticado | `UserOut` do usuário atual |
+
+### Login e saída (fora da API)
+
+Rotas do Django, fora do OpenAPI (FR-001, FR-009, FR-107, FR-108, research R2).
+
+| Método e rota | Comportamento |
+|---------------|---------------|
+| `GET /oidc/authenticate/` | Redireciona ao provedor ativo. Com `?trocar_conta=1`, pede para escolher a conta ou entrar de novo. |
+| `GET /oidc/callback/` | Sucesso: abre a sessão e redireciona à aplicação. Recusa: nenhuma sessão é aberta, e redireciona a `/acesso-recusado?motivo=dominio\|cadastro\|desativado\|falha`. |
+| `POST /oidc/logout/` | Exige CSRF. Encerra só a sessão do catálogo e redireciona a `/saida`. `GET` responde `405`. |
+
+`/acesso-recusado`, `/saida` e `/privacidade` são telas públicas da SPA e não iniciam o login
+sozinhas. Só `motivo=dominio` grava um `AccessRefusal`. O e-mail recusado nunca aparece no endereço
+nem na API.
 
 ### Ideias (US1, US4)
 
@@ -159,7 +173,7 @@ Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais re
 |-------------|----------|
 | Sem sessão | redireciona ao login OIDC; não há formulário de senha |
 | Autenticado fora de `EMERGENCY_ADMIN_USERS`, inclusive Laboratório e Gestão | `403` |
-| Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados; cada alteração gera um `LogEntry` |
+| Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados, inclusive as recusas de acesso (`AccessRefusal`), que só aparecem aqui; cada alteração gera um `LogEntry` |
 
 ## Matriz de visibilidade do autor (🔒)
 

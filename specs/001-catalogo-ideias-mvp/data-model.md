@@ -17,6 +17,8 @@ User 1───* Idea 1───* Attachment
   │          │ 1───* ModerationAction (alvo: Idea ou Comment)
   │          └ 1───* Notification *───1 User (recipient)
   └ 1───* RoleGrant (subject, actor)
+
+AccessRefusal   (sem relação com User)
 ```
 
 ---
@@ -28,10 +30,10 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 | Campo | Tipo | Regras |
 |-------|------|--------|
 | id | UUID PK | |
-| keycloak_sub | varchar(255) | único, obrigatório; claim `sub` |
-| username | varchar(150) | único; `preferred_username` (usado em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`) |
+| oidc_sub | varchar(255) | único, obrigatório; claim `sub` do provedor ativo; única chave usada para reconhecer a pessoa no login (research R2) |
+| username | varchar(254) | único; `preferred_username` (Keycloak) ou o e-mail (Google); atualizado a cada login |
 | full_name | varchar(255) | obrigatório; atualizado a cada login |
-| email | email | obrigatório; institucional; atualizado a cada login |
+| email | email (254) | obrigatório; institucional; em minúsculas; único (`UNIQUE` em `lower(email)`); atualizado a cada login; usado em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS` |
 | is_lab | bool | padrão `false`; perfil Laboratório |
 | is_management | bool | padrão `false`; perfil Gestão |
 | is_active | bool | padrão `true`; `false` bloqueia o acesso no pedido seguinte e o login (FR-009) |
@@ -40,8 +42,12 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 - O sistema não guarda senha utilizável (`set_unusable_password`) nem outras claims (FR-002).
   `last_login` é desligado no modelo (research R2).
 - Acesso ao painel de emergência (FR-007): **calculado**, não armazenado:
-  `is_active and username in EMERGENCY_ADMIN_USERS` (research R11). Independe de `is_lab` e
+  `is_active and email in EMERGENCY_ADMIN_USERS` (research R11). Independe de `is_lab` e
   `is_management`.
+- **E-mail já cadastrado com outro `oidc_sub`** (FR-108): a entrada é recusada e nada é criado nem
+  alterado.
+- No painel, `oidc_sub`, `username`, `email` e `full_name` são somente leitura. A ação "Eliminar dados
+  pessoais" (FR-102, research R14) troca os três últimos por valores neutros e únicos.
 - Perfil Servidor = todo usuário autenticado (implícito).
 - Invariante (FR-005): sempre existe pelo menos um `is_lab=true`. Ela é garantida pelo serviço
   de remoção, com `select_for_update` sobre os membros do Laboratório.
@@ -62,6 +68,24 @@ usuário. Ela define em quais ideias um ex-membro pode votar (FR-036, research R
 | action | enum `GRANT`, `REVOKE` | |
 | actor | FK User, nulo | nulo = sistema (membros iniciais, FR-006) |
 | created_at | timestamptz | |
+
+## AccessRefusal (`accounts.AccessRefusal`)
+
+Recusa de conta de fora dos domínios institucionais (FR-001, FR-107, research R2).
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| email | email (254) | o e-mail recusado, em minúsculas |
+| created_at | timestamptz | data e hora da tentativa; indexado |
+
+- Não guarda nome, `sub`, IP nem outro dado, e não cria `User`. Outros motivos de recusa não geram
+  registro.
+- Visível só no painel de emergência, sem inclusão nem alteração.
+- **Retenção**: um *job* diário apaga o registro quando
+  `created_at < agora - ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90).
+- Contas barradas pelo próprio Google (aplicativo "Interno") não chegam ao sistema e não aparecem
+  aqui.
 
 ---
 
@@ -326,8 +350,8 @@ sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação 
 
 - É criada na mesma transação da ação que a origina.
 - **Retenção** (FR-094): um *job* diário apaga o registro inteiro quando
-  `coalesce(sent_at, created_at) < agora - EMAIL_RETENTION_DAYS` (padrão 90). Os demais dados não
-  têm exclusão automática (FR-103).
+  `coalesce(sent_at, created_at) < agora - EMAIL_RETENTION_DAYS` (padrão 90). Além deste, só
+  `AccessRefusal` tem exclusão automática (FR-103, FR-107).
 - Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044).
 - `MANAGEMENT_PRIORITIZED`: uma por membro do Laboratório na hora do evento, exceto quem
   priorizou.
