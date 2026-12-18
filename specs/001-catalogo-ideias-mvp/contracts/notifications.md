@@ -15,6 +15,7 @@ têm um link absoluto para a ideia (`{APP_BASE_URL}/ideias/{id}`). O envio é fe
    nem em cabeçalhos (cenário 4 da US3).
 3. O e-mail não traz notas da IA nem a nota individual de votos.
 4. O remetente é fixo (`EMAIL_FROM`), nunca o nome do usuário que agiu.
+5. Usuários desativados (`is_active=false`) não são notificados (FR-090).
 
 ## Catálogo
 
@@ -42,5 +43,7 @@ ideia respondido em seu próprio comentário), ela recebe só `NEW_REPLY`.
 - O registro de cada e-mail, inclusive o texto, é apagado por um *job* diário
   `EMAIL_RETENTION_DAYS` dias (padrão 90) após o envio ou, se nunca foi entregue, após a criação
   (FR-094).
+- Antes disso, "Eliminar dados pessoais" apaga todos os e-mails destinados à pessoa (FR-102), e "Liberar
+  e-mail" apaga os ainda não enviados a ela (FR-110).
 
 Alterações feitas no painel de emergência não geram e-mails (research R11).

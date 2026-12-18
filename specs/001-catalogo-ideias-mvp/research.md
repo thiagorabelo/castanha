@@ -78,7 +78,7 @@ ser acrescentado depois, também sem serviço novo.
 
 ---
 
-## R2. Autenticação OIDC com provedor configurável (FR-001, FR-002, FR-009, FR-107, FR-108)
+## R2. Autenticação OIDC com provedor configurável (FR-001, FR-002, FR-009, FR-107 a FR-110)
 
 **Decisão**: o backend é um cliente OIDC *confidential* de **um único provedor por ambiente**,
 definido por `OIDC_PROVIDER=keycloak|google`, com **`mozilla-django-oidc`** (Authorization Code
@@ -138,7 +138,7 @@ sozinha. O endereço nunca leva o e-mail.
 | Motivo | Quando | A tela diz | Registro (FR-107) |
 |---|---|---|---|
 | `dominio` | conta de fora dos domínios (no Google, também sem `hd`) | só a conta institucional é aceita; a tentativa foi registrada; link para `/privacidade`; "Entrar com outra conta" | `AccessRefusal` |
-| `cadastro` | e-mail já cadastrado com outro `sub` | procure a TI | não |
+| `cadastro` | e-mail já cadastrado com outro `sub` | procure a TI, que pode liberar o e-mail (R11, FR-110) | não |
 | `desativado` | `is_active=false` | procure a TI | não |
 | `falha` | conta sem e-mail ou não verificada, provedor fora do ar, erro no fluxo | tente de novo ou procure a TI | não |
 
@@ -148,6 +148,10 @@ sozinha. O endereço nunca leva o e-mail.
 - **Limite conhecido**: com o aplicativo Google do tipo **"Interno"** (recomendado), o próprio Google
   barra as contas de fora da organização. A pessoa vê a mensagem do Google, e a tentativa **não
   chega ao sistema nem é registrada**. A nossa conferência continua como segunda barreira.
+  A TI aceita esse risco antes da implantação (spec, Assumptions).
+- **Provedor fora do ar** (FR-109): se ele cair antes do redirecionamento, o navegador mostra o próprio
+  erro, porque a página é do provedor. `falha` cobre o que chega ao *callback*, inclusive erro ou tempo
+  esgotado ao obter o token ou o JWKS. As sessões abertas não consultam o provedor e continuam valendo.
 
 ### Sessão e saída
 
@@ -159,7 +163,7 @@ sozinha. O endereço nunca leva o e-mail.
   `/saida`, que avisa que a conta institucional continua aberta e que, em computador compartilhado, é
   preciso sair dela também. A saída no provedor (`OIDC_OP_LOGOUT_URL_METHOD`) não é usada.
 - **Sessão encerrada durante a escrita**: ao receber `401`, a SPA mantém o formulário em memória,
-  avisa e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador.
+  avisa, com a mesma orientação de `/saida` sobre a conta institucional, e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador.
 
 ### Uso do Google em produção
 
@@ -586,13 +590,22 @@ modificações não previstas nas demais telas.
   5.1). Ele aparece no painel somente para leitura. A exclusão de `User` é desativada, porque
   apagaria em cascata os registros daquela pessoa. `oidc_sub`, `username`, `email` e
   `full_name` são somente leitura, pois definem a identidade e o acesso: se o e-mail fosse editável,
-  quem está no painel poderia dar acesso a outra pessoa. A única mudança possível neles é a ação
-  "Eliminar dados pessoais" (R14). O `__str__` dos modelos traz só o tipo e o
+  quem está no painel poderia dar acesso a outra pessoa. As únicas mudanças possíveis neles são as ações
+  "Eliminar dados pessoais" (R14) e "Liberar e-mail". O `__str__` dos modelos traz só o tipo e o
   id, porque o `LogEntry` o copia para um registro permanente; nomes e títulos aparecem no painel por
   `list_display`.
 - **Recusas de acesso** (FR-107): `AccessRefusal` aparece só aqui, sem inclusão nem alteração. A
   exclusão é permitida, para atender a pedidos do titular (FR-102).
 - **Contas de setor** (FR-001): ao identificar uma, a TI desmarca `is_active`.
+- **"Liberar e-mail"** (FR-110): ação sobre um `User`, para a recusa `cadastro` (R2). Numa transação, troca
+  `email` e `username` por valores neutros e únicos, gerados a partir do id (e-mail no domínio reservado
+  `.invalid`), põe `is_active=false`, apaga as `Notification` não enviadas a ele e grava um `LogEntry` sem os
+  valores antigos. `oidc_sub`, `full_name`, perfis e conteúdo ficam. A pessoa entra depois como `User` novo.
+  - A página de confirmação pede que a TI confira a identidade e avisa se o e-mail está em
+    `LAB_INITIAL_MEMBERS` ou `EMERGENCY_ADMIN_USERS`. Se ele passou a outra pessoa, é preciso retirá-lo
+    antes; senão, ela herdaria esses acessos ao entrar.
+  - *Alternativa recusada*: vincular o novo `sub` ao cadastro existente. Manteria ideias e votos, mas um
+    erro entregaria a conta a outra pessoa, e não resolveria o e-mail reaproveitado.
 - **Efeitos que não podem ser esquecidos**: o painel não passa pelos serviços de domínio. Só as
   `CHECK` e as `UNIQUE` do banco valem, e nenhum e-mail é enviado. Uma faixa fixa no painel
   avisa isso. Duas exceções chamam o serviço, porque um erro ali seria silencioso:
@@ -684,6 +697,7 @@ e o arquivo temporário é descartado.
   prazos, o canal do encarregado e o texto sobre o provedor de IA vêm de `GET /config`
   (`EMAIL_RETENTION_DAYS`, `ACCESS_REFUSAL_RETENTION_DAYS`, `PRIVACY_CONTACT`, `AI_PROVIDER_NOTICE`). `AI_PROVIDER_NOTICE` é
   obrigatória quando `AI_ENABLED=true`. `PRIVACY_CONTACT` é obrigatória fora do ambiente de desenvolvimento.
+  O texto sobre o serviço de login, e sobre o Google como terceiro, segue `login_provider`.
   A página informa que tentativas de entrar com conta de fora do TRE-PI são registradas com o e-mail.
 - **Avisos no contexto** (FR-063, FR-101): textos fixos ligados aos campos por
   `aria-describedby`: nas estrelas, no formulário da ideia e, para o Laboratório em ideia não
@@ -693,9 +707,15 @@ e o arquivo temporário é descartado.
   com mais de 1 hora, o que cobre falhas na remoção.
 - **Direitos do titular** (FR-102): sem tela nem endpoint. A TI usa o painel de emergência. Como a
   exclusão de `User` é desativada (R11), a eliminação é feita pela ação "Eliminar dados
-  pessoais", que troca nome, login e e-mail por valores neutros e únicos, gerados a partir do id, e
-  grava um `LogEntry`; o conteúdo é editado ou excluído à parte. Nome, login e e-mail são atualizados a cada login, então
-  essa troca só é definitiva para quem não acessa mais o sistema.
+  pessoais", que, numa transação, troca nome, login e e-mail por valores neutros e únicos, gerados a partir do id
+  (e-mail no domínio reservado `.invalid`), põe `is_active=false`, apaga todas as `Notification` destinadas à
+  pessoa e grava um `LogEntry` sem os valores antigos. O conteúdo é editado ou excluído à parte, inclusive
+  as justificativas. Nome, login e e-mail são atualizados a cada login; a desativação impede que voltem.
+  Por isso `oidc_sub` é mantido: sem ele, um novo acesso criaria outro usuário. A página de confirmação
+  lembra que a pessoa precisa ter sido informada da perda do acesso e que o e-mail deve sair de
+  `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`.
+- **Usuários desativados** (FR-090): o serviço de notificações não cria e-mails para quem tem
+  `is_active=false`, o que também evita envios aos endereços neutros.
 - **Incidentes** (FR-106): o procedimento fica em `docs/incidentes.md`, com os passos de conter,
   registrar e comunicar.
 - **Registros técnicos** (FR-104): os logs usam só ids internos. Um filtro no *logging* do Django e

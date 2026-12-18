@@ -47,7 +47,9 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 - **E-mail já cadastrado com outro `oidc_sub`** (FR-108): a entrada é recusada e nada é criado nem
   alterado.
 - No painel, `oidc_sub`, `username`, `email` e `full_name` são somente leitura. A ação "Eliminar dados
-  pessoais" (FR-102, research R14) troca os três últimos por valores neutros e únicos.
+  pessoais" (FR-102, research R14) troca os três últimos por valores neutros e únicos, desativa o usuário e apaga as
+  `Notification` destinadas a ele. A ação "Liberar e-mail" (FR-110, research R11) troca só `username` e
+  `email`, desativa o usuário e apaga as `Notification` ainda não enviadas a ele. As duas mantêm `oidc_sub`.
 - Perfil Servidor = todo usuário autenticado (implícito).
 - Invariante (FR-005): sempre existe pelo menos um `is_lab=true`. Ela é garantida pelo serviço
   de remoção, com `select_for_update` sobre os membros do Laboratório.
@@ -352,7 +354,9 @@ sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação 
 - **Retenção** (FR-094): um *job* diário apaga o registro inteiro quando
   `coalesce(sent_at, created_at) < agora - EMAIL_RETENTION_DAYS` (padrão 90). Além deste, só
   `AccessRefusal` tem exclusão automática (FR-103, FR-107).
-- Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044).
+- Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044) nem para usuário
+  com `is_active=false` (FR-090).
+- As ações "Eliminar dados pessoais" e "Liberar e-mail" também apagam registros daqui (ver `User`).
 - `MANAGEMENT_PRIORITIZED`: uma por membro do Laboratório na hora do evento, exceto quem
   priorizou.
 - O catálogo de mensagens e as regras de conteúdo estão em
@@ -369,12 +373,16 @@ Modelo do próprio Django, sem tabela nova (FR-007, research R11).
 | user | quem alterou |
 | content_type, object_id, object_repr | o dado alterado; `object_repr` traz só o tipo e o id, nunca nome, e-mail, título ou texto |
 | action_flag | inclusão, alteração ou exclusão |
-| change_message | campos alterados |
+| change_message | nomes dos campos alterados ou da ação executada, nunca os valores |
 | action_time | quando |
 
 É somente leitura no painel. A exclusão de `User` é desativada no painel, para não apagar esses
 registros em cascata. Como o registro é permanente, o `__str__` de todos os modelos devolve só o tipo e
 o id; assim, um dado eliminado a pedido do titular (FR-102) não continua no registro.
+
+`StatusChange`, `ModerationAction` e `RoleGrant` apontam para `User` por chave, sem copiar nome, login ou
+e-mail, então a eliminação vale também para eles (FR-103). Um dado pessoal escrito numa justificativa é
+corrigido à parte pela TI, no painel.
 
 ---
 

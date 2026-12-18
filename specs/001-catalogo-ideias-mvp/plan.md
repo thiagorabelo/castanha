@@ -127,7 +127,8 @@ para a revisão de código, todos cobertos por testes planejados:
    corretos (R11). O acesso ao painel não pode ampliar o que a pessoa vê na API.
 4. O e-mail define quem acessa o painel e quem inicia no Laboratório, mas **não** identifica a pessoa
    no login; isso cabe só ao `oidc_sub`. Por isso, o e-mail não pode ser editado no painel, e um
-   e-mail já cadastrado com outro `sub` é recusado (R2, R11).
+   e-mail já cadastrado com outro `sub` é recusado (R2, R11). Só as ações "Eliminar dados pessoais" e
+   "Liberar e-mail" trocam o e-mail, sempre por um valor neutro e com desativação do cadastro (R11, R14).
 
 ## Project Structure
 

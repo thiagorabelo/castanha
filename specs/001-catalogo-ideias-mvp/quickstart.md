@@ -168,7 +168,7 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 - Retenção das recusas de acesso (FR-107): `pytest -k access_refusal_retention` passa.
 - Arquivos (FR-021): exclua um rascunho com anexo. O objeto some do bucket (console do Silo).
 - Privacidade (FR-100 a FR-102): o rodapé de todas as telas leva a `/privacidade`, que informa os
-  dados tratados, quem os vê, os prazos e o canal do encarregado. A área de votação e o formulário
+  dados tratados, o serviço de login, quem vê os dados, os prazos e o canal do encarregado. A área de votação e o formulário
   mostram seus avisos sem exigir clique.
 - Lembrete ao Laboratório (FR-063): como `lab1`, os campos de comentário e de justificativa de uma
   ideia não revelada lembram de não divulgar o autor. Como `servidor2`, o lembrete não aparece.
@@ -197,7 +197,8 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
    401, e ele não consegue entrar de novo (FR-009). O limite de 8 horas é verificado por teste
    automatizado.
 6. Ainda como `ti1`, abra o usuário `gestor1`: login, nome e e-mail não podem ser editados. A ação
-   "Eliminar dados pessoais" os troca por valores neutros, e o registro não mostra os valores antigos (FR-102).
+   "Eliminar dados pessoais" os troca por valores neutros, e o registro não mostra os valores antigos. `gestor1` não consegue entrar
+   de novo, e os e-mails destinados a ele somem do painel (FR-102).
 7. Retire `ti1@tre-pi.example` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
    403. Ao final, recoloque `ti1@tre-pi.example`, recrie o `backend` e, como `ti1`, reative `servidor2`:
    o §11 usa os dois.
@@ -234,7 +235,7 @@ provedor externo: use **somente ideias fictícias**, sem nomes nem dados reais, 
 A IA só é ligada em produção se todos os passos forem aprovados **e** as condições para a
 implantação estiverem cumpridas ([spec.md](./spec.md), Assumptions).
 
-### 11. Login, recusa e saída (FR-001, FR-009, FR-107, FR-108)
+### 11. Login, recusa e saída (FR-001, FR-009, FR-107 a FR-110)
 
 Com o Keycloak do Compose:
 
@@ -245,7 +246,8 @@ Com o Keycloak do Compose:
    `externo1`.
 3. No console do Keycloak, exclua `servidor2`, que já tinha entrado no catálogo, e crie-o de novo com
    o mesmo e-mail. Ao entrar, ele é orientado a procurar a TI. O cadastro original continua igual, e
-   não há um segundo usuário.
+   não há um segundo usuário. Depois, como `ti1`, use "Liberar e-mail" no cadastro antigo: `servidor2`
+   entra como usuário novo, e o cadastro antigo continua com nome, ideias e votos, mas desativado (FR-110).
 4. Clique em "Sair": a tela avisa que a conta institucional continua aberta. Ao clicar em "Entrar", o
    acesso volta sem pedir senha, como avisado.
 5. Deixe `OIDC_ALLOWED_DOMAINS` vazio e recrie o `backend`: ele não inicia, e o log diz qual variável

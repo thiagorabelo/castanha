@@ -69,12 +69,12 @@ e `"AUTHOR"` só chega ao próprio autor. Ele segue a ordem de research R12.
 
 | Método e rota | Quem | Descrição |
 |---------------|------|-----------|
-| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, access_refusal_retention_days, ai_provider_notice, login_provider: "KEYCLOAK"\|"GOOGLE"}`. `privacy_contact`, os dois prazos e `ai_provider_notice` alimentam a página de privacidade (FR-100, FR-102). `login_provider` define o texto do botão de entrada e do aviso de saída (FR-009, FR-108). |
+| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, access_refusal_retention_days, ai_provider_notice, login_provider: "KEYCLOAK"\|"GOOGLE"}`. `privacy_contact`, os dois prazos e `ai_provider_notice` alimentam a página de privacidade (FR-100, FR-102). `login_provider` define o texto do botão de entrada e do aviso de saída e a informação sobre o serviço de login na página de privacidade (FR-009, FR-100, FR-108). |
 | `GET /me` | autenticado | `UserOut` do usuário atual |
 
 ### Login e saída (fora da API)
 
-Rotas do Django, fora do OpenAPI (FR-001, FR-009, FR-107, FR-108, research R2).
+Rotas do Django, fora do OpenAPI (FR-001, FR-009, FR-107 a FR-110, research R2).
 
 | Método e rota | Comportamento |
 |---------------|---------------|
