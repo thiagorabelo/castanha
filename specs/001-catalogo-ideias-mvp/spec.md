@@ -84,6 +84,11 @@ Uma ideia chega à gestão por dois caminhos, que coexistem:
 - Q: O que acontece com um pedido de avaliação da IA ainda não iniciado quando o autor edita a ideia? → A: A edição cancela o pedido; o autor pode pedir de novo. (Análise de consistência.)
 - Q: O que acontece com a avaliação se a IA ficar fora do ar por muito tempo, ou se ela falhar depois da publicação? → A: Com a IA fora do ar, o pedido continua pendente até ela voltar. Se a avaliação falhar por outro motivo, o autor pode tentar de novo, mesmo com a ideia já publicada. (Análise de consistência.)
 - Q: E se a IA responder a outras ideias, mas sempre exceder o tempo com a mesma? → A: Depois de 3 ciclos seguidos de tentativas, a avaliação fica como "falhou", e o autor pode tentar de novo. (Análise de consistência.)
+- Q: O que acontece quando alguém entra com uma conta institucional de setor, usada por várias pessoas? → A: É proibido; só contas pessoais podem usar o catálogo. A TI desativa as contas de setor quando forem identificadas.
+- Q: Ao clicar em "Sair", o sistema encerra só o acesso ao catálogo ou também a conta institucional aberta no navegador? → A: Só o catálogo. A tela de saída avisa que a conta institucional continua aberta e que, em computador compartilhado, é preciso sair dela também.
+- Q: O que o sistema faz quando alguém tenta entrar com uma conta que não é do TRE-PI? → A: Recusa, explica que só a conta institucional é aceita e oferece entrar com outra conta. Registra data, hora e e-mail recusado, para a TI investigar.
+- Q: Por quanto tempo fica guardado o registro das tentativas de acesso recusadas? → A: 90 dias, com exclusão automática e prazo ajustável na configuração.
+- Q: O que o sistema garante se o TRE trocar o serviço de login quando já houver pessoas cadastradas? → A: A migração fica fora do MVP, mas o sistema se protege: se o e-mail já pertence a um usuário cadastrado com outra identificação, recusa a entrada, orienta a procurar a TI e não cria um segundo usuário.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -238,6 +243,10 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **Ideia ocultada**: votos e comentários são preservados; nada é apagado. Se restaurada, volta com tudo.
 - **Tentativa de mudar o status de uma ideia ocultada**: a mudança é recusada, com a informação de que é preciso restaurar a ideia antes (FR-071).
 - **Servidor desligado ou sem acesso à conta institucional**: deixa de entrar no sistema, e uma sessão já aberta termina em até 8 horas (FR-009). Se tinha os perfis Laboratório ou Gestão, eles ficam sem efeito e podem ser retirados pelo Laboratório. Se era o único membro do Laboratório, a TI inclui outro pelo painel de emergência; suas ideias, votos e comentários permanecem.
+- **Alguém tenta entrar com uma conta de fora do TRE-PI** (Gmail pessoal ou conta de outro órgão): o acesso é recusado, a tela explica que só a conta institucional é aceita e oferece entrar com outra conta. A recusa é registrada com data, hora e e-mail (FR-107), e nenhum usuário é criado.
+- **Serviço de login trocado quando já há usuários cadastrados**: quem já tinha cadastro é recusado e orientado a procurar a TI, sem criar um segundo usuário (FR-108). Ideias, votos e perfis permanecem no cadastro original. Por isso, a TI precisa migrar os usuários antes da troca.
+- **Conta de setor usada por várias pessoas**: é proibida (FR-001), mas o sistema não a reconhece sozinho. Quando for identificada, a TI a desativa no painel de emergência, e ela perde o acesso no pedido seguinte (FR-009). Os votos e comentários já feitos permanecem, salvo se a TI os corrigir no painel.
+- **Pessoa sai do catálogo em um computador compartilhado**: só a sessão do catálogo termina. Se a conta institucional continuar aberta, quem usar o navegador em seguida pode entrar com ela sem digitar senha; por isso, a tela de saída orienta a sair também da conta institucional (FR-009).
 - **Laboratório revoga o perfil Gestão de alguém que está com o painel aberto**: a próxima ação no painel é negada.
 - **Autor tenta acessar o rascunho de outra pessoa por link direto**: acesso negado, sem revelar se o rascunho existe.
 - **Servidor ou gestor tenta descobrir a autoria pelos dados de uma ideia "Em avaliação" cujo autor ainda não foi revelado** (página, lista, busca, painel, e-mails, dados retornados ao navegador): nenhum desses canais contém a identidade do autor. Só o próprio autor e os membros do Laboratório a recebem, além da TI no painel de emergência (FR-007).
@@ -250,7 +259,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 
 **Acesso e perfis**
 
-- **FR-001**: O sistema DEVE permitir acesso somente com a conta institucional do TRE-PI. Não há cadastro próprio de usuários nem senha local.
+- **FR-001**: O sistema DEVE permitir acesso somente com a conta institucional do TRE-PI. Não há cadastro próprio de usuários nem senha local. Só contas pessoais podem ser usadas: contas de setor, compartilhadas por várias pessoas, são proibidas, e a TI DEVE desativá-las no painel de emergência (FR-007) quando forem identificadas. Contas que não sejam dos domínios institucionais do TRE-PI definidos na configuração DEVEM ser recusadas, com uma mensagem que explique o motivo e ofereça entrar com outra conta. A recusa é registrada conforme FR-107.
 - **FR-002**: No primeiro acesso, o sistema DEVE registrar apenas os dados pessoais necessários: identificadores da conta institucional (incluindo o login), nome e e-mail institucional. O último acesso e outros dados da conta NÃO DEVEM ser guardados.
 - **FR-003**: O sistema DEVE suportar três perfis: Servidor (todo usuário autenticado), Laboratório de Inovação e Gestão. Um usuário pode ter mais de um perfil.
 - **FR-004**: Membros do Laboratório DEVEM poder conceder e revogar o perfil Gestão de qualquer servidor, dentro do sistema. Cada concessão e revogação DEVE ser registrada (quem, para quem, quando).
@@ -260,7 +269,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 
 - **FR-008**: O sistema DEVE conferir os perfis e as autorizações atuais em cada pedido que recebe. "A partir da próxima ação" significa o primeiro pedido feito depois da mudança, inclusive em páginas já abertas. O que já está exibido na tela permanece até o próximo pedido, e um download já iniciado pode terminar.
 
-- **FR-009**: Uma sessão DEVE durar no máximo 8 horas a partir da entrada, mesmo com uso contínuo, com prazo ajustável na configuração. Depois disso, é preciso entrar de novo com a conta institucional. Uma pessoa desativada pela TI no painel de emergência (FR-007) DEVE perder o acesso no pedido seguinte e não conseguir entrar de novo. Se a sessão terminar enquanto alguém escreve, a tela DEVE avisar e manter o texto digitado, para que possa ser enviado depois de entrar de novo.
+- **FR-009**: Uma sessão DEVE durar no máximo 8 horas a partir da entrada, mesmo com uso contínuo, com prazo ajustável na configuração. Depois disso, é preciso entrar de novo com a conta institucional. Uma pessoa desativada pela TI no painel de emergência (FR-007) DEVE perder o acesso no pedido seguinte e não conseguir entrar de novo. Se a sessão terminar enquanto alguém escreve, a tela DEVE avisar e manter o texto digitado, para que possa ser enviado depois de entrar de novo. Ao sair, a pessoa encerra só a sessão do catálogo; a tela de saída DEVE avisar que a conta institucional continua aberta no navegador e que, em computador compartilhado, é preciso sair dela também.
 
 **Cadastro de ideias e avaliação da IA**
 
@@ -354,13 +363,15 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 
 **Privacidade e proteção de dados**
 
-- **FR-100**: O sistema DEVE ter uma página de privacidade, com link no rodapé de todas as telas, que informe: quais dados são tratados e para quê; quem vê cada dado, incluindo que o nome de quem vota e de quem comenta é visível a todos, que a nota individual não é exibida e que o Laboratório e a TI (no painel de emergência) podem ver o autor e, no caso da TI, também as notas; por quanto tempo os dados são guardados; que o título, a descrição e os anexos que a IA consegue ler são enviados ao serviço de IA do TRE, que os repassa a um provedor externo, com a identificação desse provedor e o que ele faz com o conteúdo; que o sistema não revela o autor durante a votação, mas não impede que alguém o deduza por pistas como o estilo do texto; e o canal de contato de FR-102.
+- **FR-100**: O sistema DEVE ter uma página de privacidade, com link no rodapé de todas as telas, que informe: quais dados são tratados e para quê; quem vê cada dado, incluindo que o nome de quem vota e de quem comenta é visível a todos, que a nota individual não é exibida e que o Laboratório e a TI (no painel de emergência) podem ver o autor e, no caso da TI, também as notas; por quanto tempo os dados são guardados; que a tentativa de entrar com uma conta de fora do TRE-PI é registrada com o e-mail usado (FR-107); que o título, a descrição e os anexos que a IA consegue ler são enviados ao serviço de IA do TRE, que os repassa a um provedor externo, com a identificação desse provedor e o que ele faz com o conteúdo; que o sistema não revela o autor durante a votação, mas não impede que alguém o deduza por pistas como o estilo do texto; e o canal de contato de FR-102.
 - **FR-101**: Sem exigir clique, a área de votação DEVE informar que o nome de quem vota é visível a todos, mas a nota não, e o formulário da ideia DEVE informar quem pode ver o autor e que ele é revelado a todos quando a votação termina. Junto à caixa e ao botão de envio à IA (FR-015), a tela DEVE informar que o conteúdo é enviado também a um provedor externo ao TRE.
 - **FR-102**: Pedidos de acesso, correção ou eliminação de dados pessoais DEVEM ser atendidos pelo canal do encarregado de dados do TRE-PI, definido na configuração e indicado na página de privacidade. A TI executa no painel de emergência (FR-007) o que for decidido. Nome e e-mail são corrigidos na conta institucional e atualizados no acesso seguinte.
 - **FR-103**: Ideias publicadas, votos, comentários e registros de auditoria (mudanças de status, moderação, perfis e painel de emergência) DEVEM ser guardados enquanto o catálogo existir, sem exclusão automática, ressalvado o que for decidido em FR-102.
 - **FR-104**: Registros técnicos (logs e mensagens de erro) NÃO DEVEM conter nome, e-mail, título, descrição, texto de comentários, conteúdo ou nome original de anexos. PODEM conter identificadores internos. Como esses identificadores permitem ligar uma pessoa a uma ideia, o acesso aos registros DEVE ser restrito à TI.
 - **FR-105**: A TI DEVE poder desligar o envio de conteúdo à IA pela configuração. Com a IA desligada, nada é enviado, inclusive de avaliações já pedidas, que ficam pendentes e são concluídas quando ela for religada; o restante do sistema funciona normalmente. Numa instalação nova, a IA DEVE vir desligada.
 - **FR-106**: DEVE existir um procedimento de incidente documentado para os casos de autoria exposta antes da hora e de dados pessoais enviados indevidamente à IA. Ele DEVE definir como conter (ocultar a ideia ou o comentário, desligar a IA ou desativar um acesso), o que registrar (o que houve, quando, dados e pessoas afetadas) e a quem comunicar (encarregado de dados do TRE-PI, Laboratório e pessoas afetadas).
+- **FR-107**: Cada recusa de conta de fora dos domínios institucionais (FR-001) DEVE ser registrada só com data, hora e e-mail recusado, para investigação pela TI. O registro DEVE ser visível somente à TI, no painel de emergência (FR-007), e NÃO DEVE criar um usuário. A mensagem de recusa DEVE informar que a tentativa foi registrada e ter link para a página de privacidade. Cada registro DEVE ser apagado automaticamente 90 dias após a tentativa, com prazo ajustável na configuração.
+- **FR-108**: O serviço de login institucional DEVE ser definido na configuração: o login único do TRE-PI (Keycloak) ou a conta Google institucional (Google Workspace do TRE-PI). Só um DEVE estar ativo em cada instalação. Se alguém entrar com uma conta cujo e-mail já pertence a um usuário cadastrado com outra identificação, o sistema DEVE recusar a entrada, orientar a pessoa a procurar a TI e NÃO DEVE criar um segundo usuário nem alterar o existente.
 - **FR-092**: A interface DEVE estar em português do Brasil.
 - **FR-093**: Todas as telas DEVEM seguir o eMAG (Modelo de Acessibilidade em Governo Eletrônico), incluindo a votação por estrelas, que DEVE ser operável por teclado e leitor de tela.
 
@@ -387,6 +398,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **Ação de moderação**: registro de ocultação ou restauração. Atributos: conteúdo afetado (ideia ou comentário), ação, justificativa, responsável, indicação de que o responsável é o autor da ideia, data.
 - **Concessão de perfil**: registro de concessão ou revogação dos perfis Gestão e Laboratório. Atributos: servidor afetado, perfil, ação, responsável, data.
 - **Alteração no painel de emergência**: registro de cada alteração feita pela TI. Atributos: responsável, dado alterado, descrição da alteração, data.
+- **Recusa de acesso**: registro de cada tentativa de entrar com uma conta de fora dos domínios institucionais. Atributos: e-mail recusado, data e hora. O registro é apagado conforme FR-107.
 - **Notificação**: e-mail a enviar. Atributos: destinatário, motivo, ideia relacionada, texto, situação, data de criação e data de envio. O registro é apagado conforme FR-094.
 
 ## Success Criteria *(mandatory)*
@@ -419,12 +431,13 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **Notificações sem preferências**: no MVP, todos os e-mails descritos são enviados; não há tela para desativá-los.
 - **Ranking sem número mínimo de votos**: a média é sempre exibida com a contagem de votos, sem corte mínimo.
 - **Dados de servidores desligados**: ideias, votos e comentários permanecem com o nome registrado (FR-103).
-- **Norma de retenção**: ainda não foi identificada uma norma do TRE-PI aplicável. Os prazos de FR-094 e FR-103 valem até que ela seja indicada.
+- **Norma de retenção**: ainda não foi identificada uma norma do TRE-PI aplicável. Os prazos de FR-094, FR-103 e FR-107 valem até que ela seja indicada.
 - **Acesso à infraestrutura**: o acesso direto ao banco de dados, ao armazenamento de arquivos e às cópias de segurança não passa pelo sistema. Ele é restrito à TI e segue os controles do TRE-PI. Dados apagados no sistema podem permanecer nas cópias de segurança até elas expirarem.
 - **Dedução do autor**: pistas combinadas, como o estilo do texto, a participação nos comentários ou a ausência na lista de avaliadores, podem levar alguém a supor quem é o autor. O risco é aceito no MVP: o sistema garante que não entrega a autoria nem indícios diretos (FR-060), não que ela seja impossível de supor.
 - **Serviço de IA**: o serviço interno do TRE repassa o conteúdo a um provedor externo. O conteúdo não leva dados do autor acrescentados pelo sistema (FR-017), mas leva tudo o que ele escreveu.
 - **Condições para a implantação**: antes do uso em produção, DEVEM estar registrados: (1) para ligar a IA, a confirmação da equipe responsável sobre qual é o provedor externo, em que país trata os dados, por quanto tempo guarda o conteúdo e se o usa para treinamento, com a avaliação do encarregado de dados; (2) o aceite da TI do TRE-PI quanto à ausência de antivírus; (3) o canal do encarregado de dados (FR-102).
-- **Dependências**: conta institucional (login único do TRE-PI), serviço interno de IA do TRE e serviço de envio de e-mail institucional.
+- **Mesma conta nos dois serviços de login**: o Keycloak e o Google do TRE-PI são integrados pelo Active Directory, e cada pessoa tem o mesmo e-mail nos dois (por exemplo, o login `fulano.silva` corresponde a `fulano.silva@tre-pi.jus.br`). Isso permite uma migração futura pelo e-mail.
+- **Dependências**: conta institucional (pelo login único do TRE-PI ou pela conta Google institucional, conforme FR-108), serviço interno de IA do TRE e serviço de envio de e-mail institucional.
 
 ### Fora do escopo deste MVP
 
@@ -433,3 +446,4 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - Campanhas ou ciclos de avaliação com prazo.
 - Integração com sistemas de gestão de projetos para acompanhar a execução.
 - Edição de ideias publicadas e preferências de notificação.
+- Migração dos usuários cadastrados ao trocar o serviço de login. Antes do uso em produção, a troca é livre, porque não há usuários reais; depois, exige uma migração feita pela TI.
