@@ -17,7 +17,7 @@ comparam os dois.
   - `404` recurso inexistente **ou não visível** (um rascunho alheio responde 404, sem revelar
     que existe).
   - `409` regra de estado (por exemplo, `voting_closed`, `discussion_closed`,
-    `invalid_transition`, `idea_hidden`, `evaluation_not_allowed`, `last_lab_member`).
+    `invalid_transition`, `idea_hidden`, `evaluation_not_allowed`, `last_lab_member`, `user_inactive`).
   - `413` arquivo grande demais.
   - `415` tipo de arquivo não permitido.
   - `422` validação (inclui `metadata_not_removable`).
@@ -53,7 +53,7 @@ CommentOut       { id, parent_id: uuid|null, hidden: bool, author: AuthorOut|nul
 VoterOut         { id, name }                     // nunca inclui estrelas
 StatusChangeOut  { from_status, to_status, actor: AuthorOut, actor_role, actor_is_author,
                    is_revert, justification, created_at }
-UserOut          { id, name, email, is_lab, is_management }
+UserOut          { id, name, email, is_lab, is_management, is_active }
 ```
 
 `*` só para o Laboratório e o próprio autor; para os demais é sempre `false`, porque ideias
@@ -150,10 +150,10 @@ se reduz a vazio (só stopwords) retorna `items: []`.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `GET /users?q=` | Laboratório | Busca usuários já registrados por nome ou login (`unaccent` + `icontains`; tabela pequena). |
-| `GET /roles/lab` · `GET /roles/management` | Laboratório | Membros atuais (`UserOut[]`). |
-| `POST /roles/lab` · `POST /roles/management` | Laboratório | `{user_id}` → `201`. Registra um `RoleGrant`. |
-| `DELETE /roles/lab/{uid}` · `DELETE /roles/management/{uid}` | Laboratório | `204`; `409 last_lab_member` (FR-005). |
+| `GET /users?q=` | Laboratório | Busca usuários já registrados por nome ou login (`unaccent` + `icontains`; tabela pequena). Só usuários ativos (FR-004). |
+| `GET /roles/lab` · `GET /roles/management` | Laboratório | Membros atuais (`UserOut[]`), inclusive desativados, com `is_active: false`. |
+| `POST /roles/lab` · `POST /roles/management` | Laboratório | `{user_id}` → `201`. Registra um `RoleGrant`. `409 user_inactive` se o usuário estiver desativado (FR-004). |
+| `DELETE /roles/lab/{uid}` · `DELETE /roles/management/{uid}` | Laboratório | `204`; `409 last_lab_member` se não restar nenhum membro ativo (FR-005). |
 
 ### Painel da Gestão (US6)
 

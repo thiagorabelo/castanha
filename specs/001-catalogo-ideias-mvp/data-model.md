@@ -48,11 +48,15 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
   alterado.
 - No painel, `oidc_sub`, `username`, `email` e `full_name` são somente leitura. A ação "Eliminar dados
   pessoais" (FR-102, research R14) troca os três últimos por valores neutros e únicos, desativa o usuário e apaga as
-  `Notification` destinadas a ele. A ação "Liberar e-mail" (FR-110, research R11) troca só `username` e
-  `email`, desativa o usuário e apaga as `Notification` ainda não enviadas a ele. As duas mantêm `oidc_sub`.
+  `Notification` destinadas a ele e as suas ideias em `DRAFT`, com anexos. A ação "Liberar e-mail" (FR-110, research R11) troca só `username` e
+  `email`, desativa o usuário e apaga as `Notification` ainda não enviadas a ele. As duas mantêm `oidc_sub`
+  e avisam quando atingem o último membro ativo do Laboratório.
+- **Valores neutros**: `full_name` = `Usuário removido <8 primeiros hex do id>`, `username` =
+  `removido-<id>` e `email` = `removido-<id>@removido.invalid`.
+- Um usuário com `is_active=false` não aparece na busca nem recebe perfil (FR-004).
 - Perfil Servidor = todo usuário autenticado (implícito).
-- Invariante (FR-005): sempre existe pelo menos um `is_lab=true`. Ela é garantida pelo serviço
-  de remoção, com `select_for_update` sobre os membros do Laboratório.
+- Invariante (FR-005): nenhuma remoção deixa o Laboratório sem usuário com `is_lab` e `is_active`. Ela é
+  garantida pelo serviço de remoção, com `select_for_update` sobre os membros do Laboratório.
 
 ## RoleGrant (`accounts.RoleGrant`)
 
@@ -299,7 +303,9 @@ ser religada (FR-105).
 
 ## StatusChange (`ideas.StatusChange`)
 
-Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nunca o altera.
+Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nunca o altera. No painel de
+emergência, só `justification` pode ser editada, para retirar dados pessoais (FR-102); os demais campos
+são somente leitura, sem inclusão nem exclusão.
 
 | Campo | Tipo | Regras |
 |-------|------|--------|
@@ -319,6 +325,9 @@ Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nun
 sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação é recusada.
 
 ## ModerationAction (`curation.ModerationAction`)
+
+A aplicação nunca o altera. No painel de emergência vale a mesma regra de `StatusChange`: só
+`justification` pode ser editada.
 
 | Campo | Tipo | Regras |
 |-------|------|--------|

@@ -142,6 +142,8 @@ sozinha. O endereço nunca leva o e-mail.
 | `desativado` | `is_active=false` | procure a TI | não |
 | `falha` | conta sem e-mail ou não verificada, provedor fora do ar, erro no fluxo | tente de novo ou procure a TI | não |
 
+- **Ordem das conferências**: sem e-mail (`falha`) → domínio ou `hd` (`dominio`) → e-mail não verificado no
+  Google (`falha`) → `cadastro` → `desativado`. Uma conta de fora é registrada mesmo sem verificação.
 - `AccessRefusal` guarda só e-mail, data e hora, e aparece somente no painel de emergência (R11). Um
   *job* diário apaga os registros com mais de `ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90).
 - As mensagens de log da biblioteca que citam o e-mail são substituídas (FR-104).
@@ -593,14 +595,15 @@ modificações não previstas nas demais telas.
   quem está no painel poderia dar acesso a outra pessoa. As únicas mudanças possíveis neles são as ações
   "Eliminar dados pessoais" (R14) e "Liberar e-mail". O `__str__` dos modelos traz só o tipo e o
   id, porque o `LogEntry` o copia para um registro permanente; nomes e títulos aparecem no painel por
-  `list_display`.
+  `list_display`. Em `StatusChange` e `ModerationAction`, só `justification` é editável, para retirar
+  dados pessoais (FR-102).
 - **Recusas de acesso** (FR-107): `AccessRefusal` aparece só aqui, sem inclusão nem alteração. A
   exclusão é permitida, para atender a pedidos do titular (FR-102).
 - **Contas de setor** (FR-001): ao identificar uma, a TI desmarca `is_active`.
 - **"Liberar e-mail"** (FR-110): ação sobre um `User`, para a recusa `cadastro` (R2). Numa transação, troca
   `email` e `username` por valores neutros e únicos, gerados a partir do id (e-mail no domínio reservado
   `.invalid`), põe `is_active=false`, apaga as `Notification` não enviadas a ele e grava um `LogEntry` sem os
-  valores antigos. `oidc_sub`, `full_name`, perfis e conteúdo ficam. A pessoa entra depois como `User` novo.
+  valores antigos. `oidc_sub`, `full_name`, perfis e conteúdo, inclusive rascunhos, ficam. A pessoa entra depois como `User` novo.
   - A página de confirmação pede que a TI confira a identidade e avisa se o e-mail está em
     `LAB_INITIAL_MEMBERS` ou `EMERGENCY_ADMIN_USERS`. Se ele passou a outra pessoa, é preciso retirá-lo
     antes; senão, ela herdaria esses acessos ao entrar.
@@ -611,7 +614,7 @@ modificações não previstas nas demais telas.
   avisa isso. Duas exceções chamam o serviço, porque um erro ali seria silencioso:
   - incluir, alterar ou excluir um `Vote` recalcula `vote_sum` e `vote_count` da ideia (R8);
   - mudar `is_lab` ou `is_management` usa o serviço de perfis, que grava o `RoleGrant` e protege
-    o último membro do Laboratório. A regra de voto de ex-membros depende desse registro (R12).
+    o último membro ativo do Laboratório. A regra de voto de ex-membros depende desse registro (R12).
 
 **Justificativa**: o admin já vem no Django, com registro de alterações, e não acrescenta
 dependência nem tela própria (Princípio VI). Guardar a autorização na configuração atende a
@@ -709,11 +712,13 @@ e o arquivo temporário é descartado.
   exclusão de `User` é desativada (R11), a eliminação é feita pela ação "Eliminar dados
   pessoais", que, numa transação, troca nome, login e e-mail por valores neutros e únicos, gerados a partir do id
   (e-mail no domínio reservado `.invalid`), põe `is_active=false`, apaga todas as `Notification` destinadas à
-  pessoa e grava um `LogEntry` sem os valores antigos. O conteúdo é editado ou excluído à parte, inclusive
+  pessoa e os seus rascunhos, com anexos e arquivos, e grava um `LogEntry` sem os valores antigos. O conteúdo é editado ou excluído à parte, inclusive
   as justificativas. Nome, login e e-mail são atualizados a cada login; a desativação impede que voltem.
   Por isso `oidc_sub` é mantido: sem ele, um novo acesso criaria outro usuário. A página de confirmação
   lembra que a pessoa precisa ter sido informada da perda do acesso e que o e-mail deve sair de
   `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`.
+- **Valores neutros**: nome `Usuário removido <8 primeiros hex do id>`, login `removido-<id>` e e-mail
+  `removido-<id>@removido.invalid`. "Liberar e-mail" (R11) usa os mesmos formatos de login e e-mail.
 - **Usuários desativados** (FR-090): o serviço de notificações não cria e-mails para quem tem
   `is_active=false`, o que também evita envios aos endereços neutros.
 - **Incidentes** (FR-106): o procedimento fica em `docs/incidentes.md`, com os passos de conter,
