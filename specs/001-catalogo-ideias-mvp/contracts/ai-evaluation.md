@@ -103,3 +103,6 @@ determinística conforme marcadores no título (por exemplo, `[ai:fail]`, `[ai:i
 para verificar SC-007. Como o Agno usa o endpoint compatível com a OpenAI, o stub é o mesmo e precisa aceitar
 os dois modos de saída que o Agno envia: `response_format` com `json_schema` e o modo JSON.
 Os testes de integração do cliente rodam contra o stub, com o Agno real, sem *mocks* do Agno.
+
+O stub não avalia o modelo real. Para isso, há um roteiro manual em
+[quickstart.md](../quickstart.md), cenário 10, obrigatório antes de ligar a IA em produção.
