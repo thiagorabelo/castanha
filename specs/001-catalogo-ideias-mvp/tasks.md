@@ -15,6 +15,7 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: pode ser feita em paralelo (arquivos diferentes, sem depender de tarefa incompleta do mesmo grupo).
+- **Ordem**: vale a posição no documento, não o número. T152 a T162 foram acrescentadas depois, com o login configurável, e ficam na fase a que pertencem, sem renumerar as demais.
 - **[Story]**: história a que a tarefa pertence (US1 a US6). Setup, Foundational e as fases finais não têm rótulo.
 - **Restrições de campos**: `data-model.md` é a fonte canônica. A lista "Campos (data-model.md)" de uma tarefa cita a definição de cada `Entity.field`, que DEVE ser consultada lá e não é repetida aqui.
 
@@ -38,9 +39,9 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 - [ ] T004 Configurar lint e formatação em `frontend/package.json` e Playwright com `@axe-core/playwright` e tag `@a11y` em `frontend/e2e/playwright.config.ts`
 - [ ] T005 [P] Criar `backend/Dockerfile`, usado por backend, worker e beat, com libmagic, `AGNO_TELEMETRY=false` e sem `OPENAI_API_KEY`
 - [ ] T006 [P] Criar `frontend/Dockerfile` (build → nginx) e `infra/nginx/default.conf`: SPA com fallback, proxy de `/api`, `/oidc` e `/admin` na mesma origem, limite de corpo compatível com vídeos de 200 MB e log de acesso sem a *query string* (research R9, R14)
-- [ ] T007 [P] Criar o realm de desenvolvimento `TRE-PI` para Keycloak 24.0.4 em `infra/keycloak/tre-pi-realm.json`, com cliente OIDC *confidential* e os usuários `lab1`, `gestor1`, `servidor1`, `servidor2` e `ti1` (quickstart, "Subir o ambiente")
+- [ ] T007 [P] Criar o realm de desenvolvimento `TRE-PI` para Keycloak 24.0.4 em `infra/keycloak/tre-pi-realm.json`, com cliente OIDC *confidential* os usuários `lab1`, `gestor1`, `servidor1`, `servidor2` e `ti1` com e-mail `<usuário>@tre-pi.example`, e `externo1` com e-mail de outro domínio (quickstart, "Subir o ambiente")
 - [ ] T008 [P] Criar o servidor falso compatível com a OpenAI em `infra/ai-stub/`: `POST /chat/completions` determinístico, marcadores `[ai:fail]`, `[ai:unavailable]`, `[ai:invalid]` e `[ai:slow]`, os dois modos de `response_format` e `GET /_last_request` (contracts/ai-evaluation.md, "Stub")
-- [ ] T009 Criar `compose.yaml` com backend, worker (fila padrão), worker-ai (fila `ai`), beat, frontend, db (postgres:18), redis, silo e mc (imagens `pgsty/*` na tag da constituição, com criação do bucket privado), keycloak, mailpit e ai-stub, mais `frontend-test` e `e2e` no perfil `test`; e `.env.example` com todas as variáveis citadas em research.md e contracts/ (depende de T005, T006, T007, T008)
+- [ ] T009 Criar `compose.yaml` com backend, worker (fila padrão), worker-ai (fila `ai`), beat, frontend, db (postgres:18), redis, silo e mc (imagens `pgsty/*` na tag da constituição, com criação do bucket privado), keycloak, mailpit e ai-stub, mais `frontend-test` e `e2e` no perfil `test`; e `.env.example` com todas as variáveis citadas em research.md e contracts/, incluindo `OIDC_PROVIDER=keycloak` e `OIDC_ALLOWED_DOMAINS=tre-pi.example` (depende de T005, T006, T007, T008)
 
 **Checkpoint**: `docker compose up -d --build` sobe todos os serviços.
 
@@ -54,39 +55,46 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ### Tests for Foundational
 
-- [ ] T010 [P] Testes da configuração em `backend/tests/unit/test_settings.py`: `AI_ENABLED` desligada por padrão; `AI_PROVIDER_NOTICE` obrigatória com a IA ligada; `PRIVACY_CONTACT` obrigatória fora do desenvolvimento; `EMERGENCY_ADMIN_USERS` vazia por padrão; `AI_STALE_MINUTES` maior que `AI_TIMEOUT_SECONDS` e que o *backoff* máximo; `AI_MAX_TIMEOUT_CYCLES` com padrão 3; tarefas da IA roteadas à fila `ai` e as demais, à padrão (FR-105, SC-005, research R3, R11, R14)
-- [ ] T011 [P] Testes de login em `backend/tests/integration/test_oidc_login.py`: criação só com as claims permitidas, atualização de nome e e-mail a cada login, ausência de `last_login` e de senha utilizável, recusa de usuário inativo, e membros iniciais do Laboratório aplicados só na criação, com `RoleGrant` sem ator (FR-001, FR-002, FR-006)
-- [ ] T012 [P] Testes de sessão em `backend/tests/integration/test_session.py`: expiração fixa de `SESSION_MAX_HOURS` que o uso não prolonga, `401` após desativar o usuário, perfis relidos a cada pedido, CSRF nas escritas e formato `{code, message}` dos erros (FR-008, FR-009)
+- [ ] T010 [P] Testes da configuração em `backend/tests/unit/test_settings.py`: `AI_ENABLED` desligada por padrão; `AI_PROVIDER_NOTICE` obrigatória com a IA ligada; `PRIVACY_CONTACT` obrigatória fora do desenvolvimento; `EMERGENCY_ADMIN_USERS` vazia por padrão; a aplicação não inicia com `OIDC_PROVIDER` ausente ou inválido, `OIDC_ALLOWED_DOMAINS` vazio (nos dois provedores) ou credencial ou endereço faltando, e o erro diz qual variável falta; endereços do Google fixos, sem efeito de `OIDC_OP_*`; `ACCESS_REFUSAL_RETENTION_DAYS` com padrão 90; `AI_STALE_MINUTES` maior que `AI_TIMEOUT_SECONDS` e que o *backoff* máximo; `AI_MAX_TIMEOUT_CYCLES` com padrão 3; tarefas da IA roteadas à fila `ai` e as demais, à padrão (FR-001, FR-105, FR-107, FR-108, SC-005, research R2, R3, R11, R14)
+- [ ] T011 [P] Testes de login em `backend/tests/integration/test_oidc_login.py`: criação só com as claims permitidas, atualização de login, nome e e-mail a cada entrada, uso da parte do e-mail antes do `@` quando `name` não vem, ausência de `last_login` e de senha utilizável, recusa de usuário inativo, e membros iniciais do Laboratório, citados por e-mail sem diferenciar maiúsculas, aplicados só na criação, com `RoleGrant` sem ator (FR-001, FR-002, FR-006)
+- [ ] T152 [P] Testes das regras dos dois provedores em `backend/tests/integration/test_oidc_providers.py`, com ID tokens assinados por chave de teste e HTTP simulado: no Google, `hd` ausente ou fora da lista, domínio do e-mail fora da lista, subdomínio e `email_verified=false` são recusados; no Keycloak, vale o domínio do e-mail, sem exigir `email_verified`; `iss`, `aud` e assinatura inválidos são recusados; `username` vem de `preferred_username` ou do e-mail; a recusa por domínio, inclusive sem `hd`, grava só um `AccessRefusal`, sem `User` nem sessão; os demais motivos não gravam nada (FR-001, FR-107, FR-108, research R2)
+- [ ] T153 [P] Testes de identidade em `backend/tests/integration/test_oidc_identity.py`: a pessoa é reconhecida só por `oidc_sub`; e-mail já cadastrado com outro `sub` é recusado sem criar nem alterar usuário, também quando difere só em maiúsculas, quando o e-mail de um usuário existente muda para o de outro e em dois primeiros acessos simultâneos (FR-108)
+- [ ] T012 [P] Testes de sessão em `backend/tests/integration/test_session.py`: expiração fixa de `SESSION_MAX_HOURS` que o uso não prolonga, `401` após desativar o usuário, perfis relidos a cada pedido, CSRF nas escritas, saída por `POST /oidc/logout/` que encerra só a sessão do catálogo, sem chamar o provedor, e leva a `/saida` (`GET` responde `405`), *callback* que leva a `/acesso-recusado` com cada `motivo` e sem o e-mail no endereço, `?trocar_conta=1` com o `prompt` de cada provedor, e formato `{code, message}` dos erros (FR-001, FR-008, FR-009, contracts/api.md, "Login e saída")
 - [ ] T013 [P] Testes de `Idea` e `StatusChange` em `backend/tests/integration/test_idea_models.py`: `CHECK`s, regras derivadas, imutabilidade de `StatusChange`, migração de `pt_unaccent` e atualização automática de `search_vector` (data-model.md, "Idea", "StatusChange" e "Configuração de busca")
 - [ ] T014 [P] Testes da política de anonimato em `backend/tests/unit/test_author_policy.py`, cobrindo todas as células da matriz de contracts/api.md, Laboratório e Gestão ao mesmo tempo, nome original do anexo e acesso ao painel de emergência sem efeito sobre a política
 - [ ] T015 [P] Testes do motor de transições em `backend/tests/unit/test_lifecycle_engine.py`: publicação pelo autor, recusa de transição fora da tabela ou de papel errado, recusa com ideia oculta, revelação ao sair de `IN_REVIEW` que nunca volta atrás e gravação de `StatusChange` com `actor_is_author` (research R6)
 - [ ] T016 [P] Testes do outbox em `backend/tests/integration/test_notification_outbox.py`: gravação na transação do evento, envio só após o commit, SMTP ou Redis fora do ar sem falhar a ação, reenvio até `EMAIL_MAX_ATTEMPTS`, remetente fixo e link absoluto (FR-090, FR-091)
-- [ ] T017 [P] Testes de logs em `backend/tests/integration/test_log_privacy.py`: nome, e-mail, título, descrição, comentário e nome original de anexo ausentes dos logs do Django e do Celery, inclusive em exceções e erros de SQL (FR-104)
-- [ ] T018 [P] Testes de contrato de `GET /config` (público) e `GET /me` em `backend/tests/contract/test_session_api.py`
+- [ ] T017 [P] Testes de logs em `backend/tests/integration/test_log_privacy.py`: nome, e-mail, título, descrição, comentário e nome original de anexo ausentes dos logs do Django e do Celery, inclusive em exceções, erros de SQL e mensagens de login recusado ou com falha da `mozilla-django-oidc` (FR-104, research R2)
+- [ ] T018 [P] Testes de contrato de `GET /config` (público, com `access_refusal_retention_days` e `login_provider`) e `GET /me` em `backend/tests/contract/test_session_api.py`
 - [ ] T019 [P] Testes Vitest da casca em `frontend/src/app/core/core.spec.ts`: guards por perfil, envio do CSRF, e `401` durante a escrita mantendo o texto em memória, com aviso e login em outra aba (FR-009)
-- [ ] T020 [P] Teste E2E `@a11y` em `frontend/e2e/privacy.spec.ts`: rodapé leva a `/privacidade`, acessível sem login, com todos os itens de FR-100, o canal de FR-102 e "pular para o conteúdo"
+- [ ] T020 [P] Teste E2E `@a11y` em `frontend/e2e/privacy.spec.ts`: rodapé leva a `/privacidade`, acessível sem login, com todos os itens de FR-100, inclusive o registro das recusas de acesso e os dois prazos, o canal de FR-102 e "pular para o conteúdo"
+- [ ] T154 [P] Testes Vitest das telas de acesso em `frontend/src/app/features/access/access.spec.ts`: texto de cada `motivo` e de um motivo desconhecido; em `dominio`, aviso de que a tentativa foi registrada, link para `/privacidade` e "Entrar com outra conta"; em `cadastro` e `desativado`, orientação para procurar a TI; em `/saida`, o aviso conforme `login_provider`; nenhuma das telas inicia o login sozinha (FR-001, FR-009, FR-107, FR-108)
+- [ ] T155 [P] Teste E2E `@a11y` em `frontend/e2e/access.spec.ts`: `externo1` é recusado e depois entra como `servidor1` por "Entrar com outra conta"; "Sair" leva a `/saida`, e "Entrar" volta sem pedir senha (quickstart §11, passos 1 e 4)
 
 ### Implementation for Foundational
 
-- [ ] T021 Implementar a configuração por ambiente em `backend/config/settings.py` (django-environ, PostgreSQL, S3, e-mail, cookies seguros, limites de upload) com as validações de T010
+- [ ] T021 Implementar a configuração por ambiente em `backend/config/settings.py` (django-environ, PostgreSQL, S3, e-mail, cookies seguros, limites de upload, provedor OIDC) com as validações de T010
 - [ ] T022 Implementar o filtro de logs de Django e Celery em `backend/config/logging.py` (FR-104, research R14)
 - [ ] T023 [P] Configurar Celery, beat e as filas `ai` e padrão em `backend/config/celery.py` (research R3)
-- [ ] T024 [P] Criar `User` e `RoleGrant` e a migração em `backend/apps/accounts/models.py`. Campos (data-model.md): `User.id`, `User.keycloak_sub`, `User.username`, `User.full_name`, `User.email`, `User.is_lab`, `User.is_management`, `User.is_active`, `User.date_joined`, `RoleGrant.id`, `RoleGrant.subject`, `RoleGrant.role`, `RoleGrant.action`, `RoleGrant.actor`, `RoleGrant.created_at`
-- [ ] T025 Implementar o cálculo de acesso ao painel de emergência em `backend/apps/accounts/policies.py`, usado também por `is_staff`, `has_perm` e `has_module_perms` em `backend/apps/accounts/models.py` (research R11; depende de T024)
-- [ ] T026 Implementar o backend OIDC, a expiração fixa da sessão e o bootstrap do Laboratório em `backend/apps/accounts/oidc.py`, com as rotas `/oidc/*` em `backend/config/urls.py` (research R2; depende de T024)
+- [ ] T024 [P] Criar `User` e `RoleGrant` e a migração em `backend/apps/accounts/models.py`. Campos (data-model.md): `User.id`, `User.oidc_sub`, `User.username`, `User.full_name`, `User.email`, `User.is_lab`, `User.is_management`, `User.is_active`, `User.date_joined`, `RoleGrant.id`, `RoleGrant.subject`, `RoleGrant.role`, `RoleGrant.action`, `RoleGrant.actor`, `RoleGrant.created_at`
+- [ ] T156 Criar `AccessRefusal` e a migração em `backend/apps/accounts/models.py`. Campos (data-model.md): `AccessRefusal.id`, `AccessRefusal.email`, `AccessRefusal.created_at` (FR-107; depende de T024)
+- [ ] T025 Implementar o cálculo de acesso ao painel de emergência, pelo e-mail, em `backend/apps/accounts/policies.py`, usado também por `is_staff`, `has_perm` e `has_module_perms` em `backend/apps/accounts/models.py` (research R11; depende de T024)
+- [ ] T026 Implementar o backend OIDC em `backend/apps/accounts/oidc.py`: regras de cada provedor, claims lidas do ID token validado, reconhecimento só por `oidc_sub`, recusa de e-mail já cadastrado, gravação de `AccessRefusal`, expiração fixa da sessão e bootstrap do Laboratório por e-mail (research R2; depende de T021, T156)
+- [ ] T157 Implementar as rotas `/oidc/*` em `backend/apps/accounts/views.py` e `backend/config/urls.py`: entrada com `?trocar_conta=1`, *callback* com o motivo da recusa e saída só do catálogo (contracts/api.md, "Login e saída"; depende de T026)
 - [ ] T027 Criar `Idea`, `IdeaStatus` e `StatusChange` em `backend/apps/ideas/models.py`, com a migração de `unaccent` e `pt_unaccent` antes da coluna gerada, índices e constraints; usar o plano B de research R1 se `GeneratedField` recusar a expressão. Campos (data-model.md): `Idea.id`, `Idea.author`, `Idea.title`, `Idea.description`, `Idea.status`, `Idea.content_version`, `Idea.published_at`, `Idea.author_revealed`, `Idea.revealed_at`, `Idea.is_hidden`, `Idea.vote_count`, `Idea.vote_sum`, `Idea.search_vector`, `Idea.created_at`, `Idea.updated_at`, `StatusChange.id`, `StatusChange.idea`, `StatusChange.from_status`, `StatusChange.to_status`, `StatusChange.actor`, `StatusChange.actor_role`, `StatusChange.actor_is_author`, `StatusChange.is_revert`, `StatusChange.reverts`, `StatusChange.justification`, `StatusChange.created_at` (depende de T024)
-- [ ] T028 Criar as factories de `User`, `RoleGrant`, `Idea` e `StatusChange` em `backend/tests/factories.py` e as fixtures de sessão por perfil em `backend/tests/conftest.py` (depende de T027)
+- [ ] T028 Criar as factories de `User`, `RoleGrant`, `AccessRefusal`, `Idea` e `StatusChange` em `backend/tests/factories.py` e as fixtures de sessão por perfil em `backend/tests/conftest.py` (depende de T027)
 - [ ] T029 Implementar `can_see_author`, `can_see_original_filename`, `can_see_ai_evaluation` e a visibilidade da ideia (rascunho, oculta, publicada) em `backend/apps/ideas/policies.py` (research R7; depende de T027)
 - [ ] T030 Implementar o motor `transition(idea, to, actor, role)` em `backend/apps/ideas/lifecycle.py`, com `select_for_update`, revelação e registro, e a tabela só com a transição de `AUTHOR` (research R6; depende de T027)
 - [ ] T031 Criar `Notification` em `backend/apps/notifications/models.py` e o serviço que renderiza e grava o e-mail com contexto filtrado pela política em `backend/apps/notifications/services.py`. Campos (data-model.md): `Notification.id`, `Notification.recipient`, `Notification.reason`, `Notification.idea`, `Notification.subject`, `Notification.body_text`, `Notification.status`, `Notification.attempts`, `Notification.last_error`, `Notification.created_at`, `Notification.sent_at` (depende de T029)
 - [ ] T032 Implementar o envio com *retry* exponencial e o *job* de reenvio a cada minuto em `backend/apps/notifications/tasks.py` (contracts/notifications.md, "Garantias de entrega"; depende de T031, T023)
-- [ ] T033 Criar a instância Ninja com autenticação por sessão, CSRF, paginação, erros padronizados, `GET /config` e `GET /me` em `backend/config/api.py` e `backend/apps/accounts/api.py` (contracts/api.md, "Convenções"; depende de T026)
-- [ ] T034 Implementar sessão, cliente HTTP, tratamento de `401` e guards por perfil em `frontend/src/app/core/`
-- [ ] T035 Implementar o layout acessível (menu por perfil, "pular para o conteúdo", foco visível, rodapé com link de privacidade, região `aria-live`) e as rotas em `frontend/src/app/app.ts` e `frontend/src/app/app.routes.ts` (depende de T034)
-- [ ] T036 Implementar a página `/privacidade` em `frontend/src/app/features/privacy/`, com prazo, canal do encarregado e texto do provedor vindos de `GET /config` (FR-100, FR-102; depende de T035)
+- [ ] T033 Criar a instância Ninja com autenticação por sessão, CSRF, paginação, erros padronizados, `GET /config` e `GET /me` em `backend/config/api.py` e `backend/apps/accounts/api.py` (contracts/api.md, "Convenções"; depende de T157)
+- [ ] T034 Implementar sessão, entrada e saída, cliente HTTP, tratamento de `401` e guards por perfil em `frontend/src/app/core/`
+- [ ] T035 Implementar o layout acessível (menu por perfil, "Sair", "pular para o conteúdo", foco visível, rodapé com link de privacidade, região `aria-live`) e as rotas em `frontend/src/app/app.ts` e `frontend/src/app/app.routes.ts` (depende de T034)
+- [ ] T158 Implementar as telas públicas `/acesso-recusado` e `/saida` em `frontend/src/app/features/access/`, com textos conforme `motivo` e `login_provider` (research R2; depende de T035)
+- [ ] T036 Implementar a página `/privacidade` em `frontend/src/app/features/privacy/`, com prazos, aviso sobre o registro das recusas de acesso, canal do encarregado e texto do provedor vindos de `GET /config` (FR-100, FR-102, FR-107; depende de T035)
 - [ ] T037 [P] Criar os auxiliares E2E de login pelo Keycloak e de preparação de dados pela API em `frontend/e2e/support/`
 
-**Checkpoint**: uma pessoa entra pelo Keycloak, vê a casca da aplicação e a página de privacidade; os testes da fase passam.
+**Checkpoint**: uma pessoa entra pelo Keycloak local e sai, uma conta de fora é recusada, e quem entrou vê a casca da aplicação e a página de privacidade; os testes da fase passam.
 
 ---
 
@@ -287,23 +295,27 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ## Phase 9: Painel de Emergência, Retenção e Incidentes
 
-**Purpose**: requisitos obrigatórios que não pertencem a uma única história (FR-007, FR-089, FR-094, FR-102, FR-106)
+**Purpose**: requisitos obrigatórios que não pertencem a uma única história (FR-007, FR-089, FR-094, FR-102, FR-106, FR-107)
 
-**Independent Test**: cenários 7 e 9 do quickstart.
+**Independent Test**: cenários 7, 9 e 11 (parte do Keycloak local) do quickstart.
 
 ### Tests
 
-- [ ] T137 [P] Testes de acesso em `backend/tests/anonymity/test_admin_access.py`: sem sessão vai ao OIDC, `403` para Servidor, Laboratório e Gestão, perda de acesso ao sair da configuração ou ser desativado, e API sem mudança para quem tem acesso (research R11)
-- [ ] T138 [P] Testes das alterações em `backend/tests/integration/test_emergency_admin.py`: `LogEntry` em toda inclusão, alteração e exclusão, inclusive em lote; registro somente leitura e sem nome, e-mail, título ou texto em `object_repr` e `change_message`; totais corretos após mexer em `Vote`; perfis com `RoleGrant` e último membro protegido; `User` sem exclusão; `username` e `keycloak_sub` somente leitura; arquivo apagado com o anexo
+- [ ] T137 [P] Testes de acesso em `backend/tests/anonymity/test_admin_access.py`: sem sessão vai ao OIDC, `403` para Servidor, Laboratório e Gestão, acesso definido pelo e-mail, perda de acesso ao sair da configuração ou ser desativado, e API sem mudança para quem tem acesso (research R11)
+- [ ] T138 [P] Testes das alterações em `backend/tests/integration/test_emergency_admin.py`: `LogEntry` em toda inclusão, alteração e exclusão, inclusive em lote; registro somente leitura e sem nome, e-mail, título ou texto em `object_repr` e `change_message`; totais corretos após mexer em `Vote`; perfis com `RoleGrant` e último membro protegido; `User` sem exclusão; `oidc_sub`, `username`, `email` e `full_name` somente leitura; `AccessRefusal` sem inclusão nem alteração, mas com exclusão; arquivo apagado com o anexo
 - [ ] T139 [P] Testes da retenção em `backend/tests/integration/test_notification_retention.py`: enviados, nunca entregues e prazo configurável (FR-094)
+- [ ] T159 [P] Testes da retenção das recusas em `backend/tests/integration/test_access_refusal_retention.py`: apagadas depois de `ACCESS_REFUSAL_RETENTION_DAYS`, mais recentes mantidas e prazo configurável (FR-107)
+- [ ] T160 [P] Testes da ação "Eliminar dados pessoais" em `backend/tests/integration/test_erase_personal_data.py`: nome, login e e-mail trocados por valores neutros e únicos, também ao aplicá-la a vários usuários; `oidc_sub`, ideias, votos e perfis mantidos; `LogEntry` gravado sem os valores antigos; ação restrita a quem acessa o painel (FR-102, research R14)
 
 ### Implementation
 
 - [ ] T140 Implementar o `AdminSite` com acesso calculado, login OIDC, sem troca de senha e com a faixa de aviso em `backend/config/admin_site.py` e `backend/templates/admin/base_site.html`, e a rota `/admin/` em `backend/config/urls.py`
-- [ ] T141 Registrar todos os modelos nos `admin.py` de `backend/apps/*/`, com votos e perfis passando pelos serviços de T080 e T118, sem servir o conteúdo dos anexos, e com o `__str__` de cada modelo só com tipo e id (research R11; depende de T140)
+- [ ] T141 Registrar todos os modelos nos `admin.py` de `backend/apps/*/`, com votos e perfis passando pelos serviços de T080 e T118, sem servir o conteúdo dos anexos, e com o `__str__` de cada modelo só com tipo e id (research R11; depende de T140). Incluir `AccessRefusal` e deixar somente leitura os campos de identidade do `User`
 - [ ] T142 Registrar o `LogEntry` somente leitura em `backend/config/admin_site.py`. Campos (data-model.md): `LogEntry.user`, `LogEntry.content_type`, `LogEntry.object_id`, `LogEntry.object_repr`, `LogEntry.action_flag`, `LogEntry.change_message`, `LogEntry.action_time` (depende de T140)
-- [ ] T143 [P] Implementar o *job* diário de retenção em `backend/apps/notifications/tasks.py`
-- [ ] T144 [P] Escrever `docs/incidentes.md` com conter, registrar e comunicar para os dois casos de FR-106, e o passo a passo da TI para FR-089 e FR-102
+- [ ] T161 [P] Implementar a exclusão das recusas vencidas em `backend/apps/accounts/retention.py` (FR-107, research R14)
+- [ ] T162 Implementar a ação "Eliminar dados pessoais" em `backend/apps/accounts/admin.py` (FR-102, research R14; depende de T141)
+- [ ] T143 Implementar o *job* diário de retenção em `backend/apps/notifications/tasks.py`, que apaga os e-mails vencidos e chama a exclusão das recusas (FR-094, FR-107; depende de T161)
+- [ ] T144 [P] Escrever `docs/incidentes.md` com conter, registrar e comunicar para os dois casos de FR-106, e o passo a passo da TI para FR-089, FR-102 (ação "Eliminar dados pessoais") e contas de setor (FR-001)
 
 **Checkpoint**: todos os requisitos funcionais da spec estão implementados.
 
@@ -314,10 +326,10 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 - [ ] T145 [P] Teste que compara todas as rotas e schemas do OpenAPI gerado com contracts/api.md em `backend/tests/contract/test_openapi.py`
 - [ ] T146 [P] Teste que falha se alguma rota do OpenAPI não estiver coberta pela suíte de anonimato em `backend/tests/anonymity/test_route_coverage.py`
 - [ ] T147 [P] Teste E2E de axe em todas as telas, inclusive erros e diálogos, em `frontend/e2e/a11y.spec.ts` (SC-010)
-- [ ] T148 [P] Escrever os ADRs de busca FTS, sessão OIDC, entrega de anexos, política de anonimato, Agno com LiteLLM e painel de emergência em `docs/adr/` (research R10)
-- [ ] T149 [P] Escrever `README.md`: visão geral, como subir e testar, variáveis de ambiente, links para ADRs e incidentes
+- [ ] T148 [P] Escrever os ADRs de busca FTS, sessão OIDC com provedor configurável, entrega de anexos, política de anonimato, Agno com LiteLLM e painel de emergência em `docs/adr/` (research R10)
+- [ ] T149 [P] Escrever `README.md`: visão geral, como subir e testar, variáveis de ambiente, como configurar cada provedor de login, links para ADRs e incidentes
 - [ ] T150 Corrigir, sempre a partir de um teste que falha, o que T145, T146 e T147 revelarem em `backend/` e `frontend/`
-- [ ] T151 Executar os cenários 1 a 9 de `specs/001-catalogo-ideias-mvp/quickstart.md` e registrar o resultado em `docs/validacao-mvp.md`, separando o que exige verificação humana (leitor de tela e roteiro eMAG)
+- [ ] T151 Executar os cenários 1 a 9 e a parte do Keycloak local do 11 de `specs/001-catalogo-ideias-mvp/quickstart.md` e registrar o resultado em `docs/validacao-mvp.md`, separando o que exige verificação humana (leitor de tela e roteiro eMAG)
 
 ---
 
@@ -337,7 +349,7 @@ Setup → Foundational → US1 (P1) ─┬→ US2 (P2) ─┐
 - **US2, US3 e US4**: usam a API e a página da ideia da US1. São independentes entre si e podem ser testadas com ideias criadas por factories.
 - **US5**: modera comentários (US3) e verifica votos congelados e reabertos (US2). Não depende da US4.
 - **US6**: usa as rotas de transição, o e-mail de status e o diálogo da US5, a ordenação da US4 e os votos e comentários de US2 e US3.
-- **Fase 9**: o painel usa os serviços de voto (US2) e de perfis (US5). A retenção (T139, T143) e T144 só dependem da Foundational.
+- **Fase 9**: o painel usa os serviços de voto (US2) e de perfis (US5). A retenção (T139, T143, T159, T161) e T144 só dependem da Foundational.
 
 ### Within Each User Story
 
@@ -384,6 +396,7 @@ Acrescentar uma história por vez, na ordem US2 → US3 → US4 → US5 → US6,
 - Confirmação sobre o provedor externo de IA, com avaliação do encarregado de dados.
 - Aceite da TI quanto à ausência de antivírus.
 - Canal do encarregado de dados definido em `PRIVACY_CONTACT`.
+- Provedor de login definido antes de haver usuários reais (FR-108). Com o Google: cliente OAuth "Interno", saída de rede para o Google e quickstart, cenário 11, "Google real", aprovado em homologação. Com o Keycloak: confirmação de que a pessoa não altera o próprio e-mail no realm (research R2).
 
 ---
 
