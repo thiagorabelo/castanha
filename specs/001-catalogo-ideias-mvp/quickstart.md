@@ -1,6 +1,6 @@
 # Quickstart e Roteiro de Validação — MVP
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18
 
 Este guia mostra como subir o ambiente e verificar, de ponta a ponta, que o MVP atende à spec.
 Os detalhes de API e dados estão em [contracts/api.md](./contracts/api.md) e
@@ -26,9 +26,10 @@ docker compose run --rm backend python manage.py migrate
 - Aplicação: http://localhost:8080
 - Mailpit (e-mails capturados): http://localhost:8025
 - Keycloak de desenvolvimento (realm `TRE-PI`, importado de `infra/keycloak/`): usuários
-  `lab1`, `gestor1`, `servidor1`, `servidor2` (senha = nome do usuário).
+  `lab1`, `gestor1`, `servidor1`, `servidor2`, `ti1` (senha = nome do usuário).
   `LAB_INITIAL_MEMBERS=lab1` no `.env` faz de `lab1` o primeiro membro do Laboratório no seu
-  primeiro login (FR-006).
+  primeiro login (FR-006). `EMERGENCY_ADMIN_USERS=ti1` dá a `ti1` acesso ao painel de
+  emergência em http://localhost:8080/admin/ (FR-007).
 
 ## Rodar os testes
 
@@ -63,6 +64,11 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 6. Baixe o PDF anexado como `servidor2` depois da publicação. O nome é `anexo-xxxxxxxx.pdf`,
    não há `Author`/`Producer` nos metadados (`exiftool` ou `pdfinfo`) e há os cabeçalhos
    `nosniff` e `Content-Disposition: attachment` (FR-014, FR-028, FR-029).
+7. Abra o formulário: o aviso para não incluir nome nem dados pessoais está visível, sem exigir
+   clique, também na área de anexos (FR-010). Ao escolher um vídeo, aparece o aviso sobre os
+   metadados.
+8. Anexe um PDF que pede senha para abrir e depois uma imagem truncada. Os dois são recusados com o
+   motivo e como corrigir, e nenhum anexo aparece na ideia (FR-028).
 
 ### 2. Votação (US2)
 
@@ -73,6 +79,13 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
    devolve 403.
 4. Faça toda a votação só com o teclado (Tab até o grupo, setas, Espaço) e com leitor de tela
    (NVDA ou Orca anunciam "4 estrelas, selecionado" e o novo resultado).
+
+5. Ex-membro (FR-036): com uma ideia de `servidor1` em votação, `lab1` inclui `servidor2` no
+   Laboratório e depois o remove. `servidor2` não vota nessa ideia, e a tela explica o motivo
+   (`PUT /vote` devolve `403 former_lab_cannot_vote`). Numa ideia publicada depois da remoção,
+   ele vota normalmente.
+6. Como `ti1`, abra uma ideia em votação: a opção de votar não está disponível, a tela explica o
+   motivo e `PUT /vote` devolve `403 emergency_admin_cannot_vote` (FR-037).
 
 ### 3. Comentários (US3)
 
@@ -129,10 +142,24 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 - `pytest tests/contract -k ai_payload` passa: o payload enviado ao `ai-stub`
   (`GET /_last_request`) não contém dados de usuários (SC-007).
 - Revisão manual: no DevTools, durante a navegação como `servidor2`, nenhuma resposta de rede
-  de uma ideia "Em avaliação" contém o nome ou o e-mail do autor.
+  de uma ideia "Em avaliação" contém o nome ou o e-mail do autor, salvo o nome nos comentários
+  que ele mesmo escreveu.
+- Retenção (FR-094): `pytest -k notification_retention` passa. Um e-mail enviado há mais de 90
+  dias é apagado; os mais recentes, os pendentes e os que falharam continuam.
 
 ### 8. Acessibilidade (SC-010)
 
 - `npx playwright test --grep @a11y`: `axe` sem violações em todas as telas.
 - Roteiro manual eMAG: navegação completa só com o teclado (foco visível, ordem lógica, "pular
   para o conteúdo"), contraste, textos alternativos e anúncio de mensagens de erro e sucesso.
+
+### 9. Painel de emergência (FR-007)
+
+1. Sem sessão, abra `/admin/`: vai para o login do Keycloak, sem formulário de senha.
+2. Como `servidor1`, `lab1` e `gestor1`, abra `/admin/`: 403.
+3. Como `ti1`, abra uma ideia "Em avaliação": o autor aparece. Na página da mesma ideia no
+   catálogo, `ti1` **não** vê o autor.
+4. Como `ti1`, altere o valor de um voto: a média e a contagem da ideia continuam corretas, e o
+   registro mostra quem alterou, o quê e quando. O registro não pode ser editado nem apagado.
+5. Retire `ti1` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
+   403.

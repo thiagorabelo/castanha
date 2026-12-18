@@ -1,6 +1,6 @@
 # Contrato da API HTTP — v1
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18
 
 A API é implementada com Django Ninja em `/api/v1`, com JSON em UTF-8. O OpenAPI gerado pelo
 Ninja (`/api/v1/openapi.json`) é a fonte executável deste contrato, e os testes de contrato
@@ -20,7 +20,7 @@ comparam os dois.
     `invalid_transition`, `evaluation_in_progress`, `last_lab_member`).
   - `413` arquivo grande demais.
   - `415` tipo de arquivo não permitido.
-  - `422` validação.
+  - `422` validação (inclui `metadata_not_removable`).
 - **Paginação**: `?limit=20&offset=0` (máx. 100). Resposta:
   `{"items": [...], "count": <total>}`.
 - **Datas**: ISO 8601 com fuso.
@@ -36,7 +36,10 @@ IdeaSummaryOut   { id, title, status, published_at, average: float|null,
                    vote_count: int, author: AuthorOut|null 🔒, is_hidden: bool* }
 IdeaDetailOut    IdeaSummaryOut + { description, attachments: AttachmentOut[],
                    voting_open, discussion_open, editable**, my_vote: int|null,
-                   can_vote: bool, can_prioritize: bool, allowed_transitions: str[]***,
+                   can_vote: bool,
+                   vote_block_reason: "VOTING_CLOSED"|"AUTHOR"|"LAB"|"EMERGENCY_ADMIN"
+                                      |"FORMER_LAB"|null,
+                   can_prioritize: bool, allowed_transitions: str[]***,
                    can_revert: bool***, content_version** }
 AttachmentOut    { id, name: str 🔒(original p/ autor e Laboratório; display_name p/ os demais),
                    kind: "PDF"|"IMAGE"|"VIDEO", mime_type, size_bytes,
@@ -56,6 +59,9 @@ UserOut          { id, name, email, is_lab, is_management }
 `*` só para o Laboratório; para os demais é sempre `false`, porque ideias ocultas não lhes são
 entregues. `**` só para o autor (nos demais, `false`/`null`). `***` só para o Laboratório e a
 Gestão.
+
+`vote_block_reason` trata só de quem faz o pedido: é `null` se, e somente se, `can_vote` é `true`,
+e `"AUTHOR"` só chega ao próprio autor. Ele segue a ordem de research R12.
 
 ## Endpoints
 
@@ -91,7 +97,7 @@ se reduz a vazio (só stopwords) retorna `items: []`.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `POST /ideas/{id}/attachments` | autor, DRAFT | `multipart/form-data` (`file`). Verifica o tipo pelo conteúdo, valida limites e remove metadados de PDF e imagem antes de gravar. `201 AttachmentOut`; `415 unsupported_type` (a mensagem lista os formatos aceitos); `413 file_too_large`; `409 too_many_attachments`. |
+| `POST /ideas/{id}/attachments` | autor, DRAFT | `multipart/form-data` (`file`). Verifica o tipo pelo conteúdo, valida limites e remove metadados de PDF e imagem antes de gravar. `201 AttachmentOut`; `415 unsupported_type` (a mensagem lista os formatos aceitos); `413 file_too_large`; `409 too_many_attachments`; `422 metadata_not_removable` se os metadados de PDF ou imagem não puderem ser removidos (a mensagem diz o motivo e como corrigir; nada é gravado) (FR-028). |
 | `DELETE /ideas/{id}/attachments/{aid}` | autor, DRAFT | `204`. |
 | `GET /attachments/{aid}/download` | quem vê a ideia | Streaming com suporte a `Range`. Cabeçalhos obrigatórios: `Content-Disposition: attachment; filename="<nome conforme quem pede>"`, `Content-Type: <tipo verificado>`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-store` (FR-014, FR-029). |
 
@@ -106,7 +112,7 @@ se reduz a vazio (só stopwords) retorna `items: []`.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `PUT /ideas/{id}/vote` | autenticado | `{stars: 1..5}` → `200 {average, vote_count, my_vote}`. `409 voting_closed` (fora de IN_REVIEW); `403 author_cannot_vote`; `403 lab_cannot_vote` (FR-030–036). Idempotente. |
+| `PUT /ideas/{id}/vote` | autenticado | `{stars: 1..5}` → `200 {average, vote_count, my_vote}`. `409 voting_closed` (fora de IN_REVIEW); `403 author_cannot_vote`; `403 lab_cannot_vote`; `403 former_lab_cannot_vote` (ideia publicada até a data da última saída do Laboratório); `403 emergency_admin_cannot_vote` (FR-030–037). Idempotente. |
 | `GET /ideas/{id}/voters` | quem vê a ideia | `VoterOut[]` paginado, ordenado por nome. Nunca inclui as estrelas (FR-035). |
 
 ### Comentários (US3)
@@ -145,7 +151,20 @@ Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais re
 | `GET /dashboard/status-counts` | `{<status>: int}` das ideias publicadas e não ocultas (FR-082). |
 | `GET /dashboard/participation?from=YYYY-MM-DD&to=YYYY-MM-DD` | Padrão: o ano corrente. `{ideas_published, votes, comments, distinct_participants}` (FR-083). Conta votos pela data da última alteração. |
 
+### Painel de emergência (fora da API)
+
+`/admin/` é o Django admin, com HTML próprio, e não faz parte do OpenAPI (FR-007, research R11).
+
+| Quem acessa | Resposta |
+|-------------|----------|
+| Sem sessão | redireciona ao login OIDC; não há formulário de senha |
+| Autenticado fora de `EMERGENCY_ADMIN_USERS`, inclusive Laboratório e Gestão | `403` |
+| Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados; cada alteração gera um `LogEntry` |
+
 ## Matriz de visibilidade do autor (🔒)
+
+A matriz vale para a API. O painel de emergência é a exceção prevista em FR-007, e o acesso a ele
+não muda a linha em que a pessoa se encaixa aqui.
 
 | Quem pede ↓ / status da ideia → | IN_REVIEW, não revelado | IN_REVIEW, revelado (reaberta) | Demais status publicados |
 |---------------------------------|-------------------------|--------------------------------|--------------------------|
@@ -155,4 +174,6 @@ Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais re
 | Servidor | **null** | vê | vê |
 
 Testes: `backend/tests/anonymity/` percorre todas as rotas acima e verifica que o nome, o
-e-mail, o `sub` e o id do autor nunca aparecem nas células **null** (SC-006).
+e-mail, o `sub` e o id do autor nunca aparecem nas células **null** (SC-006). A única ocorrência
+legítima é `CommentOut.author` nos comentários que o próprio autor escreve, sem indicação de
+autoria (FR-041, FR-042); um cenário separado cobre esse caso (research R7).

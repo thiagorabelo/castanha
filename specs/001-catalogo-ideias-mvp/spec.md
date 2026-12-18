@@ -59,6 +59,15 @@ Uma ideia chega à gestão por dois caminhos, que coexistem:
 - Q: Os anexos devem passar por antivírus antes de ficarem disponíveis a outros servidores? → A: Não neste MVP; fica como desejo para uma versão futura, pois depende de informações ainda não disponíveis.
 - Q: O nome original do arquivo anexado deve aparecer para os outros servidores? → A: Não. Os outros veem um nome gerado pelo sistema (por exemplo, um identificador aleatório); o autor e o Laboratório veem o nome original.
 
+### Session 2026-12-18
+
+- Q: O sistema deve ter uma área administrativa técnica (`/admin`), e quem a usa pode ver o autor de ideias em votação e as notas individuais? → A: Sim, como painel de emergência para modificações não previstas, direto nos dados. Só pessoas da TI definidas na configuração entram, com a conta institucional; elas podem ver todos os dados, e cada alteração fica registrada.
+- Q: O que acontece quando não é possível remover os metadados de um PDF ou de uma imagem (por exemplo, PDF com senha ou arquivo corrompido)? → A: O envio é recusado na hora, com mensagem que explica o motivo e como corrigir.
+- Q: Quem saiu do Laboratório pode votar em ideias que já estavam em votação enquanto era membro? → A: Não. Só vota em ideias publicadas depois da sua saída; nas anteriores, não vota nem muda voto.
+- Q: O que o sistema faz quando o próprio autor escreve algo que o identifica no título, na descrição ou no conteúdo visível de um anexo? → A: Mostra um aviso fixo, sem clique extra, no formulário e nos anexos, para não incluir nome nem dados pessoais. O que o autor escrever é responsabilidade dele e não conta como vazamento.
+- Q: Por quanto tempo o sistema guarda os e-mails de notificação já enviados? → A: O registro inteiro é apagado 90 dias após o envio, com prazo ajustável na configuração.
+- Q: Quem tem acesso ao painel de emergência pode votar? → A: Não, enquanto tiver o acesso, porque pode ver o autor. (Decidido durante a atualização do plano.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Cadastrar uma ideia e receber orientação da IA (Priority: P1)
@@ -195,11 +204,15 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **Edição durante uma avaliação em andamento**: o resultado é exibido marcado como referente a uma versão anterior da ideia.
 - **Anexo que a IA não consegue interpretar** (por exemplo, vídeo): a avaliação é feita com o que a IA consegue ler, e o resultado informa quais anexos não foram considerados.
 - **Arquivo disfarçado** (conteúdo HTML ou executável com extensão de imagem ou PDF): recusado, pois o tipo é verificado pelo conteúdo do arquivo.
+- **PDF ou imagem cujos metadados não podem ser removidos** (por exemplo, PDF com senha ou arquivo corrompido): o envio é recusado com mensagem que explica o motivo e como corrigir; nada é gravado (FR-028).
 - **Anexo acima do limite de tamanho ou de quantidade**: recusado com mensagem que informa o limite.
 - **Anexo com o nome do autor no nome do arquivo** (por exemplo, "proposta_joao_silva.pdf"): os demais usuários veem só um nome gerado pelo sistema (FR-029).
-- **Anexo com o nome do autor nos metadados** (PDF ou imagem): os metadados são removidos antes de o arquivo ser exibido a outros. Em vídeos, e no conteúdo visível de qualquer anexo (texto da página, imagem), a responsabilidade é do autor, que é avisado no envio.
+- **Anexo com o nome do autor nos metadados** (PDF ou imagem): os metadados são removidos antes de o arquivo ser exibido a outros. Os metadados de vídeos não são removidos, e o autor é avisado disso no envio (FR-028).
+- **Autor escreve algo que o identifica** no título, na descrição ou no conteúdo visível de um anexo: o sistema não detecta nem impede; a responsabilidade é do autor, orientado pelo aviso fixo do formulário e dos anexos (FR-010).
 - **Comentário enviado depois que a ideia passou a "Em execução" com a página aberta**: o comentário é recusado e a tela informa que a discussão foi encerrada.
 - **Voto em ideia cuja avaliação foi encerrada enquanto a página estava aberta**: o voto é recusado e a tela é atualizada com a situação final.
+- **Ex-membro do Laboratório abre uma ideia publicada antes da sua saída**: a opção de votar não está disponível, a tela informa o motivo e nenhuma tentativa de voto é aceita (FR-036).
+- **Pessoa da TI com acesso ao painel de emergência abre uma ideia em votação**: a opção de votar não está disponível, a tela informa o motivo e nenhuma tentativa de voto é aceita (FR-037).
 - **Ideia com poucos votos no topo do ranking**: a contagem de votos é sempre exibida ao lado da média, para que o leitor pondere.
 - **Ideia sem votos**: exibe "sem avaliações" em vez de média zero e fica no fim da ordenação por avaliação.
 - **Comentário ocultado com respostas**: as respostas permanecem; o lugar do comentário mostra "comentário ocultado pela moderação".
@@ -207,7 +220,8 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **Servidor desligado ou sem acesso à conta institucional**: deixa de entrar no sistema; suas ideias, votos e comentários permanecem.
 - **Laboratório revoga o perfil Gestão de alguém que está com o painel aberto**: a próxima ação no painel é negada.
 - **Autor tenta acessar o rascunho de outra pessoa por link direto**: acesso negado, sem revelar se o rascunho existe.
-- **Servidor ou gestor tenta descobrir a autoria pelos dados de uma ideia "Em avaliação"** (página, lista, busca, painel, e-mails, dados retornados ao navegador): nenhum desses canais contém a identidade do autor. Só o próprio autor e os membros do Laboratório a recebem.
+- **Servidor ou gestor tenta descobrir a autoria pelos dados de uma ideia "Em avaliação"** (página, lista, busca, painel, e-mails, dados retornados ao navegador): nenhum desses canais contém a identidade do autor. Só o próprio autor e os membros do Laboratório a recebem, além da TI no painel de emergência (FR-007).
+- **Usuário sem autorização da TI tenta abrir o painel de emergência**, mesmo sendo do Laboratório ou da Gestão: acesso negado.
 - **Usuário com os perfis Laboratório e Gestão ao mesmo tempo**: vê o autor, pois o perfil Laboratório prevalece.
 
 ## Requirements *(mandatory)*
@@ -222,17 +236,18 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **FR-004**: Membros do Laboratório DEVEM poder conceder e revogar o perfil Gestão de qualquer servidor, dentro do sistema. Cada concessão e revogação DEVE ser registrada (quem, para quem, quando).
 - **FR-005**: Membros do Laboratório DEVEM poder incluir e remover membros do Laboratório, por uma tela no sistema, inclusive a si mesmos. Cada inclusão e remoção DEVE ser registrada (quem, para quem, quando). O sistema NÃO DEVE permitir remover o último membro do Laboratório.
 - **FR-006**: Os primeiros membros do Laboratório DEVEM ser definidos na instalação do sistema, por configuração, sem depender de tela.
+- **FR-007**: O sistema DEVE ter um painel de emergência para modificações nos dados não previstas nas demais telas. O acesso DEVE ser restrito a pessoas da TI definidas por configuração, autenticadas com a conta institucional (FR-001); os perfis Laboratório e Gestão não dão acesso a ele. O painel PODE mostrar todos os dados, inclusive o autor de ideias não reveladas e as notas individuais, como exceção a FR-025, FR-029, FR-035 e FR-060. Cada alteração feita nele DEVE ser registrada (quem, o quê, quando).
 
 **Cadastro de ideias e avaliação da IA**
 
-- **FR-010**: O servidor DEVE poder cadastrar uma ideia informando título (obrigatório), descrição (obrigatória) e anexos (opcionais). Nenhum outro campo é pedido.
+- **FR-010**: O servidor DEVE poder cadastrar uma ideia informando título (obrigatório), descrição (obrigatória) e anexos (opcionais). Nenhum outro campo é pedido. O formulário e a área de anexos DEVEM mostrar um aviso fixo, sem exigir clique, para que o autor não inclua seu nome nem outros dados pessoais no título, na descrição ou nos anexos.
 - **FR-011**: Ao salvar, a ideia DEVE ser gravada imediatamente como Rascunho, independentemente da IA.
 - **FR-012**: Anexos DEVEM ser aceitos apenas nos formatos PDF, imagem e vídeo, com o tipo verificado pelo conteúdo do arquivo e não pela extensão ou pelo tipo declarado. HTML e quaisquer outros formatos DEVEM ser recusados.
 - **FR-013**: O sistema DEVE limitar o tamanho de cada anexo e a quantidade de anexos por ideia, informando os limites ao usuário antes e no momento do envio.
 - **FR-014**: Anexos DEVEM ser entregues de forma que o navegador não execute seu conteúdo (o conteúdo nunca é servido como página ou script).
 - **FR-015**: Após salvar um rascunho, o sistema DEVE solicitar a avaliação da IA sem que o servidor precise esperar o resultado para continuar usando o sistema.
 - **FR-016**: A avaliação da IA DEVE conter uma nota de 0 a 5 para cada critério — custo, viabilidade técnica e execução (se a ideia pode ser feita em tempo hábil) — e sugestões textuais de melhoria da proposta.
-- **FR-017**: A IA DEVE receber somente título, descrição e anexos da ideia. Nenhum dado do autor ou de outros servidores (nome, e-mail, lotação, votos, comentários) DEVE ser enviado a ela.
+- **FR-017**: A IA DEVE receber somente título, descrição e anexos da ideia. Nenhum dado do autor ou de outros servidores (nome, e-mail, lotação, votos, comentários) DEVE ser acrescentado pelo sistema ao que é enviado a ela. O que o próprio autor escrever no título, na descrição ou no conteúdo visível dos anexos é enviado como está; o aviso de FR-010 o orienta a não incluir dados pessoais.
 - **FR-018**: O autor DEVE receber um e-mail quando a avaliação da IA da sua ideia ficar pronta.
 - **FR-019**: Enquanto a ideia for Rascunho, o autor DEVE poder editar título, descrição e anexos, e pedir nova avaliação da IA sem limite de vezes, com no máximo uma avaliação em andamento por ideia.
 - **FR-020**: Quando o conteúdo da ideia mudar depois da última avaliação, essa avaliação DEVE ser exibida como referente a uma versão anterior.
@@ -243,18 +258,19 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **FR-025**: As notas e sugestões da IA DEVEM ser visíveis apenas ao autor, ao Laboratório e à Gestão (no painel). Nenhum outro servidor DEVE vê-las.
 - **FR-026**: Toda exibição de notas ou sugestões da IA DEVE informar que foram geradas automaticamente e são apenas uma orientação.
 - **FR-027**: Falhas ou respostas inválidas da IA DEVEM deixar a avaliação no estado "falhou", visível ao autor, com a opção de pedir nova tentativa.
-- **FR-028**: Antes de disponibilizar um anexo PDF ou de imagem a outros usuários, o sistema DEVE remover seus metadados (por exemplo, autor e programa do PDF, dados EXIF e localização de fotos). Vídeos não são limpos; ao anexar um vídeo, o autor DEVE ser avisado de que o arquivo pode conter dados que o identifiquem.
+- **FR-028**: Antes de disponibilizar um anexo PDF ou de imagem a outros usuários, o sistema DEVE remover seus metadados (por exemplo, autor e programa do PDF, dados EXIF e localização de fotos). Se a remoção não for possível (por exemplo, PDF protegido por senha ou arquivo corrompido), o envio DEVE ser recusado na hora, com mensagem que explique o motivo e como corrigir. Vídeos não são limpos; por isso, além do aviso de FR-010, ao anexar um vídeo o autor DEVE ser avisado de que os metadados do arquivo são mantidos e podem identificá-lo.
 - **FR-029**: O nome original de um anexo DEVE ser visível apenas ao autor da ideia e aos membros do Laboratório. Para os demais usuários (inclusive a Gestão), em telas e downloads, o anexo DEVE aparecer com um nome gerado pelo sistema, sem relação com o nome original, mantendo só a extensão do tipo verificado.
 
 **Avaliação pela comunidade**
 
-- **FR-030**: Qualquer servidor DEVE poder avaliar uma ideia "Em avaliação" com um único clique, escolhendo de 1 a 5 estrelas, sem passo de confirmação.
+- **FR-030**: Qualquer servidor DEVE poder avaliar uma ideia "Em avaliação" com um único clique, escolhendo de 1 a 5 estrelas, sem passo de confirmação, salvo as restrições de FR-031, FR-036 e FR-037.
 - **FR-031**: O autor NÃO DEVE poder avaliar a própria ideia.
-- **FR-036**: Membros do Laboratório NÃO DEVEM votar nem mudar voto enquanto pertencerem ao Laboratório, inclusive se também tiverem o perfil Gestão. Votos dados antes de entrar no Laboratório são mantidos e continuam contando, mas não podem ser alterados.
+- **FR-036**: Membros do Laboratório NÃO DEVEM votar nem mudar voto enquanto pertencerem ao Laboratório, inclusive se também tiverem o perfil Gestão. Votos dados antes de entrar no Laboratório são mantidos e continuam contando, mas não podem ser alterados. Quem sai do Laboratório só DEVE poder votar em ideias publicadas depois da sua saída mais recente; nas publicadas antes, continua sem votar nem mudar voto, mesmo que a votação seja reaberta.
+- **FR-037**: Quem tem acesso ao painel de emergência (FR-007) NÃO DEVE votar nem mudar voto enquanto tiver esse acesso, porque pode ver o autor. Votos dados antes são mantidos e continuam contando, mas não podem ser alterados.
 - **FR-032**: Cada servidor DEVE ter no máximo um voto por ideia. Enquanto a ideia estiver "Em avaliação", ele DEVE poder mudar o voto; o novo valor substitui o anterior.
 - **FR-033**: Nenhum voto novo ou alteração de voto DEVE ser aceito enquanto a avaliação da ideia estiver encerrada. Se o Laboratório reabrir a votação (FR-088), os votos anteriores são mantidos e os votos voltam a ser aceitos.
 - **FR-034**: A média de estrelas (com uma casa decimal) e o número de votos de cada ideia publicada DEVEM ser visíveis a todos os servidores.
-- **FR-035**: Os nomes de quem avaliou cada ideia DEVEM ser visíveis a todos os servidores. A nota individual de cada avaliador NÃO DEVE ser exibida a ninguém, nem ao Laboratório nem à Gestão; só a média e a contagem.
+- **FR-035**: Os nomes de quem avaliou cada ideia DEVEM ser visíveis a todos os servidores. A nota individual de cada avaliador NÃO DEVE ser exibida a ninguém, nem ao Laboratório nem à Gestão; só a média e a contagem. A única exceção é o painel de emergência (FR-007).
 
 **Comentários**
 
@@ -275,7 +291,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 
 **Anonimato do autor**
 
-- **FR-060**: Enquanto a ideia estiver "Em avaliação" e o autor ainda não tiver sido revelado, a identidade do autor NÃO DEVE aparecer em nenhuma tela, notificação, resultado de busca ou dado entregue a qualquer usuário que não seja o próprio autor ou membro do Laboratório — incluindo usuários com perfil Gestão. O Laboratório vê o autor para apoiar a curadoria.
+- **FR-060**: Enquanto a ideia estiver "Em avaliação" e o autor ainda não tiver sido revelado, a identidade do autor NÃO DEVE aparecer em nenhuma tela, notificação, resultado de busca ou dado entregue a qualquer usuário que não seja o próprio autor ou membro do Laboratório — incluindo usuários com perfil Gestão. O Laboratório vê o autor para apoiar a curadoria. A única outra exceção é o painel de emergência da TI (FR-007).
 - **FR-061**: O autor DEVE ser revelado na primeira vez em que a avaliação for encerrada (inclusive ao levar a ideia à gestão ou ao priorizá-la) e permanecer visível a partir daí, mesmo que a votação seja reaberta.
 - **FR-062**: Dentro do sistema, o autor DEVE conseguir ver a lista das próprias ideias, em qualquer status.
 
@@ -308,6 +324,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 
 - **FR-090**: Todas as notificações DEVEM ser enviadas por e-mail ao endereço institucional e conter link para a ideia.
 - **FR-091**: A indisponibilidade do envio de e-mails NÃO DEVE impedir nenhuma ação do usuário; e-mails não enviados DEVEM ser reenviados depois.
+- **FR-094**: O registro de cada e-mail enviado, inclusive o texto, DEVE ser apagado automaticamente 90 dias após o envio. O prazo DEVE ser ajustável na configuração.
 - **FR-092**: A interface DEVE estar em português do Brasil.
 - **FR-093**: Todas as telas DEVEM seguir o eMAG (Modelo de Acessibilidade em Governo Eletrônico), incluindo a votação por estrelas, que DEVE ser operável por teclado e leitor de tela.
 
@@ -332,7 +349,8 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **Ideia** (complemento): guarda também se o autor já foi revelado, para que a reabertura da votação não volte a ocultá-lo.
 - **Ação de moderação**: registro de ocultação ou restauração. Atributos: conteúdo afetado (ideia ou comentário), ação, justificativa, responsável, indicação de que o responsável é o autor da ideia, data.
 - **Concessão de perfil**: registro de concessão ou revogação dos perfis Gestão e Laboratório. Atributos: servidor afetado, perfil, ação, responsável, data.
-- **Notificação**: e-mail a enviar. Atributos: destinatário, motivo, ideia relacionada, situação de envio.
+- **Alteração no painel de emergência**: registro de cada alteração feita pela TI. Atributos: responsável, dado alterado, descrição da alteração, data.
+- **Notificação**: e-mail a enviar. Atributos: destinatário, motivo, ideia relacionada, texto, situação e data de envio. O registro é apagado 90 dias após o envio (FR-094).
 
 ## Success Criteria *(mandatory)*
 
@@ -343,8 +361,8 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **SC-003**: 100% dos cadastros e publicações são concluídos com sucesso mesmo com a IA indisponível.
 - **SC-004**: Com a IA disponível, 95% das avaliações ficam prontas e notificadas ao autor em até 5 minutos após o pedido.
 - **SC-005**: 95% das notificações por e-mail chegam ao destinatário em até 5 minutos após o evento.
-- **SC-006**: Em testes que percorrem todas as telas, buscas, e-mails, anexos (nomes e metadados de PDF e imagem) e dados entregues a servidores e a usuários com perfil Gestão (sem perfil Laboratório), a identidade do autor de uma ideia "Em avaliação" não aparece em nenhum caso (zero vazamentos).
-- **SC-007**: Em testes, nenhum dado de autor ou de outros servidores é encontrado no que é enviado à IA (zero ocorrências).
+- **SC-006**: Em testes que percorrem todas as telas, buscas, e-mails, anexos (nomes e metadados de PDF e imagem) e dados entregues a servidores e a usuários com perfil Gestão (sem perfil Laboratório), a identidade do autor de uma ideia "Em avaliação" não aparece em nenhum caso (zero vazamentos). Não contam como vazamento o que o próprio autor escreve no título, na descrição ou no conteúdo dos anexos (FR-010), os metadados de vídeo (FR-028) e o nome dele nos comentários que escreve, desde que sem indicação de autoria da ideia (FR-041, FR-042).
+- **SC-007**: Em testes, nenhum dado de autor ou de outros servidores acrescentado pelo sistema é encontrado no que é enviado à IA (zero ocorrências). O que o próprio autor escreve na ideia ou nos anexos não conta (FR-017).
 - **SC-008**: 100% dos arquivos fora dos formatos permitidos, inclusive disfarçados, são recusados.
 - **SC-009**: Buscas e mudanças de ordenação ou filtro no catálogo mostram o resultado em até 2 segundos para um acervo de até 5.000 ideias.
 - **SC-010**: As telas não apresentam erros nas verificações de acessibilidade do eMAG, e todas as jornadas podem ser concluídas só com teclado.

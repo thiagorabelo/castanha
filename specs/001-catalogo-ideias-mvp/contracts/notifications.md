@@ -1,6 +1,6 @@
 # Contrato das Notificações por E-mail
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18
 
 Os e-mails são em texto simples, em pt-BR, enviados ao endereço institucional (FR-090). Todos
 têm um link absoluto para a ideia (`{APP_BASE_URL}/ideias/{id}`). O envio é feito pelo outbox
@@ -36,3 +36,11 @@ ideia respondido em seu próprio comentário), ela recebe só `NEW_REPLY`.
 - Os *retries* são exponenciais. Um *job* a cada minuto reenvia as `PENDING` com mais de 1
   minuto e as `FAILED` com `attempts < EMAIL_MAX_ATTEMPTS`.
 - A indisponibilidade do SMTP nunca bloqueia uma ação do usuário (FR-091).
+
+## Retenção
+
+- O registro de cada e-mail enviado, inclusive o texto, é apagado `EMAIL_RETENTION_DAYS` dias
+  após o envio (padrão 90), por um *job* diário (FR-094).
+- `PENDING` e `FAILED` não entram nessa limpeza.
+
+Alterações feitas no painel de emergência não geram e-mails (research R11).

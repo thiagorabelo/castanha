@@ -1,6 +1,6 @@
 # Data Model: Catálogo de Ideias de Inovação do TRE-PI — MVP
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17 | **Plano**: [plan.md](./plan.md)
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18 | **Plano**: [plan.md](./plan.md)
 
 Banco: PostgreSQL 18. Os nomes de tabelas e campos estão em inglês (constituição) e as
 descrições, em português. Toda chave primária pública é UUID, para não expor a contagem nem a
@@ -29,22 +29,30 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 |-------|------|--------|
 | id | UUID PK | |
 | keycloak_sub | varchar(255) | único, obrigatório; claim `sub` |
-| username | varchar(150) | único; `preferred_username` (usado em `LAB_INITIAL_MEMBERS`) |
+| username | varchar(150) | único; `preferred_username` (usado em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`) |
 | full_name | varchar(255) | obrigatório; atualizado a cada login |
 | email | email | obrigatório; institucional; atualizado a cada login |
 | is_lab | bool | padrão `false`; perfil Laboratório |
 | is_management | bool | padrão `false`; perfil Gestão |
 | is_active | bool | padrão `true` |
-| date_joined, last_login | timestamptz | |
+| date_joined | timestamptz | |
 
 - O sistema não guarda senha utilizável (`set_unusable_password`) nem outras claims (FR-002).
+  `last_login` é desligado no modelo (research R2).
+- Acesso ao painel de emergência (FR-007): **calculado**, não armazenado:
+  `is_active and username in EMERGENCY_ADMIN_USERS` (research R11). Independe de `is_lab` e
+  `is_management`.
 - Perfil Servidor = todo usuário autenticado (implícito).
 - Invariante (FR-005): sempre existe pelo menos um `is_lab=true`. Ela é garantida pelo serviço
   de remoção, com `select_for_update` sobre os membros do Laboratório.
 
 ## RoleGrant (`accounts.RoleGrant`)
 
-Registro imutável de concessões e revogações (FR-004, FR-005, FR-006).
+Registro de concessões e revogações (FR-004, FR-005, FR-006). A aplicação nunca o altera.
+
+A saída mais recente do Laboratório é o último registro com `role=LAB` e `action=REVOKE` do
+usuário. Ela define em quais ideias um ex-membro pode votar (FR-036, research R12). Índice:
+`(subject, role, action, created_at DESC)`.
 
 | Campo | Tipo | Regras |
 |-------|------|--------|
@@ -152,6 +160,9 @@ exclusivo de MANAGEMENT. Nesse caso, o papel registrado é o escolhido na ação
 | size_bytes | bigint | ≤ limite por tipo |
 | metadata_stripped | bool | `true` para PDF e imagem; `false` para vídeo (FR-028) |
 
+`CHECK (metadata_stripped OR kind = 'VIDEO')`: um PDF ou uma imagem só existe no banco depois de
+limpo. Se a limpeza falhar, o envio é recusado e nada é gravado (research R13).
+
 Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serviço com
 `select_for_update` na ideia. Incluir ou remover um anexo incrementa `Idea.content_version`.
 
@@ -200,10 +211,12 @@ Pode ser concluída depois da publicação (Edge Case).
 
 - `UNIQUE(idea, voter)` (FR-032).
 - Regras no serviço, numa única transação com `select_for_update` na ideia:
-  `idea.status == IN_REVIEW` (FR-033); `voter != idea.author` (FR-031); `not voter.is_lab`
-  (FR-036); *upsert* e ajuste de `vote_sum`/`vote_count`.
+  `idea.status == IN_REVIEW` (FR-033); `voter != idea.author` (FR-031); `not voter.is_lab` e, para
+  ex-membros, `idea.published_at > data da última saída` (FR-036); o votante não tem acesso ao
+  painel de emergência (FR-037). A política
+  `vote_block_reason` (research R12) reúne essas regras. Depois, *upsert* e ajuste de `vote_sum`/`vote_count`.
 - `stars` **nunca é serializado** a ninguém além do próprio votante, para que ele veja o
-  próprio voto (FR-035).
+  próprio voto (FR-035). A única exceção é o painel de emergência (FR-007).
 
 ---
 
@@ -231,7 +244,7 @@ Pode ser concluída depois da publicação (Edge Case).
 
 ## StatusChange (`ideas.StatusChange`)
 
-Registro imutável (FR-073, FR-079, FR-087, FR-088).
+Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nunca o altera.
 
 | Campo | Tipo | Regras |
 |-------|------|--------|
@@ -283,10 +296,30 @@ sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação 
 | created_at, sent_at | timestamptz | |
 
 - É criada na mesma transação da ação que a origina.
+- **Retenção** (FR-094): um *job* diário apaga o registro inteiro quando `status=SENT` e
+  `sent_at < agora - EMAIL_RETENTION_DAYS` (padrão 90). Índice parcial `(sent_at) WHERE
+  status='SENT'`.
 - Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044).
 - `MANAGEMENT_PRIORITIZED`: uma por membro do Laboratório na hora do evento.
 - O catálogo de mensagens e as regras de conteúdo estão em
   [contracts/notifications.md](./contracts/notifications.md).
+
+---
+
+## Alteração no painel de emergência (`django.contrib.admin.LogEntry`)
+
+Modelo do próprio Django, sem tabela nova (FR-007, research R11).
+
+| Campo | Regras |
+|-------|--------|
+| user | quem alterou |
+| content_type, object_id, object_repr | o dado alterado |
+| action_flag | inclusão, alteração ou exclusão |
+| change_message | campos alterados |
+| action_time | quando |
+
+É somente leitura no painel. A exclusão de `User` é desativada no painel, para não apagar esses
+registros em cascata.
 
 ---
 

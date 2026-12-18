@@ -1,10 +1,11 @@
 # Implementation Plan: Catálogo de Ideias de Inovação do TRE-PI — MVP
 
-**Branch**: `001-catalogo-ideias-mvp` | **Date**: 2026-12-17 | **Spec**: [spec.md](./spec.md)
+**Branch**: `001-catalogo-ideias-mvp` | **Date**: 2026-12-17 (atualizado em 2026-12-18) | **Spec**: [spec.md](./spec.md)
 
 **Input**: Feature specification from `specs/001-catalogo-ideias-mvp/spec.md`, mais a diretriz do
 solicitante para o plano: *"as buscas de texto devem usar o full-text search nativo do
-PostgreSQL, sem Elasticsearch por enquanto"*.
+PostgreSQL, sem Elasticsearch por enquanto"*. Atualizado com as clarificações de 2026-12-18 e a
+constituição 1.3.0 (research R11–R14).
 
 ## Summary
 
@@ -29,8 +30,13 @@ Abordagem técnica:
   stemmer português), uma coluna `tsvector` gerada com índice GIN e consulta por prefixo. Não
   há serviço de busca externo.
 
+- **Painel de emergência**: Django admin em `/admin/`, só para pessoas da TI listadas na
+  configuração, com login OIDC e registro de cada alteração (R11).
+- **Retenção**: e-mails enviados são apagados após 90 dias (R14).
+
 O anonimato do autor é aplicado por uma única política (`can_see_author`), usada por todos os
-*serializers*, e-mails e pelo índice de busca. Uma suíte de testes dedicada a verifica.
+*serializers* e e-mails; o índice de busca não contém o autor. A única exceção é o painel de
+emergência. Uma suíte de testes dedicada verifica a política.
 
 ## Technical Context
 
@@ -61,9 +67,10 @@ atuais.
 
 **Constraints**:
 
-- Zero vazamento de autoria (SC-006) e de dados pessoais à IA (SC-007).
+- Zero vazamento de autoria (SC-006) e nenhum dado pessoal acrescentado pelo sistema ao que vai à
+  IA (SC-007).
 - A IA nunca bloqueia o cadastro (SC-003).
-- Anexos: tipo pelo conteúdo, metadados removidos e entrega como `attachment` + `nosniff` +
+- Anexos: tipo pelo conteúdo, metadados removidos (ou envio recusado, FR-028) e entrega como `attachment` + `nosniff` +
   CSP.
 - eMAG e uso completo só com o teclado (SC-010).
 - Configuração 100% por variáveis de ambiente.
@@ -73,22 +80,24 @@ atuais.
 perfis, painel).
 
 Não restou nenhum `NEEDS CLARIFICATION`: todas as incógnitas foram resolvidas em
-[research.md](./research.md) (R1–R10).
+[research.md](./research.md) (R1–R14).
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
+Verificado contra a constituição **1.3.0**.
+
 | Princípio / Restrição | Como o plano atende | Situação |
 |-----------------------|---------------------|----------|
 | **I. TDD** | As tarefas terão testes antes da implementação. Há camadas definidas (unit, integration, contract, anonymity, E2E) e um stub da IA para testes determinísticos (R10). | ✅ |
 | **II. A IA apenas orienta** | A avaliação é assíncrona (Celery), com a ideia salva antes. `FAILED` e `PENDING` não afetam status, visibilidade nem ordem. A ordenação nunca usa as notas da IA. Há um aviso em toda exibição (R4, contracts/ai-evaluation.md). | ✅ |
-| **III. Avaliação imparcial** | Política única `can_see_author`. `author_revealed` nunca volta a `false`. A exceção vale só para o Laboratório. A Gestão não vê o autor. O índice de busca não contém o autor. Os e-mails a terceiros não recebem o autor no contexto. Há uma suíte `tests/anonymity` (R7, contracts/api.md, matriz de visibilidade). | ✅ |
-| **IV. Pouco atrito e acessibilidade** | Os campos são só título, descrição e anexos. O voto é dado em 1 clique, sem confirmação. As estrelas são um `radiogroup` nativo. Há axe nos E2E e um roteiro manual eMAG (R9, quickstart §8). Nenhum campo ou passo novo foi criado além dos justificados na spec. | ✅ |
-| **V. Segurança e LGPD** | O usuário guarda só `sub`, nome e e-mail. A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, nomes aleatórios e cabeçalhos seguros (R5). Não há tokens no navegador (R2). | ✅ |
-| **VI. Simplicidade** | Busca no PostgreSQL já existente, **sem Elasticsearch** (R1). Máquina de estados em Python puro, sem biblioteca (R6). Sem biblioteca de componentes de UI. O Agno é uma dependência maior que um cliente HTTP. Ele se justifica pela portabilidade de modelo e provedor (possível colaboração com outros tribunais) e é usado de forma mínima: só `Agent` + modelo, sem *tools*, memória, *teams* nem AgentOS. As novas tentativas ficam só no Celery (R4). As dependências novas estão justificadas uma a uma (research, tabela final). ADRs em `docs/adr/`. | ✅ |
+| **III. Avaliação imparcial** | Política única `can_see_author`. `author_revealed` nunca volta a `false`. Há só duas exceções: o Laboratório e o painel de emergência da TI. O painel tem acesso por configuração, login OIDC e registro das alterações, e os perfis Laboratório e Gestão não dão acesso a ele (R11). Ex-membros do Laboratório não votam em ideias publicadas até a sua saída, e a TI com acesso ao painel não vota (R12). A Gestão não vê o autor. O índice de busca não contém o autor. Os e-mails a terceiros não recebem o autor no contexto. Há uma suíte `tests/anonymity` (R7, contracts/api.md, matriz de visibilidade). | ✅ |
+| **IV. Pouco atrito e acessibilidade** | Os campos são só título, descrição e anexos. O voto é dado em 1 clique, sem confirmação. As estrelas são um `radiogroup` nativo. Há axe nos E2E e um roteiro manual eMAG (R9, quickstart §8). Nenhum campo ou passo novo foi criado além dos justificados na spec; o aviso de dados pessoais é fixo e não exige clique (R14). | ✅ |
+| **V. Segurança e LGPD** | O usuário guarda só os identificadores da conta institucional (`sub` e login), nome e e-mail, sem último acesso (R2). E-mails enviados são apagados após 90 dias (R14). A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, com recusa se ela falhar (R13), nomes aleatórios e cabeçalhos seguros (R5). Não há tokens no navegador (R2). | ✅ |
+| **VI. Simplicidade** | Busca no PostgreSQL já existente, **sem Elasticsearch** (R1). Máquina de estados em Python puro, sem biblioteca (R6). Sem biblioteca de componentes de UI. O painel de emergência é o admin do próprio Django, com o `LogEntry` nativo, sem dependência nova (R11). O Agno é uma dependência maior que um cliente HTTP. Ele se justifica pela portabilidade de modelo e provedor (possível colaboração com outros tribunais) e é usado de forma mínima: só `Agent` + modelo, sem *tools*, memória, *teams* nem AgentOS. As novas tentativas ficam só no Celery (R4). As dependências novas estão justificadas uma a uma (research, tabela final). ADRs em `docs/adr/`. | ✅ |
 | Backend Python 3.14 / Django ≥ 5.2.8 / Ninja 1.8.0 / PG 18 / Psycopg 3 | Adotado. | ✅ |
-| Celery + Redis só para assincronia real | Só para a IA, os e-mails e as rotinas de reenvio e recuperação. | ✅ |
+| Celery + Redis só para assincronia real | Só para a IA, os e-mails e as rotinas de reenvio, recuperação e limpeza. | ✅ |
 | Object storage Silo + `pgsty/mc` na tag fixada | Serviços `silo` e `mc` no Compose, com `RELEASE.2026-12-16T00-00-00Z`. | ✅ |
 | Angular LTS + Tailwind | Angular 22 (LTS; confirmar no início) + Tailwind. | ✅ |
 | Keycloak 24.0.4, realm TRE-PI, sem cadastro local | `mozilla-django-oidc`, sem senha local. Keycloak 24.0.4 no Compose de dev. | ✅ |
@@ -100,8 +109,8 @@ Não restou nenhum `NEEDS CLARIFICATION`: todas as incógnitas foram resolvidas 
 **Resultado do gate (pré-pesquisa)**: aprovado, sem violações.
 
 **Reavaliação pós-design (Fase 1)**: aprovado. O data model, os contratos e o quickstart não
-introduziram violações. Há dois pontos de atenção para a revisão de código, ambos já cobertos
-por testes planejados:
+introduziram violações, também depois da atualização de 2026-12-18. Há três pontos de atenção
+para a revisão de código, todos cobertos por testes planejados:
 
 1. O endpoint de download de anexo é o único caminho de entrega, para garantir o nome por
    usuário, a permissão e os cabeçalhos. Nenhuma URL pré-assinada pode ser exposta ao
@@ -109,6 +118,9 @@ por testes planejados:
 2. Um usuário com os perfis Laboratório e Gestão prioriza a partir de "Em avaliação" com
    `as_role=MANAGEMENT`. O registro grava o papel efetivo (FR-087). Os testes da máquina de
    estados cobrem a combinação.
+3. O painel de emergência não passa pelos serviços de domínio. Alterações em votos e perfis são
+   as exceções e chamam os serviços, para manter a média, o `RoleGrant` e a regra de ex-membros
+   corretos (R11). O acesso ao painel não pode ampliar o que a pessoa vê na API.
 
 ## Project Structure
 
@@ -117,7 +129,7 @@ por testes planejados:
 ```text
 specs/001-catalogo-ideias-mvp/
 ├── plan.md              # Este arquivo
-├── research.md          # Fase 0 — decisões R1–R10 (R1 = busca PostgreSQL FTS)
+├── research.md          # Fase 0 — decisões R1–R14 (R1 = busca PostgreSQL FTS)
 ├── data-model.md        # Fase 1 — entidades, máquina de estados, índices
 ├── quickstart.md        # Fase 1 — ambiente e roteiro de validação
 ├── contracts/
@@ -125,7 +137,8 @@ specs/001-catalogo-ideias-mvp/
 │   ├── ai-evaluation.md # Integração com o LiteLLM (entrada permitida, schema de saída)
 │   └── notifications.md # Catálogo de e-mails e regras de anonimato
 ├── checklists/
-│   └── requirements.md
+│   ├── requirements.md
+│   └── security.md      # anonimato, segurança e LGPD (avaliado por quem revisa)
 └── tasks.md             # Fase 2 (/speckit-tasks — não criado aqui)
 ```
 
@@ -147,23 +160,24 @@ backend/
 ├── uv.lock
 ├── Dockerfile
 ├── manage.py
-├── config/                  # settings (django-environ), urls, celery.py, wsgi.py
+├── config/                  # settings (django-environ), urls, celery.py, wsgi.py,
+│                            # admin_site.py (painel de emergência: acesso e login OIDC)
 ├── apps/
 │   ├── accounts/            # User, RoleGrant, backend OIDC, bootstrap do Laboratório, API de perfis
 │   ├── ideas/               # Idea, StatusChange, lifecycle.py (máquina de estados),
 │   │                        # search.py (FTS pt_unaccent), policies.py (can_see_author), API
 │   ├── attachments/         # Attachment, validação por conteúdo, limpeza, storage, download
 │   ├── ai_evaluation/       # AIEvaluation, payload.py, prompts.py, client.py (único uso do Agno), tasks.py
-│   ├── community/           # Vote, Comment, serviços e API
+│   ├── community/           # Vote, Comment, policies.py (vote_block_reason), serviços e API
 │   ├── curation/            # ModerationAction, ocultar/restaurar, API de transições
 │   ├── dashboard/           # consultas do painel e API
-│   └── notifications/       # Notification (outbox), templates de e-mail, tasks.py
+│   └── notifications/       # Notification (outbox), templates de e-mail, tasks.py (envio e limpeza)
 ├── templates/emails/
 └── tests/
     ├── unit/
     ├── integration/         # inclui test_search_fts.py (acentos, stemming, prefixo, stopwords)
     ├── contract/            # OpenAPI × contracts/api.md; payload da IA
-    ├── anonymity/           # SC-006: todas as rotas e e-mails
+    ├── anonymity/           # SC-006: todas as rotas e e-mails; 403 em /admin/
     └── performance/         # SC-009 com 5.000 ideias (seed_ideas)
 
 frontend/
@@ -172,7 +186,7 @@ frontend/
 ├── angular.json
 ├── src/app/
 │   ├── core/                # auth (sessão/me), http (CSRF, erros), guards por perfil
-│   ├── shared/              # star-rating, confirm-dialog, file-upload, ai-disclaimer
+│   ├── shared/              # star-rating, confirm-dialog, file-upload, ai-disclaimer, privacy-notice
 │   └── features/
 │       ├── catalog/         # lista, busca, ordenação, filtro
 │       ├── idea/            # página da ideia, votos, comentários

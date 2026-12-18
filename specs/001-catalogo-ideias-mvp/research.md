@@ -1,6 +1,6 @@
 # Research: Catálogo de Ideias de Inovação do TRE-PI — MVP
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17 | **Plano**: [plan.md](./plan.md)
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18 (R11–R14) | **Plano**: [plan.md](./plan.md)
 
 Este documento resolve as incógnitas do Contexto Técnico do plano. Cada decisão segue o formato
 Decisão / Justificativa / Alternativas consideradas. As versões das tecnologias vêm das
@@ -85,8 +85,11 @@ ser acrescentado depois, também sem serviço novo.
 cookie `HttpOnly`, `Secure`, `SameSite=Lax`, com proteção CSRF. O Angular é servido na mesma
 origem que a API e não manipula tokens. A API Ninja usa autenticação por sessão com CSRF.
 
-- No primeiro acesso, o sistema cria o `User` só com `sub` (identificador), nome e e-mail
-  (FR-002), e não grava outras *claims*.
+- No primeiro acesso, o sistema cria o `User` só com os identificadores da conta institucional
+  (`sub` e `preferred_username`), nome e e-mail (FR-002), e não grava outras *claims*. O login é
+  necessário para reconhecer as pessoas citadas na configuração (FR-006, FR-007). O campo
+  `last_login` do Django é desligado (`last_login = None` no modelo), porque nenhum requisito
+  precisa do último acesso.
 - Os perfis Laboratório e Gestão ficam **no banco da aplicação**, não no Keycloak, porque são
   concedidos dentro do sistema (FR-004, FR-005). Eles são lidos do banco a cada requisição, o
   que garante a revogação "a partir da próxima ação".
@@ -278,6 +281,7 @@ restrito ao LiteLLM. A portabilidade do Agno é uma preparação, não uma autor
   - PDF: `pikepdf` remove o `/Info` (Author, Creator, Producer...), os metadados XMP e os
     anexos embutidos e JavaScript (`/Names/EmbeddedFiles` e `/JavaScript`, `/OpenAction`).
   - Vídeo: não é limpo. A interface avisa o autor no envio.
+  - Se a limpeza não for possível, o envio é recusado (R13).
 - **Nomes** (FR-029): a chave no object storage é aleatória (`attachments/<uuid4>`), sem o nome
   original. O nome de exibição a terceiros é `anexo-<8 hex aleatórios>.<ext do tipo
   verificado>`. O nome original fica só no banco e é serializado apenas para o autor e o
@@ -289,7 +293,7 @@ restrito ao LiteLLM. A portabilidade do Agno é uma preparação, não uma autor
   transmite o objeto do S3 em *streaming*, repassando `Range` (necessário para tocar vídeo).
   Os cabeçalhos são sempre `Content-Disposition: attachment; filename="<nome conforme quem
   pede>"`, `Content-Type` = tipo verificado, `X-Content-Type-Options: nosniff`,
-  `Content-Security-Policy: default-src 'none'; sandbox` e `Cache-Control: private`. Tags
+  `Content-Security-Policy: default-src 'none'; sandbox` e `Cache-Control: private, no-store`. Tags
   `<img>` e `<video>` exibem o conteúdo normalmente, mas abrir o link nunca renderiza o
   arquivo como página.
 
@@ -341,14 +345,16 @@ na ideia* (não suporta desfazer várias vezes).
 **Decisão**:
 
 - Uma função de política, `can_see_author(user, idea) -> bool`:
-  `idea.author_id == user.id or user.is_lab or idea.author_revealed`.
+  `idea.author_id == user.id or user.is_lab or idea.author_revealed`. O painel de emergência
+  (R11) é a única leitura que não passa por ela, como exceção prevista no Princípio III. O
+  acesso ao painel **não** muda o que a pessoa vê na API nem nas telas comuns.
 - **Nenhum schema de saída expõe `author` diretamente.** Os schemas Ninja de ideia têm o campo
   `author: AuthorOut | None`, resolvido por um *resolver* que chama a política com o usuário da
   requisição. A mesma regra vale para o `original_name` do anexo
   (`can_see_original_filename = autor ou Laboratório`), para a avaliação da IA
   (`autor, Laboratório, ou Gestão no painel`) e para o contexto dos *templates* de e-mail.
 - Não há no payload nenhum dado que permita **inferir** o autor: o JSON não leva `author_id`,
-  `is_mine` vai só ao próprio autor, a lista de avaliadores não marca o autor (ele não vota),
+  `editable` e `vote_block_reason="AUTHOR"` só vão ao próprio autor, a lista de avaliadores não marca o autor (ele não vota),
   comentários do autor não têm marcação (FR-042) e o índice de busca não contém o autor (R1).
 - **Suíte de testes de anonimato** (`backend/tests/anonymity/`): para cada endpoint que devolve
   dados de ideia (catálogo, busca, detalhe, comentários, avaliadores, painel, download de
@@ -356,6 +362,12 @@ na ideia* (não suporta desfazer várias vezes).
   únicos e verifica, como servidor comum e como Gestão sem Laboratório, que nem o nome, nem o
   e-mail, nem o `sub`, nem o id do autor aparecem em lugar algum da resposta serializada
   (busca na string). Isso cobre SC-006 e serve de portão de revisão.
+  - Nesse cenário, o autor não comenta. Um segundo cenário, com comentário do autor, verifica
+    que o nome e o id dele aparecem **somente** em `CommentOut.author` (ou no e-mail de
+    `NEW_REPLY`, como quem respondeu), sem nenhum indicador de autoria (FR-041, FR-042).
+  - O que o autor escreve no título, na descrição ou nos anexos e os metadados de vídeo não
+    contam como vazamento (SC-006). Os dados de teste não põem o nome do autor nesses campos.
+  - A suíte também verifica que Servidor, Laboratório e Gestão recebem 403 em `/admin/`.
 
 **Justificativa**: centralizar a regra torna a revisão exigida pela constituição verificável:
 basta conferir a política, os *resolvers* e a suíte.
@@ -432,7 +444,121 @@ ao do back).
   Compose, como exige a constituição para o OpenShift futuro.
 - **Registros de arquitetura**: ADRs curtos em `docs/adr/`. Os primeiros são a busca em
   PostgreSQL FTS (R1), a sessão OIDC no backend (R2), a entrega de anexos via backend (R5), a
-  política de anonimato centralizada (R7) e o Agno como camada de acesso ao LiteLLM (R4).
+  política de anonimato centralizada (R7), o Agno como camada de acesso ao LiteLLM (R4) e o
+  painel de emergência (R11).
+
+---
+
+## R11. Painel de emergência da TI (FR-007, Princípio III)
+
+**Decisão**: usar o **Django admin** em `/admin/`, com um `AdminSite` próprio. Ele serve só para
+modificações não previstas nas demais telas.
+
+- **Quem entra**: a variável `EMERGENCY_ADMIN_USERS` lista os `preferred_username` autorizados
+  (vazia por padrão, ou seja, ninguém entra). A autorização é calculada a cada requisição a
+  partir da configuração e de `is_active`. `is_staff`, `has_perm` e `has_module_perms` do `User`
+  usam esse cálculo. Não há campo no banco que dê acesso; assim, ninguém concede acesso pelo
+  próprio painel. `is_lab` e `is_management` não contam.
+- **Login**: só pelo OIDC. A tela de login com senha do admin é substituída por um
+  redirecionamento ao Keycloak, e a troca de senha é desativada. Quem está autenticado sem
+  autorização recebe 403.
+- **O que mostra**: todos os modelos, inclusive autor e notas individuais (exceção de FR-007).
+  O conteúdo dos anexos não é servido pelo painel. A SPA não tem link para ele.
+- **Registro das alterações**: o `LogEntry` do Django já grava quem, qual objeto, quais campos e
+  quando, para inclusão, alteração e exclusão (também nas exclusões em lote, desde o Django
+  5.1). Ele aparece no painel somente para leitura. A exclusão de `User` é desativada, porque
+  apagaria em cascata os registros daquela pessoa. `username` e `keycloak_sub` também são
+  somente leitura, pois definem a identidade e o acesso.
+- **Efeitos que não podem ser esquecidos**: o painel não passa pelos serviços de domínio. Só as
+  `CHECK` e as `UNIQUE` do banco valem, e nenhum e-mail é enviado. Uma faixa fixa no painel
+  avisa isso. Duas exceções chamam o serviço, porque um erro ali seria silencioso:
+  - incluir, alterar ou excluir um `Vote` recalcula `vote_sum` e `vote_count` da ideia (R8);
+  - mudar `is_lab` ou `is_management` usa o serviço de perfis, que grava o `RoleGrant` e protege
+    o último membro do Laboratório. A regra de voto de ex-membros depende desse registro (R12).
+
+**Justificativa**: o admin já vem no Django, com registro de alterações, e não acrescenta
+dependência nem tela própria (Princípio VI). Guardar a autorização na configuração atende a
+FR-007 e faz a revogação valer assim que a configuração é aplicada.
+
+**Alternativas consideradas**: *`is_staff`/`is_superuser` no banco* (quem está no painel poderia
+autorizar outras pessoas); *papel no Keycloak* (depende da administração do realm, e FR-007 pede
+configuração do sistema); *`django-auditlog` ou `django-simple-history`* (guardam também os
+valores anteriores, mas são dependências novas, e FR-007 só pede quem, o quê e quando);
+*acesso direto por SQL* (sem registro das alterações).
+
+---
+
+## R12. Quem não pode votar: Laboratório, ex-membros e TI do painel (FR-036, FR-037)
+
+**Decisão**: a data de saída vem do `RoleGrant` (`role=LAB`, `action=REVOKE`) mais recente do
+usuário, sem campo novo. A política `vote_block_reason(user, idea)` devolve o primeiro motivo
+aplicável, ou nulo se o voto é permitido:
+
+1. `VOTING_CLOSED`: a ideia não está em `IN_REVIEW`.
+2. `AUTHOR`: o usuário é o autor.
+3. `LAB`: o usuário é do Laboratório.
+4. `EMERGENCY_ADMIN`: o usuário tem acesso ao painel de emergência (mesmo cálculo de R11).
+5. `FORMER_LAB`: há saída registrada e `idea.published_at <= data da saída`.
+
+O serviço de voto e o campo `can_vote` usam a mesma função. A API devolve o motivo em
+`vote_block_reason`, para a tela explicá-lo. Reabrir a votação não muda `published_at`, então o
+bloqueio continua (FR-036).
+
+O bloqueio da TI dura enquanto a pessoa estiver em `EMERGENCY_ADMIN_USERS` (FR-037). Como o
+acesso vem da configuração, o sistema não registra a data em que ele termina. Por isso, não há
+para a TI uma trava posterior como a dos ex-membros do Laboratório.
+
+**Justificativa**: uma única fonte para a data, já auditada. A consulta é feita só na página da
+ideia e no voto, não nas listagens.
+
+**Alternativas consideradas**: *campo `lab_left_at` no `User`* (duplica o `RoleGrant` e pode
+divergir); *guardar quais ideias cada membro viu* (mais dados pessoais e mais complexidade; a
+spec adotou a regra pela data).
+
+---
+
+## R13. Recusa quando os metadados não podem ser removidos (FR-028)
+
+**Decisão**: o envio é síncrono e segue a ordem tipo → limites → limpeza → conferência →
+gravação. A conferência reabre o arquivo limpo e verifica que os metadados tratados em R5 não
+estão mais lá. Qualquer falha de abertura, limpeza ou conferência devolve
+`422 metadata_not_removable`, com mensagem que diz o motivo e como corrigir (por exemplo, "O PDF
+tem senha. Salve uma cópia sem senha e envie de novo."). Nada é gravado no storage nem no banco,
+e o arquivo temporário é descartado.
+
+- PDF que exige senha para abrir: recusado. PDF que abre sem senha, só com restrições de uso, é
+  limpo e aceito.
+- Arquivo corrompido: recusado. Se o `pikepdf` conseguir repará-lo ao abrir, o arquivo segue o
+  fluxo normal.
+- Formato não permitido continua sendo `415 unsupported_type`.
+- **Limitação**: regravar um PDF assinado digitalmente invalida a assinatura. A spec não trata
+  esse caso; o arquivo é aceito e fica sem assinatura válida.
+
+**Justificativa**: garante que nenhum PDF ou imagem entre sem limpeza, e o autor resolve na hora.
+
+**Alternativas consideradas**: *limpar em segundo plano* (o autor só saberia do erro depois);
+*aceitar e restringir a visibilidade* (recusado na clarificação).
+
+---
+
+## R14. Aviso sobre dados pessoais e retenção de e-mails (FR-010, FR-017, FR-094)
+
+**Decisão**:
+
+- **Aviso fixo** (FR-010): componente `privacy-notice`, sempre visível no formulário da ideia e
+  na área de anexos, sem botão nem confirmação, ligado aos campos por `aria-describedby`. Ao
+  escolher um vídeo, aparece também o aviso de que os metadados são mantidos (FR-028). Não há
+  detecção automática de nomes.
+- **Entrada da IA** (FR-017, SC-007): título, descrição e conteúdo dos anexos vão como estão. O
+  teste de contrato verifica o que o **sistema** acrescenta e usa dados sem nomes no texto.
+- **Retenção** (FR-094): um *job* diário do Celery beat apaga as `Notification` com
+  `status=SENT` e `sent_at` mais antigo que `EMAIL_RETENTION_DAYS` (padrão 90). As `PENDING` e
+  `FAILED` não são apagadas, porque FR-094 só trata de e-mails enviados e FR-091 exige o reenvio.
+
+**Justificativa**: o beat já existe (R3), então a limpeza não exige serviço novo.
+
+**Alternativas consideradas**: *apagar o texto logo após o envio* e *guardar sem prazo*
+(recusadas na clarificação); *`pg_cron`* (extensão a mais no banco).
 
 ---
 

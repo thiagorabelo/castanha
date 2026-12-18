@@ -1,6 +1,6 @@
 # Contrato da Avaliação por IA (LiteLLM)
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18
 
 Este contrato cobre a integração com a API interna do LiteLLM do TRE, que é compatível com a
 API da OpenAI (`POST {LITELLM_BASE_URL}/chat/completions`). O modelo vem de `AI_MODEL`. A
@@ -37,6 +37,10 @@ O conteúdo é montado **exclusivamente** por `build_ai_payload(idea)`. Os campo
 **Proibido** (o teste de contrato falha se aparecer no payload serializado): nome, e-mail,
 `username`, `keycloak_sub` ou id de qualquer usuário; `original_name` de anexos; votos;
 comentários; status; datas (FR-017, SC-007).
+
+A proibição vale para o que o **sistema** acrescenta. O que o autor escreve no título, na
+descrição ou no conteúdo visível dos anexos vai como está, sem filtro; o aviso fixo do formulário
+o orienta a não incluir dados pessoais (FR-010). Por isso, o teste usa ideias sem nomes no texto.
 
 Mensagem de sistema (resumo; o texto final fica em `ai_evaluation/prompts.py` e é versionado):
 
