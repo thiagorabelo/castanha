@@ -187,8 +187,11 @@ Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serv
 | skipped_attachments | jsonb | lista de `display_name` não considerados |
 | model_name | varchar | modelo configurado usado |
 | failure_reason | varchar, nulo | interno; o autor vê só "falhou" |
-| attempts | smallint | |
+| attempts | smallint | padrão 0; tentativas do ciclo atual; volta a 0 a cada novo ciclo; não passa de `AI_MAX_ATTEMPTS` |
+| timeout_cycles | smallint | padrão 0; ciclos seguidos encerrados por tempo excedido com a IA respondendo a outras ideias |
+| queued_at | timestamptz | última entrada na fila, inclusive nova tentativa |
 | requested_at, completed_at | timestamptz | |
+| started_at | timestamptz, nulo | início da execução atual; nulo em `PENDING` |
 
 **Constraints**:
 
@@ -197,7 +200,28 @@ Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serv
 - `CHECK` de que, quando `status='DONE'`, as três notas e as sugestões não são nulas.
 
 **Estados**: `PENDING → RUNNING → DONE | FAILED`. `FAILED` permite um novo pedido, que cria um
-novo registro. A avaliação exibida é a mais recente com `status` DONE, PENDING ou RUNNING.
+novo registro, mesmo com a ideia publicada (FR-027). A avaliação exibida é a mais recente, em
+qualquer estado, inclusive `FAILED`.
+
+- **Falha transitória** (IA fora do ar ou lenta): volta de `RUNNING` para `PENDING`, sem limite de
+  ciclos, salvo a regra de tempo excedido abaixo.
+- **Ciclo**: até `AI_MAX_ATTEMPTS` tentativas seguidas, com *backoff* sempre menor que
+  `AI_STALE_MINUTES`. O *job* periódico (a cada minuto, só com `AI_ENABLED=true`) inicia um novo ciclo
+  para avaliações `PENDING` com `queued_at` há mais de `AI_STALE_MINUTES`: zera `attempts`, atualiza
+  `queued_at` e as põe na fila. A tarefa só começa se o registro estiver `PENDING`, então uma entrada
+  repetida na fila não tem efeito.
+- **Tempo excedido só com esta ideia** (FR-027): ao esgotar um ciclo, se a última tentativa excedeu o
+  tempo e a avaliação de outra ideia ficou `DONE` nos últimos `AI_STALE_MINUTES`, soma 1 a
+  `timeout_cycles`. Ao chegar a `AI_MAX_TIMEOUT_CYCLES` (padrão 3), vira `FAILED`. Se a última falha foi
+  de outro tipo, `timeout_cycles` volta a 0. Sem outra avaliação `DONE` no período, não muda, porque não
+  dá para distinguir da IA fora do ar.
+- **Execução interrompida**: `RUNNING` com `started_at` há mais de `AI_STALE_MINUTES` volta a
+  `PENDING`, em um novo ciclo, sem mudar `timeout_cycles`. Um resultado só é gravado se o registro ainda estiver `RUNNING` com o mesmo
+  `started_at`.
+- **Cancelamento** (FR-015): editar título, descrição ou anexos apaga o registro `PENDING` da ideia.
+  Ao iniciar, com `select_for_update` na ideia, a tarefa também apaga o registro, sem enviar nada, se
+  `evaluated_version != idea.content_version`. O conteúdo a enviar é montado nessa mesma transação.
+
 Se `evaluated_version < idea.content_version`, ela é marcada como "versão anterior" (FR-020).
 Pode ser concluída depois da publicação (Edge Case). Com `AI_ENABLED=false`, fica `PENDING` até a IA
 ser religada (FR-105).
@@ -292,7 +316,7 @@ sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação 
 | id | UUID PK | |
 | recipient | FK User | |
 | reason | enum | `AI_EVALUATION_READY`, `NEW_COMMENT`, `NEW_REPLY`, `STATUS_CHANGED`, `MANAGEMENT_PRIORITIZED` (ao Laboratório), `CONTENT_HIDDEN` |
-| idea | FK Idea | link obrigatório no e-mail (FR-090) |
+| idea | FK Idea (CASCADE) | link obrigatório no e-mail (FR-090); excluir um rascunho apaga também seus e-mails, enviados ou não (FR-021) |
 | subject | varchar(200) | renderizado no evento, já filtrado pela política de anonimato |
 | body_text | text | idem |
 | status | enum `PENDING`, `SENT`, `FAILED` | |
@@ -319,13 +343,14 @@ Modelo do próprio Django, sem tabela nova (FR-007, research R11).
 | Campo | Regras |
 |-------|--------|
 | user | quem alterou |
-| content_type, object_id, object_repr | o dado alterado |
+| content_type, object_id, object_repr | o dado alterado; `object_repr` traz só o tipo e o id, nunca nome, e-mail, título ou texto |
 | action_flag | inclusão, alteração ou exclusão |
 | change_message | campos alterados |
 | action_time | quando |
 
 É somente leitura no painel. A exclusão de `User` é desativada no painel, para não apagar esses
-registros em cascata.
+registros em cascata. Como o registro é permanente, o `__str__` de todos os modelos devolve só o tipo e
+o id; assim, um dado eliminado a pedido do titular (FR-102) não continua no registro.
 
 ---
 

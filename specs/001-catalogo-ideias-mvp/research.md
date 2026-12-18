@@ -125,6 +125,10 @@ vez, pois antes disso o usuário não existe localmente. A tela de concessão in
 **Decisão**: **Celery + Redis**, para duas tarefas assíncronas reais: avaliação por IA e envio
 de e-mail. O **Celery beat** reenvia e-mails pendentes e recupera avaliações travadas.
 
+- **Filas separadas**: a avaliação por IA usa a fila `ai`, com o contêiner `worker-ai`. Todo o resto
+  usa a fila padrão, com o `worker`. Assim, chamadas à IA de até 120 s não atrasam os e-mails
+  (SC-005). A imagem é a mesma.
+
 - **E-mail com *outbox***: cada evento grava uma `Notification` (destinatário, motivo, assunto
   e corpo já renderizados) **na mesma transação** da ação. `transaction.on_commit` enfileira o
   envio. A tarefa tenta enviar com *retry* exponencial. Um *job* periódico (a cada minuto)
@@ -196,7 +200,11 @@ no PyPI em 2026-12-17 é a 3.3.4, de 14/12/2026) é a camada de acesso ao modelo
 - **Resiliência: o Celery é o único dono das novas tentativas**.
   - A fila, as novas tentativas com *backoff* e a recuperação de avaliações travadas ficam no
     Celery: a tarefa com `autoretry_for` e o *job* periódico que recoloca na fila avaliações
-    `pending` antigas (IA que volta a funcionar, cenário 5 da US1).
+    `PENDING` antigas (IA que volta a funcionar, cenário 5 da US1) e `RUNNING` interrompidas (worker
+    que caiu). Falha transitória não vira `FAILED`, salvo quando a IA
+    responde a outras ideias e excede o tempo com a mesma em 3 ciclos seguidos (FR-027).
+  - Uma edição antes do início cancela o pedido, para que nenhum conteúdo siga à IA sem pedido do
+    autor (FR-015). As regras estão em data-model.md, "AIEvaluation".
   - Para não multiplicar tentativas (Celery × Agno × SDK), o Agno faz **uma única chamada por
     execução da tarefa**:
     - no modelo, `retries=0` (o padrão);
@@ -462,7 +470,7 @@ ao do back).
   `anonymity` (R7). A IA é substituída por um servidor falso (stub HTTP) nos testes. O S3 usa o
   próprio Silo do Compose.
 - **Gerência de dependências Python**: `uv` com `pyproject.toml` e `uv.lock`.
-- **Docker Compose** com todos os serviços: `backend`, `worker` (Celery), `beat`, `frontend`
+- **Docker Compose** com todos os serviços: `backend`, `worker` e `worker-ai` (Celery), `beat`, `frontend`
   (nginx), `db` (postgres:18), `redis`, `silo` + `mc` (cria o bucket), `keycloak` (24.0.4, com
   realm TRE-PI de desenvolvimento importado), `mailpit` e `ai-stub` (só em dev/testes). Os
   testes rodam com `docker compose run --rm backend pytest`.
@@ -494,7 +502,9 @@ modificações não previstas nas demais telas.
   quando, para inclusão, alteração e exclusão (também nas exclusões em lote, desde o Django
   5.1). Ele aparece no painel somente para leitura. A exclusão de `User` é desativada, porque
   apagaria em cascata os registros daquela pessoa. `username` e `keycloak_sub` também são
-  somente leitura, pois definem a identidade e o acesso.
+  somente leitura, pois definem a identidade e o acesso. O `__str__` dos modelos traz só o tipo e o
+  id, porque o `LogEntry` o copia para um registro permanente; nomes e títulos aparecem no painel por
+  `list_display`.
 - **Efeitos que não podem ser esquecidos**: o painel não passa pelos serviços de domínio. Só as
   `CHECK` e as `UNIQUE` do banco valem, e nenhum e-mail é enviado. Uma faixa fixa no painel
   avisa isso. Duas exceções chamam o serviço, porque um erro ali seria silencioso:

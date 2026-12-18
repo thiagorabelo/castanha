@@ -146,7 +146,7 @@ specs/001-catalogo-ideias-mvp/
 ### Source Code (repository root)
 
 ```text
-compose.yaml                 # backend, worker, beat, frontend, db, redis, silo, mc,
+compose.yaml                 # backend, worker, worker-ai, beat, frontend, db, redis, silo, mc,
                              # keycloak, mailpit, ai-stub; perfil "test": frontend-test, e2e
 .env.example
 README.md

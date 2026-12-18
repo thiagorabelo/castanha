@@ -59,8 +59,11 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 3. Edite a descrição e salve com a caixa desmarcada. A avaliação aparece marcada como "referente a
    uma versão anterior", e o `ai-stub` não recebe nada. Na página da ideia, use o botão para enviar
    à IA: uma nova avaliação é feita (FR-015).
+   Depois, com `AI_ENABLED=false`, peça uma avaliação e edite o texto com a caixa desmarcada: o pedido é
+   cancelado, a tela avisa e, ao religar a IA, nada é enviado.
 4. Crie outra ideia com título contendo `[ai:fail]`. A avaliação mostra "falhou" e oferece uma
-   nova tentativa. Publique-a mesmo assim; ela vai a "Em avaliação" (SC-003).
+   nova tentativa. Publique-a mesmo assim; ela vai a "Em avaliação" (SC-003), e a nova tentativa
+   continua disponível (FR-027). Com `[ai:unavailable]`, a avaliação fica pendente, sem falhar.
 5. Tente anexar `teste.png` cujo conteúdo é HTML. O envio é recusado com a lista de formatos
    (SC-008).
 6. Baixe o PDF anexado como `servidor2` depois da publicação. O nome é `anexo-xxxxxxxx.pdf`,

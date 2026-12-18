@@ -85,12 +85,15 @@ inválida.
 
 | Situação | Resultado |
 |----------|-----------|
-| Timeout, erro de rede, HTTP 429/5xx | Nova tentativa **da tarefa Celery** com *backoff* (até `AI_MAX_ATTEMPTS`, padrão 5); continua `PENDING`/`RUNNING`. O Agno e o SDK não repetem a chamada. |
-| Tentativas esgotadas | `FAILED`; o autor pode pedir de novo |
+| Timeout, erro de rede, HTTP 429/5xx | Volta a `PENDING`, com nova tentativa **da tarefa Celery** com *backoff* (até `AI_MAX_ATTEMPTS` seguidas, padrão 5). O Agno e o SDK não repetem a chamada. |
+| Tentativas seguidas esgotadas | Continua `PENDING`; o *job* periódico a retoma em um novo ciclo até a IA voltar, sem limite (FR-027) |
+| Tempo excedido em `AI_MAX_TIMEOUT_CYCLES` ciclos seguidos (padrão 3), com a IA respondendo a outras ideias | `FAILED`; o autor pode pedir de novo. A regra exata está em data-model.md, "AIEvaluation" |
 | JSON inválido, campo faltando, nota fora de 0–5 | `FAILED` imediato (sem *retry*) |
 | HTTP 4xx (exceto 429) | `FAILED` imediato; registra `failure_reason` |
 | `AI_ENABLED=false` | Nenhuma chamada; a avaliação fica `PENDING`, sem gastar tentativas, até a IA ser religada |
-| Avaliação `PENDING` há mais de `AI_STALE_MINUTES` | O *job* periódico a coloca de novo na fila |
+| Avaliação `PENDING` sem entrar na fila (`queued_at`) há mais de `AI_STALE_MINUTES` (padrão 10; deve ser maior que `AI_TIMEOUT_SECONDS`) | O *job* periódico (a cada minuto) a coloca de novo na fila |
+| Avaliação `RUNNING` há mais de `AI_STALE_MINUTES` (por exemplo, o worker caiu) | O *job* periódico a devolve a `PENDING` e a coloca de novo na fila |
+| Ideia editada antes do início da avaliação | Pedido cancelado; nenhuma chamada (FR-015, data-model.md, "AIEvaluation") |
 
 Em nenhum caso a falha afeta a ideia (status, visibilidade, ordem), conforme o Princípio II e
 FR-024.
@@ -98,8 +101,8 @@ FR-024.
 ## Stub de desenvolvimento e testes
 
 O serviço `ai-stub` do Compose implementa `POST /chat/completions` e responde de forma
-determinística conforme marcadores no título (por exemplo, `[ai:fail]`, `[ai:invalid]`,
-`[ai:slow]`). Ele grava o último payload recebido em `GET /_last_request`, que os testes usam
+determinística conforme marcadores no título: `[ai:fail]` (HTTP 400, falha definitiva),
+`[ai:unavailable]` (HTTP 503, falha transitória), `[ai:invalid]` e `[ai:slow]`. Ele grava o último payload recebido em `GET /_last_request`, que os testes usam
 para verificar SC-007. Como o Agno usa o endpoint compatível com a OpenAI, o stub é o mesmo e precisa aceitar
 os dois modos de saída que o Agno envia: `response_format` com `json_schema` e o modo JSON.
 Os testes de integração do cliente rodam contra o stub, com o Agno real, sem *mocks* do Agno.
