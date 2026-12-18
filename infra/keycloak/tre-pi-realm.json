@@ -1,0 +1,149 @@
+{
+  "realm": "TRE-PI",
+  "enabled": true,
+  "displayName": "TRE-PI (desenvolvimento)",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "editUsernameAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "pt-BR"
+  ],
+  "defaultLocale": "pt-BR",
+  "clients": [
+    {
+      "clientId": "castanha",
+      "name": "Catálogo de Inovação",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-only-castanha-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8080/oidc/callback/"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:8080/saida",
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "openid",
+        "email",
+        "profile"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "lab1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Lab",
+      "lastName": "Um",
+      "email": "lab1@tre-pi.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "lab1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "gestor1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Gestor",
+      "lastName": "Um",
+      "email": "gestor1@tre-pi.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "gestor1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "servidor1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Servidor",
+      "lastName": "Um",
+      "email": "servidor1@tre-pi.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "servidor1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "servidor2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Servidor",
+      "lastName": "Dois",
+      "email": "servidor2@tre-pi.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "servidor2",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "ti1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "TI",
+      "lastName": "Um",
+      "email": "ti1@tre-pi.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ti1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "externo1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Externo",
+      "lastName": "Um",
+      "email": "externo1@fora.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "externo1",
+          "temporary": false
+        }
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\"]}}]}"
+          ]
+        }
+      }
+    ]
+  }
+}

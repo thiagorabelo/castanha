@@ -517,7 +517,7 @@ compara com os campos desnormalizados depois de sequências de votos e trocas.
 
 **Decisão**:
 
-- **Angular 22** (a versão LTS em dez/2026, conforme a política de suporte do Angular;
+- **Angular 21** (a versão com tag LTS em dez/2026: o 22 está em suporte ativo, sem LTS ainda;
   confirmar no início da implementação), com componentes *standalone*, *signals*, *router* com
   *guards* por perfil (a fonte da verdade é sempre o backend) e `HttpClient` com
   `withXsrfConfiguration` lendo o cookie CSRF do Django.

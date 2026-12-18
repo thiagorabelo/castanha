@@ -1,0 +1,12 @@
+.git/
+.claude/
+.specify/
+specs/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/dist/
+**/.angular/
+**/playwright-report/
+**/test-results/
+**/.env
