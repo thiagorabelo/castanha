@@ -6,6 +6,9 @@ Este contrato cobre a integração com a API interna do LiteLLM do TRE, que é c
 API da OpenAI (`POST {LITELLM_BASE_URL}/chat/completions`). O modelo vem de `AI_MODEL`. A
 decisão e os cuidados de LGPD estão em research R4.
 
+O LiteLLM do TRE **repassa o conteúdo a um provedor externo**. Nada é enviado com
+`AI_ENABLED=false`, que é o padrão (FR-105), nem sem pedido do autor (FR-015).
+
 ## Cliente
 
 - O acesso é feito pelo framework **Agno**, com um `Agent` sem estado criado a cada avaliação
@@ -86,6 +89,7 @@ inválida.
 | Tentativas esgotadas | `FAILED`; o autor pode pedir de novo |
 | JSON inválido, campo faltando, nota fora de 0–5 | `FAILED` imediato (sem *retry*) |
 | HTTP 4xx (exceto 429) | `FAILED` imediato; registra `failure_reason` |
+| `AI_ENABLED=false` | Nenhuma chamada; a avaliação fica `PENDING`, sem gastar tentativas, até a IA ser religada |
 | Avaliação `PENDING` há mais de `AI_STALE_MINUTES` | O *job* periódico a coloca de novo na fila |
 
 Em nenhum caso a falha afeta a ideia (status, visibilidade, ordem), conforme o Princípio II e

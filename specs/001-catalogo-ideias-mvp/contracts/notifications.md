@@ -24,7 +24,7 @@ têm um link absoluto para a ideia (`{APP_BASE_URL}/ideias/{id}`). O envio é fe
 | `NEW_COMMENT` | autor da ideia | comentário ou resposta na ideia, de outra pessoa (FR-043) | título; nome de quem comentou; trecho (até 300 caracteres); link |
 | `NEW_REPLY` | autor do comentário respondido | resposta de outra pessoa (FR-044) | título; nome de quem respondeu; trecho; link |
 | `STATUS_CHANGED` | autor da ideia | qualquer `StatusChange` feito por outra pessoa, incluindo reversão (FR-073, FR-088) | título; status anterior → novo; justificativa, se for reversão; link |
-| `MANAGEMENT_PRIORITIZED` | cada membro do Laboratório | priorização feita pela Gestão (FR-073, cenário 7 da US6) | título; "priorizada pela Gestão"; nome de quem priorizou; link (o autor já está revelado nesse momento) |
+| `MANAGEMENT_PRIORITIZED` | cada membro do Laboratório, exceto quem priorizou | priorização feita pela Gestão (FR-073, cenário 7 da US6) | título; "priorizada pela Gestão"; nome de quem priorizou; link (o autor já está revelado nesse momento) |
 | `CONTENT_HIDDEN` | autor do conteúdo oculto | ocultação de ideia ou comentário (FR-074) | o que foi ocultado; justificativa; link para a ideia |
 
 Quando a mesma pessoa recebe `NEW_COMMENT` e `NEW_REPLY` pelo mesmo comentário (o autor da
@@ -39,8 +39,8 @@ ideia respondido em seu próprio comentário), ela recebe só `NEW_REPLY`.
 
 ## Retenção
 
-- O registro de cada e-mail enviado, inclusive o texto, é apagado `EMAIL_RETENTION_DAYS` dias
-  após o envio (padrão 90), por um *job* diário (FR-094).
-- `PENDING` e `FAILED` não entram nessa limpeza.
+- O registro de cada e-mail, inclusive o texto, é apagado por um *job* diário
+  `EMAIL_RETENTION_DAYS` dias (padrão 90) após o envio ou, se nunca foi entregue, após a criação
+  (FR-094).
 
 Alterações feitas no painel de emergência não geram e-mails (research R11).

@@ -34,7 +34,7 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 | email | email | obrigatório; institucional; atualizado a cada login |
 | is_lab | bool | padrão `false`; perfil Laboratório |
 | is_management | bool | padrão `false`; perfil Gestão |
-| is_active | bool | padrão `true` |
+| is_active | bool | padrão `true`; `false` bloqueia o acesso no pedido seguinte e o login (FR-009) |
 | date_joined | timestamptz | |
 
 - O sistema não guarda senha utilizável (`set_unusable_password`) nem outras claims (FR-002).
@@ -139,7 +139,8 @@ MANAGEMENT: IN_REVIEW | REVIEW_CLOSED | SENT_TO_MANAGEMENT ──▶ PRIORITIZED
 | IN_REVIEW, REVIEW_CLOSED, SENT_TO_MANAGEMENT | PRIORITIZED | MANAGEMENT | revela o autor se vier de IN_REVIEW; e-mail ao autor **e** ao Laboratório |
 | *(qualquer, exceto a publicação)* | status anterior | LAB (reversão) | justificativa obrigatória; voltar a IN_REVIEW reabre a votação; o autor continua revelado (FR-088) |
 
-Qualquer par fora da tabela é recusado (FR-071, FR-086). Um usuário com `is_lab` **e**
+Qualquer par fora da tabela é recusado (FR-071, FR-086). Com `is_hidden=true`, toda mudança de
+status, inclusive a reversão, é recusada até a ideia ser restaurada. Um usuário com `is_lab` **e**
 `is_management` age como LAB, exceto ao priorizar a partir de IN_REVIEW ou REVIEW_CLOSED, que é
 exclusivo de MANAGEMENT. Nesse caso, o papel registrado é o escolhido na ação (a API recebe
 `as_role`).
@@ -162,6 +163,9 @@ exclusivo de MANAGEMENT. Nesse caso, o papel registrado é o escolhido na ação
 
 `CHECK (metadata_stripped OR kind = 'VIDEO')`: um PDF ou uma imagem só existe no banco depois de
 limpo. Se a limpeza falhar, o envio é recusado e nada é gravado (research R13).
+
+Excluir o registro, também em cascata, apaga o objeto do storage depois do commit. Um *job* diário
+remove objetos sem registro (FR-021, research R14).
 
 Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serviço com
 `select_for_update` na ideia. Incluir ou remover um anexo incrementa `Idea.content_version`.
@@ -195,7 +199,8 @@ Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serv
 **Estados**: `PENDING → RUNNING → DONE | FAILED`. `FAILED` permite um novo pedido, que cria um
 novo registro. A avaliação exibida é a mais recente com `status` DONE, PENDING ou RUNNING.
 Se `evaluated_version < idea.content_version`, ela é marcada como "versão anterior" (FR-020).
-Pode ser concluída depois da publicação (Edge Case).
+Pode ser concluída depois da publicação (Edge Case). Com `AI_ENABLED=false`, fica `PENDING` até a IA
+ser religada (FR-105).
 
 ---
 
@@ -254,7 +259,7 @@ Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nun
 | to_status | enum IdeaStatus | |
 | actor | FK User (PROTECT) | |
 | actor_role | enum `AUTHOR`, `LAB`, `MANAGEMENT` | |
-| actor_is_author | bool | `actor == idea.author` (FR-079) |
+| actor_is_author | bool | `actor == idea.author`; vale para o Laboratório (FR-079) e a Gestão (FR-086) |
 | is_revert | bool | |
 | reverts | FK StatusChange, nulo, único | a mudança desfeita |
 | justification | text, nulo | obrigatória quando `is_revert` (`CHECK`) |
@@ -296,11 +301,12 @@ sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação 
 | created_at, sent_at | timestamptz | |
 
 - É criada na mesma transação da ação que a origina.
-- **Retenção** (FR-094): um *job* diário apaga o registro inteiro quando `status=SENT` e
-  `sent_at < agora - EMAIL_RETENTION_DAYS` (padrão 90). Índice parcial `(sent_at) WHERE
-  status='SENT'`.
+- **Retenção** (FR-094): um *job* diário apaga o registro inteiro quando
+  `coalesce(sent_at, created_at) < agora - EMAIL_RETENTION_DAYS` (padrão 90). Os demais dados não
+  têm exclusão automática (FR-103).
 - Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044).
-- `MANAGEMENT_PRIORITIZED`: uma por membro do Laboratório na hora do evento.
+- `MANAGEMENT_PRIORITIZED`: uma por membro do Laboratório na hora do evento, exceto quem
+  priorizou.
 - O catálogo de mensagens e as regras de conteúdo estão em
   [contracts/notifications.md](./contracts/notifications.md).
 

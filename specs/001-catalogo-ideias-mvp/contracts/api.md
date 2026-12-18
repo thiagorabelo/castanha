@@ -12,12 +12,12 @@ comparam os dois.
   Keycloak → `/oidc/callback/`; `/oidc/logout/`). Todas as rotas `/api/v1/*` exigem sessão,
   exceto `GET /api/v1/config`. Métodos de escrita exigem o cabeçalho `X-CSRFToken`.
 - **Erros**: `{"code": "<slug>", "message": "<texto pt-BR>"}`.
-  - `401` sem sessão.
+  - `401` sem sessão, sessão expirada ou usuário desativado (FR-009).
   - `403` sem perfil.
   - `404` recurso inexistente **ou não visível** (um rascunho alheio responde 404, sem revelar
     que existe).
   - `409` regra de estado (por exemplo, `voting_closed`, `discussion_closed`,
-    `invalid_transition`, `evaluation_in_progress`, `last_lab_member`).
+    `invalid_transition`, `idea_hidden`, `evaluation_in_progress`, `last_lab_member`).
   - `413` arquivo grande demais.
   - `415` tipo de arquivo não permitido.
   - `422` validação (inclui `metadata_not_removable`).
@@ -56,8 +56,8 @@ StatusChangeOut  { from_status, to_status, actor: AuthorOut, actor_role, actor_i
 UserOut          { id, name, email, is_lab, is_management }
 ```
 
-`*` só para o Laboratório; para os demais é sempre `false`, porque ideias ocultas não lhes são
-entregues. `**` só para o autor (nos demais, `false`/`null`). `***` só para o Laboratório e a
+`*` só para o Laboratório e o próprio autor; para os demais é sempre `false`, porque ideias
+ocultas não lhes são entregues. `**` só para o autor (nos demais, `false`/`null`). `***` só para o Laboratório e a
 Gestão.
 
 `vote_block_reason` trata só de quem faz o pedido: é `null` se, e somente se, `can_vote` é `true`,
@@ -69,7 +69,7 @@ e `"AUTHOR"` só chega ao próprio autor. Ele segue a ordem de research R12.
 
 | Método e rota | Quem | Descrição |
 |---------------|------|-----------|
-| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[]}` |
+| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, ai_provider_notice}`. Os três últimos alimentam a página de privacidade (FR-100, FR-102). |
 | `GET /me` | autenticado | `UserOut` do usuário atual |
 
 ### Ideias (US1, US4)
@@ -77,7 +77,7 @@ e `"AUTHOR"` só chega ao próprio autor. Ele segue a ordem de research R12.
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
 | `GET /ideas` | autenticado | Catálogo (FR-050–053). Query: `q` (texto, máx. 200), `status` (um `IdeaStatus` ≠ DRAFT), `sort` = `rating` \| `published` (padrão `published`), `include_hidden` (só o Laboratório). Retorna `IdeaSummaryOut` paginado. Nunca inclui DRAFT. |
-| `POST /ideas` | autenticado | Cria um rascunho `{title, description}` → `201 IdeaDetailOut`. Enfileira a avaliação da IA (FR-011, FR-015). |
+| `POST /ideas` | autenticado | Cria um rascunho `{title, description}` → `201 IdeaDetailOut`. Não envia nada à IA (FR-011, FR-015). |
 | `GET /ideas/mine` | autenticado | Ideias do usuário em qualquer status, incluindo DRAFT e ocultas (FR-062). |
 | `GET /ideas/{id}` | conforme visibilidade | `IdeaDetailOut`. Rascunho: só o autor. Oculta: o autor e o Laboratório. |
 | `PATCH /ideas/{id}` | autor, DRAFT | `{title?, description?}`. Incrementa `content_version`. `409 not_editable` fora de DRAFT. |
@@ -97,16 +97,16 @@ se reduz a vazio (só stopwords) retorna `items: []`.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `POST /ideas/{id}/attachments` | autor, DRAFT | `multipart/form-data` (`file`). Verifica o tipo pelo conteúdo, valida limites e remove metadados de PDF e imagem antes de gravar. `201 AttachmentOut`; `415 unsupported_type` (a mensagem lista os formatos aceitos); `413 file_too_large`; `409 too_many_attachments`; `422 metadata_not_removable` se os metadados de PDF ou imagem não puderem ser removidos (a mensagem diz o motivo e como corrigir; nada é gravado) (FR-028). |
+| `POST /ideas/{id}/attachments` | autor, DRAFT | `multipart/form-data` (`file`). Verifica o tipo pelo conteúdo, valida limites e remove metadados de PDF e imagem antes de gravar. `201 AttachmentOut` + `{warnings: ("SIGNATURE_REMOVED"\|"VIDEO_METADATA_KEPT")[]}`; `415 unsupported_type` (a mensagem lista os formatos aceitos); `413 file_too_large`; `409 too_many_attachments`; `422 metadata_not_removable` se os metadados de PDF ou imagem não puderem ser removidos (a mensagem diz o motivo e como corrigir; nada é gravado) (FR-028). |
 | `DELETE /ideas/{id}/attachments/{aid}` | autor, DRAFT | `204`. |
-| `GET /attachments/{aid}/download` | quem vê a ideia | Streaming com suporte a `Range`. Cabeçalhos obrigatórios: `Content-Disposition: attachment; filename="<nome conforme quem pede>"`, `Content-Type: <tipo verificado>`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-store` (FR-014, FR-029). |
+| `GET /attachments/{aid}/download` | quem vê a ideia no momento do pedido; os demais recebem `404` | Streaming com suporte a `Range`. Cabeçalhos obrigatórios: `Content-Disposition: attachment; filename="<nome conforme quem pede>"`, `Content-Type: <tipo verificado>`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-store` (FR-014, FR-029). |
 
 ### Avaliação da IA (US1, US5, US6)
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `GET /ideas/{id}/ai-evaluation` | autor, Laboratório | `AIEvaluationOut` ou `204` se nunca foi pedida. A Gestão vê as notas só pelo painel (FR-025). Os demais recebem `404`. |
-| `POST /ideas/{id}/ai-evaluation` | autor, DRAFT | Pede uma nova avaliação. `202 AIEvaluationOut`. Se já houver uma em andamento, retorna a existente com `200` (FR-019). |
+| `GET /ideas/{id}/ai-evaluation` | autor, Laboratório | `AIEvaluationOut` ou `204` se nunca foi pedida. A Gestão vê só as notas, e só pelo painel, sem as sugestões (FR-025). Os demais recebem `404`. |
+| `POST /ideas/{id}/ai-evaluation` | autor, DRAFT | Pede uma avaliação; é o único gatilho de envio à IA, usado pela caixa do formulário (depois de salvar e enviar os anexos) e pelo botão da página (FR-015). `202 AIEvaluationOut`. Se já houver uma em andamento, retorna a existente com `200` (FR-019). |
 
 ### Votos (US2)
 
@@ -126,8 +126,8 @@ se reduz a vazio (só stopwords) retorna `items: []`.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `POST /ideas/{id}/transitions` | Laboratório, Gestão | `{to_status, as_role?: "LAB"\|"MANAGEMENT"}`. A confirmação é feita na interface (FR-072). `200 IdeaDetailOut`; `409 invalid_transition`; `403` se o papel não permite. |
-| `POST /ideas/{id}/transitions/revert` | Laboratório | `{justification}` (obrigatória, não vazia). `200`; `409 nothing_to_revert` (FR-088). |
+| `POST /ideas/{id}/transitions` | Laboratório, Gestão | `{to_status, as_role?: "LAB"\|"MANAGEMENT"}`. A confirmação é feita na interface (FR-072). `200 IdeaDetailOut`; `409 invalid_transition`; `409 idea_hidden` se a ideia estiver oculta (FR-071); `403` se o papel não permite. |
+| `POST /ideas/{id}/transitions/revert` | Laboratório | `{justification}` (obrigatória, não vazia). `200`; `409 nothing_to_revert`; `409 idea_hidden` (FR-071, FR-088). |
 | `GET /ideas/{id}/status-history` | Laboratório | `StatusChangeOut[]`. |
 | `POST /ideas/{id}/hide` · `POST /ideas/{id}/restore` | Laboratório | `{justification}` obrigatória em `hide` (`422` sem ela) (FR-074, FR-075). |
 | `POST /comments/{cid}/hide` · `POST /comments/{cid}/restore` | Laboratório | Idem. |

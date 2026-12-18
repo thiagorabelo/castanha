@@ -51,12 +51,14 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 
 ### 1. Cadastro e IA (US1)
 
-1. Entre como `servidor1`, crie uma ideia "Painel de filas no atendimento" com um PDF. Ela
+1. Entre como `servidor1`, crie uma ideia "Painel de filas no atendimento" com um PDF, deixando
+   marcada a caixa "Pedir avaliação da IA ao salvar" (já vem assim). Ela
    aparece como Rascunho na hora.
 2. Em até alguns segundos (stub), o Mailpit mostra o e-mail "avaliação pronta". A página mostra
    três notas de 0 a 5, sugestões e o aviso de orientação gerada por IA.
-3. Edite a descrição. A avaliação aparece marcada como "referente a uma versão anterior".
-   Peça uma nova avaliação.
+3. Edite a descrição e salve com a caixa desmarcada. A avaliação aparece marcada como "referente a
+   uma versão anterior", e o `ai-stub` não recebe nada. Na página da ideia, use o botão para enviar
+   à IA: uma nova avaliação é feita (FR-015).
 4. Crie outra ideia com título contendo `[ai:fail]`. A avaliação mostra "falhou" e oferece uma
    nova tentativa. Publique-a mesmo assim; ela vai a "Em avaliação" (SC-003).
 5. Tente anexar `teste.png` cujo conteúdo é HTML. O envio é recusado com a lista de formatos
@@ -69,6 +71,9 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
    metadados.
 8. Anexe um PDF que pede senha para abrir e depois uma imagem truncada. Os dois são recusados com o
    motivo e como corrigir, e nenhum anexo aparece na ideia (FR-028).
+9. Anexe um PDF assinado digitalmente, com anotações e uma foto com EXIF. Ele é aceito com o aviso
+   de assinatura removida. No arquivo baixado não há assinatura, autor nas anotações nem EXIF na
+   foto (FR-028).
 
 ### 2. Votação (US2)
 
@@ -126,15 +131,22 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 6. Conceda o perfil Gestão a `gestor1`. Tente remover `lab1`, o único membro do Laboratório:
    a remoção é recusada.
 
+7. Oculte uma ideia e tente mudar o status: a mudança é recusada até restaurá-la (FR-071). O link
+   direto de um anexo dela devolve 404 a `servidor2` e funciona para o autor e `lab1` (FR-014).
+
 ### 6. Painel da Gestão (US6)
 
 1. Como `gestor1`: ranking, contagem por status, participação no ano corrente e notas da IA
    lado a lado com a média ("sem avaliação da IA" quando falta).
-2. Uma ideia "Em avaliação" no ranking não mostra o autor a `gestor1`.
+2. Uma ideia "Em avaliação" no ranking não mostra o autor a `gestor1`. Se a votação tiver sido
+   reaberta, mostra.
 3. Priorize uma ideia "Em avaliação". A votação é encerrada, o autor é revelado e o autor e
    `lab1` recebem um e-mail.
 4. Como `servidor2`, o acesso a `/painel` e a `/api/v1/dashboard/*` é negado.
 5. Revogue o perfil de `gestor1` com o painel aberto. A próxima ação dele recebe 403.
+6. Conceda de novo o perfil a `gestor1` e, como ele, priorize uma ideia de sua autoria. O histórico
+   indica que a ação foi do próprio
+   autor (FR-086).
 
 ### 7. Anonimato e LGPD (portões da constituição)
 
@@ -144,8 +156,21 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 - Revisão manual: no DevTools, durante a navegação como `servidor2`, nenhuma resposta de rede
   de uma ideia "Em avaliação" contém o nome ou o e-mail do autor, salvo o nome nos comentários
   que ele mesmo escreveu.
-- Retenção (FR-094): `pytest -k notification_retention` passa. Um e-mail enviado há mais de 90
-  dias é apagado; os mais recentes, os pendentes e os que falharam continuam.
+- Retenção (FR-094): `pytest -k notification_retention` passa. E-mails enviados há mais de 90
+  dias, ou criados há mais de 90 dias e nunca entregues, são apagados; os mais recentes
+  continuam.
+- Arquivos (FR-021): exclua um rascunho com anexo. O objeto some do bucket (console do Silo).
+- Privacidade (FR-100 a FR-102): o rodapé de todas as telas leva a `/privacidade`, que informa os
+  dados tratados, quem os vê, os prazos e o canal do encarregado. A área de votação e o formulário
+  mostram seus avisos sem exigir clique.
+- Lembrete ao Laboratório (FR-063): como `lab1`, os campos de comentário e de justificativa de uma
+  ideia não revelada lembram de não divulgar o autor. Como `servidor2`, o lembrete não aparece.
+- IA desligada (FR-105): com `AI_ENABLED=false`, crie e publique uma ideia. Tudo funciona, a
+  avaliação fica pendente e o `ai-stub` não recebe nada. Religue, e a avaliação é concluída.
+- Provedor externo (FR-100, FR-101): o formulário e `/privacidade` informam que o conteúdo é
+  enviado a um provedor externo ao TRE.
+- Incidentes (FR-106): `docs/incidentes.md` existe e cobre conter, registrar e comunicar.
+- Logs (FR-104): `pytest -k log_privacy` passa.
 
 ### 8. Acessibilidade (SC-010)
 
@@ -161,5 +186,8 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
    catálogo, `ti1` **não** vê o autor.
 4. Como `ti1`, altere o valor de um voto: a média e a contagem da ideia continuam corretas, e o
    registro mostra quem alterou, o quê e quando. O registro não pode ser editado nem apagado.
-5. Retire `ti1` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
+5. Como `ti1`, desative `servidor2`, que está com a aplicação aberta: o próximo pedido dele recebe
+   401, e ele não consegue entrar de novo (FR-009). O limite de 8 horas é verificado por teste
+   automatizado.
+6. Retire `ti1` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
    403.

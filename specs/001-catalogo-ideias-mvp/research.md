@@ -90,6 +90,12 @@ origem que a API e não manipula tokens. A API Ninja usa autenticação por sess
   necessário para reconhecer as pessoas citadas na configuração (FR-006, FR-007). O campo
   `last_login` do Django é desligado (`last_login = None` no modelo), porque nenhum requisito
   precisa do último acesso.
+- **Duração da sessão** (FR-009): no login, a sessão recebe uma data de expiração fixa
+  (`SESSION_MAX_HOURS`, padrão 8), que o uso não prolonga. Se a sessão do Keycloak ainda valer, o
+  novo login não pede senha; para uma conta desligada, ele falha. `is_active` é conferido em cada
+  pedido e também no login, porque a TI pode desativar a pessoa pelo painel.
+- **Sessão encerrada durante a escrita**: ao receber `401`, a SPA mantém o formulário em memória,
+  avisa e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador.
 - Os perfis Laboratório e Gestão ficam **no banco da aplicação**, não no Keycloak, porque são
   concedidos dentro do sistema (FR-004, FR-005). Eles são lidos do banco a cada requisição, o
   que garante a revogação "a partir da próxima ação".
@@ -242,6 +248,23 @@ montado):
   `Agent` com um modelo, sem *tools*, memória, *teams*, *workflows* nem AgentOS. A troca é
   aceita pela portabilidade acima.
 
+**Provedor externo por trás do LiteLLM**: o LiteLLM do TRE repassa o conteúdo a um provedor
+externo. Isso não viola a constituição, que proíbe a aplicação de chamar provedores externos
+**diretamente**. Mas o conteúdo das ideias sai do TRE, o que tem três efeitos:
+
+- os servidores são avisados no formulário e na página de privacidade (FR-100, FR-101; R14);
+- o envio só acontece a pedido do autor (FR-015). O único gatilho é
+  `POST /ideas/{id}/ai-evaluation`; salvar a ideia nunca envia nada por si só. No formulário, a SPA
+  salva a ideia, envia os anexos e, se a caixa estiver marcada, pede a avaliação. Nessa ordem, ela
+  já considera os anexos. Se um desses passos falhar, o rascunho continua salvo, e o autor pode
+  usar o botão;
+- `AI_ENABLED` controla todo o envio (FR-105). O padrão é `false`; o `.env.example` de
+  desenvolvimento usa `true`, com o `ai-stub`. A tarefa confere o valor logo antes da chamada.
+  Com a IA desligada, as avaliações ficam `PENDING`, sem gastar tentativas, e o *job* periódico as
+  retoma quando ela é religada;
+- em produção, a IA só é ligada depois da confirmação sobre provedor, país, retenção e
+  treinamento (spec, Assumptions).
+
 **Limite constitucional**: hoje a constituição obriga a usar **somente** a API interna do
 LiteLLM do TRE. Usar provedores fora do LiteLLM, como no cenário de outro tribunal, exigiria
 uma **emenda à constituição** antes de qualquer mudança de configuração. Este plano continua
@@ -279,7 +302,10 @@ restrito ao LiteLLM. A portabilidade do Agno é uma preparação, não uma autor
   - Imagens: Pillow aplica a orientação EXIF e regrava a imagem sem EXIF, XMP, ICC de texto nem
     GPS.
   - PDF: `pikepdf` remove o `/Info` (Author, Creator, Producer...), os metadados XMP e os
-    anexos embutidos e JavaScript (`/Names/EmbeddedFiles` e `/JavaScript`, `/OpenAction`).
+    anexos embutidos e JavaScript (`/Names/EmbeddedFiles` e `/JavaScript`, `/OpenAction`). Remove
+    também os `/Metadata` de páginas e objetos, o autor das anotações (`/T`), os blocos EXIF, XMP
+    e IPTC das imagens JPEG internas (sem recomprimir) e as assinaturas digitais (valor `/V` dos
+    campos `/Sig`, `/Perms` e `/DSS`). A aparência visível das páginas é mantida.
   - Vídeo: não é limpo. A interface avisa o autor no envio.
   - Se a limpeza não for possível, o envio é recusado (R13).
 - **Nomes** (FR-029): a chave no object storage é aleatória (`attachments/<uuid4>`), sem o nome
@@ -318,7 +344,7 @@ no storage).
 SENT_TO_MANAGEMENT → PRIORITIZED}`). Toda mudança passa por `transition(idea, to, actor,
 role)`, que, numa única transação com `select_for_update` na ideia:
 
-1. valida a transição e o papel;
+1. recusa se a ideia estiver ocultada (`409 idea_hidden`, FR-071) e valida a transição e o papel;
 2. ao sair de "Em avaliação", marca `author_revealed=True` (e `revealed_at`), que nunca volta a
    `False` (FR-061);
 3. grava um `StatusChange` (de, para, ator, papel, `actor_is_author`, data);
@@ -352,7 +378,7 @@ na ideia* (não suporta desfazer várias vezes).
   `author: AuthorOut | None`, resolvido por um *resolver* que chama a política com o usuário da
   requisição. A mesma regra vale para o `original_name` do anexo
   (`can_see_original_filename = autor ou Laboratório`), para a avaliação da IA
-  (`autor, Laboratório, ou Gestão no painel`) e para o contexto dos *templates* de e-mail.
+  (`autor ou Laboratório`; a Gestão recebe só as notas, no painel) e para o contexto dos *templates* de e-mail.
 - Não há no payload nenhum dado que permita **inferir** o autor: o JSON não leva `author_id`,
   `editable` e `vote_block_reason="AUTHOR"` só vão ao próprio autor, a lista de avaliadores não marca o autor (ele não vota),
   comentários do autor não têm marcação (FR-042) e o índice de busca não contém o autor (R1).
@@ -531,8 +557,9 @@ e o arquivo temporário é descartado.
 - Arquivo corrompido: recusado. Se o `pikepdf` conseguir repará-lo ao abrir, o arquivo segue o
   fluxo normal.
 - Formato não permitido continua sendo `415 unsupported_type`.
-- **Limitação**: regravar um PDF assinado digitalmente invalida a assinatura. A spec não trata
-  esse caso; o arquivo é aceito e fica sem assinatura válida.
+- PDF assinado digitalmente: aceito sem a assinatura, porque ela traz o nome de quem assinou e
+  deixaria de ser válida ao regravar o arquivo. A resposta do envio traz o aviso
+  `SIGNATURE_REMOVED`, e a tela o mostra ao autor.
 
 **Justificativa**: garante que nenhum PDF ou imagem entre sem limpeza, e o autor resolve na hora.
 
@@ -541,7 +568,7 @@ e o arquivo temporário é descartado.
 
 ---
 
-## R14. Aviso sobre dados pessoais e retenção de e-mails (FR-010, FR-017, FR-094)
+## R14. Avisos de privacidade, retenção e registros técnicos (FR-010, FR-017, FR-021, FR-063, FR-094, FR-100 a FR-104)
 
 **Decisão**:
 
@@ -552,8 +579,28 @@ e o arquivo temporário é descartado.
 - **Entrada da IA** (FR-017, SC-007): título, descrição e conteúdo dos anexos vão como estão. O
   teste de contrato verifica o que o **sistema** acrescenta e usa dados sem nomes no texto.
 - **Retenção** (FR-094): um *job* diário do Celery beat apaga as `Notification` com
-  `status=SENT` e `sent_at` mais antigo que `EMAIL_RETENTION_DAYS` (padrão 90). As `PENDING` e
-  `FAILED` não são apagadas, porque FR-094 só trata de e-mails enviados e FR-091 exige o reenvio.
+  `sent_at` ou, quando nunca foram entregues, com `created_at` mais antigo que
+  `EMAIL_RETENTION_DAYS` (padrão 90).
+- **Página de privacidade** (FR-100): rota estática `/privacidade` na SPA, acessível sem login. O
+  prazo, o canal do encarregado e o texto sobre o provedor de IA vêm de `GET /config`
+  (`EMAIL_RETENTION_DAYS`, `PRIVACY_CONTACT`, `AI_PROVIDER_NOTICE`). `AI_PROVIDER_NOTICE` é
+  obrigatória quando `AI_ENABLED=true`. `PRIVACY_CONTACT` é obrigatória fora do ambiente de desenvolvimento.
+- **Avisos no contexto** (FR-063, FR-101): textos fixos ligados aos campos por
+  `aria-describedby`: nas estrelas, no formulário da ideia e, para o Laboratório em ideia não
+  revelada, nos campos de comentário e de justificativa.
+- **Arquivos excluídos** (FR-021): ao excluir um `Attachment` (também em cascata ou pelo painel),
+  o objeto é apagado do storage depois do commit. Um *job* diário apaga objetos sem `Attachment`
+  com mais de 1 hora, o que cobre falhas na remoção.
+- **Direitos do titular** (FR-102): sem tela nem endpoint. A TI usa o painel de emergência. Como a
+  exclusão de `User` é desativada (R11), a eliminação é feita trocando nome e e-mail por valores
+  neutros e editando ou excluindo o conteúdo. Nome e e-mail são atualizados a cada login, então
+  essa troca só é definitiva para quem não acessa mais o sistema.
+- **Incidentes** (FR-106): o procedimento fica em `docs/incidentes.md`, com os passos de conter,
+  registrar e comunicar.
+- **Registros técnicos** (FR-104): os logs usam só ids internos. Um filtro no *logging* do Django e
+  do Celery retira corpo de requisição, parâmetros de SQL e argumentos com texto. O nginx registra
+  o caminho sem a *query string*, porque a busca pode conter nomes. Testes verificam que nome,
+  e-mail e conteúdo não aparecem nos logs, inclusive em caso de erro.
 
 **Justificativa**: o beat já existe (R3), então a limpeza não exige serviço novo.
 

@@ -10,7 +10,7 @@ constituição 1.3.0 (research R11–R14).
 ## Summary
 
 O MVP é um catálogo interno de ideias de inovação. Servidores cadastram ideias (título,
-descrição e anexos), recebem uma orientação assíncrona da IA via LiteLLM e publicam. A
+descrição e anexos), recebem, se pedirem, uma orientação assíncrona da IA via LiteLLM e publicam. A
 comunidade vota com estrelas em um clique e comenta, sem ver o autor enquanto a votação está
 aberta. O Laboratório faz a curadoria e a moderação, e a Gestão tem um painel e pode priorizar
 ideias.
@@ -24,7 +24,7 @@ Abordagem técnica:
   novas tentativas.
 - **Anexos**: object storage S3 (Silo). O tipo é verificado pelo conteúdo, os metadados são
   removidos no recebimento e a entrega passa pelo backend com cabeçalhos seguros.
-- **Login**: OIDC com Keycloak, com sessão Django no backend.
+- **Login**: OIDC com Keycloak, com sessão Django no backend de no máximo 8 horas.
 - **Frontend**: Angular LTS + Tailwind, servido na mesma origem por nginx.
 - **Busca**: **PostgreSQL full-text search** com uma configuração `pt_unaccent` (unaccent +
   stemmer português), uma coluna `tsvector` gerada com índice GIN e consulta por prefixo. Não
@@ -32,7 +32,8 @@ Abordagem técnica:
 
 - **Painel de emergência**: Django admin em `/admin/`, só para pessoas da TI listadas na
   configuração, com login OIDC e registro de cada alteração (R11).
-- **Retenção**: e-mails enviados são apagados após 90 dias (R14).
+- **Privacidade**: página `/privacidade`, avisos no contexto, e-mails apagados após 90 dias e logs
+  sem dados pessoais diretos nem conteúdo (R14).
 
 O anonimato do autor é aplicado por uma única política (`can_see_author`), usada por todos os
 *serializers* e e-mails; o índice de busca não contém o autor. A única exceção é o painel de
@@ -94,7 +95,7 @@ Verificado contra a constituição **1.3.0**.
 | **II. A IA apenas orienta** | A avaliação é assíncrona (Celery), com a ideia salva antes. `FAILED` e `PENDING` não afetam status, visibilidade nem ordem. A ordenação nunca usa as notas da IA. Há um aviso em toda exibição (R4, contracts/ai-evaluation.md). | ✅ |
 | **III. Avaliação imparcial** | Política única `can_see_author`. `author_revealed` nunca volta a `false`. Há só duas exceções: o Laboratório e o painel de emergência da TI. O painel tem acesso por configuração, login OIDC e registro das alterações, e os perfis Laboratório e Gestão não dão acesso a ele (R11). Ex-membros do Laboratório não votam em ideias publicadas até a sua saída, e a TI com acesso ao painel não vota (R12). A Gestão não vê o autor. O índice de busca não contém o autor. Os e-mails a terceiros não recebem o autor no contexto. Há uma suíte `tests/anonymity` (R7, contracts/api.md, matriz de visibilidade). | ✅ |
 | **IV. Pouco atrito e acessibilidade** | Os campos são só título, descrição e anexos. O voto é dado em 1 clique, sem confirmação. As estrelas são um `radiogroup` nativo. Há axe nos E2E e um roteiro manual eMAG (R9, quickstart §8). Nenhum campo ou passo novo foi criado além dos justificados na spec; o aviso de dados pessoais é fixo e não exige clique (R14). | ✅ |
-| **V. Segurança e LGPD** | O usuário guarda só os identificadores da conta institucional (`sub` e login), nome e e-mail, sem último acesso (R2). E-mails enviados são apagados após 90 dias (R14). A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, com recusa se ela falhar (R13), nomes aleatórios e cabeçalhos seguros (R5). Não há tokens no navegador (R2). | ✅ |
+| **V. Segurança e LGPD** | O usuário guarda só os identificadores da conta institucional (`sub` e login), nome e e-mail, sem último acesso (R2). E-mails são apagados após 90 dias, arquivos excluídos saem do storage, logs não têm nome, e-mail nem conteúdo, e uma página de privacidade informa os servidores (R14). O LiteLLM repassa o conteúdo a um provedor externo: os servidores são avisados, o envio só ocorre a pedido do autor (FR-015), e a IA vem desligada até a confirmação das garantias (R4, FR-105). A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, com recusa se ela falhar (R13), nomes aleatórios e cabeçalhos seguros (R5). Não há tokens no navegador (R2). | ✅ |
 | **VI. Simplicidade** | Busca no PostgreSQL já existente, **sem Elasticsearch** (R1). Máquina de estados em Python puro, sem biblioteca (R6). Sem biblioteca de componentes de UI. O painel de emergência é o admin do próprio Django, com o `LogEntry` nativo, sem dependência nova (R11). O Agno é uma dependência maior que um cliente HTTP. Ele se justifica pela portabilidade de modelo e provedor (possível colaboração com outros tribunais) e é usado de forma mínima: só `Agent` + modelo, sem *tools*, memória, *teams* nem AgentOS. As novas tentativas ficam só no Celery (R4). As dependências novas estão justificadas uma a uma (research, tabela final). ADRs em `docs/adr/`. | ✅ |
 | Backend Python 3.14 / Django ≥ 5.2.8 / Ninja 1.8.0 / PG 18 / Psycopg 3 | Adotado. | ✅ |
 | Celery + Redis só para assincronia real | Só para a IA, os e-mails e as rotinas de reenvio, recuperação e limpeza. | ✅ |
@@ -150,6 +151,7 @@ compose.yaml                 # backend, worker, beat, frontend, db, redis, silo,
 .env.example
 README.md
 docs/adr/                    # 0001-busca-postgresql-fts.md, 0002-sessao-oidc-backend.md, 000N-agno-litellm.md, ...
+docs/incidentes.md           # procedimento de incidente (FR-106)
 infra/
 ├── keycloak/                # realm TRE-PI de desenvolvimento (import)
 ├── nginx/                   # conf do contêiner frontend (SPA + proxy /api, /oidc, /admin)
@@ -192,6 +194,7 @@ frontend/
 │       ├── idea/            # página da ideia, votos, comentários
 │       ├── idea-editor/     # cadastro/edição de rascunho, anexos, avaliação da IA
 │       ├── my-ideas/
+│       ├── privacy/         # página de privacidade (FR-100)
 │       ├── curation/        # transições, reversão, moderação, histórico
 │       ├── roles/           # Laboratório e Gestão
 │       └── dashboard/       # painel da Gestão
