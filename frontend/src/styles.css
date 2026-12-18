@@ -52,4 +52,24 @@
   .button-secondary {
     @apply bg-white text-blue-800 hover:bg-blue-50;
   }
+
+  [aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  .link {
+    @apply cursor-pointer text-blue-800 underline;
+  }
+
+  .field {
+    @apply block w-full rounded border border-gray-500 bg-white px-3 py-2;
+  }
+
+  .notice {
+    @apply border-l-4 border-amber-600 bg-amber-50 px-4 py-2;
+  }
+
+  .error {
+    @apply border-l-4 border-red-700 bg-red-50 px-4 py-2 text-red-900;
+  }
 }

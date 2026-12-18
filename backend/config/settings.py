@@ -7,6 +7,7 @@ opens the catalog to any account (research R2).
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -236,6 +237,14 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.notifications.tasks.resend_pending_notifications",
         "schedule": 60,
     },
+    "resume-ai-evaluations": {
+        "task": "apps.ai_evaluation.tasks.resume_stalled_evaluations",
+        "schedule": 60,
+    },
+    "delete-orphan-files": {
+        "task": "apps.attachments.tasks.delete_orphan_files",
+        "schedule": crontab(hour=3, minute=30),
+    },
 }
 
 # --- Logging (FR-104): see config/logging.py ------------------------------------------------
@@ -251,6 +260,7 @@ LOGGING = {
             "filters": ["privacy"],
             "formatter": "plain",
         },
+        "null": {"class": "logging.NullHandler"},
     },
     "root": {"handlers": ["console"], "level": "INFO"},
     # Replace Django's own handlers, so that every record goes through the filter above.
@@ -258,5 +268,7 @@ LOGGING = {
         "django": {"handlers": [], "level": "INFO", "propagate": True},
         "django.server": {"handlers": [], "level": "INFO", "propagate": True},
         "django.db.backends": {"level": "WARNING"},  # never SQL with its parameters
+        # Its messages quote the answers of the AI, already formatted, so no filter can clean them.
+        "agno": {"handlers": ["null"], "level": "WARNING", "propagate": False},
     },
 }

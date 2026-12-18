@@ -1,0 +1,110 @@
+<h1>{{ id() ? 'Editar rascunho' : 'Cadastrar ideia' }}</h1>
+
+@if (loadError()) {
+  <p role="alert" class="error">{{ loadError() }}</p>
+} @else if (id() && !idea()) {
+  <p>Carregando…</p>
+} @else if (idea() && !idea()!.editable) {
+  <p>Esta ideia já foi publicada e não pode mais ser alterada.</p>
+  <p><a [routerLink]="['/ideias', idea()!.id]">Ver a ideia</a></p>
+} @else {
+  <form class="space-y-6" novalidate (submit)="save($event)">
+    <app-privacy-notice id="aviso-dados" />
+
+    <div>
+      <label for="titulo" class="font-bold">Título</label>
+      @if (titleMissing()) {
+        <p id="titulo-erro" class="error !my-1">Informe o título.</p>
+      }
+      <input
+        id="titulo"
+        type="text"
+        maxlength="150"
+        required
+        class="field"
+        [attr.aria-describedby]="(titleMissing() ? 'titulo-erro ' : '') + 'aviso-dados'"
+        [attr.aria-invalid]="titleMissing()"
+        [value]="title()"
+        (input)="title.set($any($event.target).value)"
+      />
+    </div>
+
+    <div>
+      <label for="descricao" class="font-bold">Descrição</label>
+      <p id="descricao-dica" class="!my-1">
+        Conte o problema e a sua proposta. Até 10.000 caracteres.
+      </p>
+      @if (descriptionMissing()) {
+        <p id="descricao-erro" class="error !my-1">Informe a descrição.</p>
+      }
+      <textarea
+        id="descricao"
+        rows="10"
+        maxlength="10000"
+        required
+        class="field"
+        [attr.aria-describedby]="
+          (descriptionMissing() ? 'descricao-erro ' : '') + 'descricao-dica aviso-dados aviso-autor'
+        "
+        [attr.aria-invalid]="descriptionMissing()"
+        [value]="description()"
+        (input)="description.set($any($event.target).value)"
+      ></textarea>
+      <p id="aviso-autor">
+        <strong>Quem vê que a ideia é sua:</strong> durante a votação, só o Laboratório de Inovação
+        e a TI, no painel de emergência. Seu nome é revelado a todos quando a votação termina.
+      </p>
+    </div>
+
+    <div>
+      @if (attachments().length) {
+        <h2 class="!mt-0">Anexos já enviados</h2>
+        <ul>
+          @for (attachment of attachments(); track attachment.id) {
+            <li>
+              {{ attachment.name }} ({{ size(attachment.size_bytes) }})
+              <button
+                type="button"
+                class="link"
+                [attr.aria-disabled]="!!step()"
+                (click)="detach(attachment)"
+              >
+                Excluir<span class="sr-only"> {{ attachment.name }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <app-file-upload
+        [(files)]="files"
+        [existing]="attachments().length"
+        describedBy="aviso-dados"
+      />
+    </div>
+
+    <div>
+      <label class="flex items-start gap-2 font-bold">
+        <input
+          type="checkbox"
+          class="mt-1 size-5"
+          aria-describedby="aviso-ia"
+          [checked]="askAi()"
+          (change)="askAi.set($any($event.target).checked)"
+        />
+        Pedir avaliação da IA ao salvar
+      </label>
+      <app-ai-provider-notice id="aviso-ia" />
+    </div>
+
+    @for (notice of notices(); track $index) {
+      <p role="status" class="notice">{{ notice }}</p>
+    }
+    @if (error()) {
+      <p role="alert" class="error">{{ error() }}</p>
+    }
+    <p class="flex flex-wrap items-center gap-4">
+      <button type="submit" class="button" [attr.aria-disabled]="!!step()">Salvar rascunho</button>
+      <span role="status">{{ step() }}</span>
+    </p>
+  </form>
+}

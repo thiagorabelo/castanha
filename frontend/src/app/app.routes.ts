@@ -5,7 +5,10 @@ import { AccessRefused } from './features/access/access-refused';
 import { Forbidden } from './features/access/forbidden';
 import { NotFound } from './features/access/not-found';
 import { SignedOut } from './features/access/signed-out';
-import { Home } from './features/home/home';
+import { Catalog } from './features/catalog/catalog';
+import { IdeaEditor } from './features/idea-editor/idea-editor';
+import { IdeaPage } from './features/idea/idea';
+import { MyIdeas } from './features/my-ideas/my-ideas';
 import { Placeholder } from './features/placeholder/placeholder';
 import { Privacy } from './features/privacy/privacy';
 
@@ -15,11 +18,24 @@ export const routes: Routes = [
   { path: 'saida', title: 'Você saiu', component: SignedOut },
   { path: 'privacidade', title: 'Privacidade', component: Privacy },
 
-  { path: '', pathMatch: 'full', title: 'Catálogo', component: Home, canActivate: [authGuard] },
+  { path: '', pathMatch: 'full', title: 'Catálogo', component: Catalog, canActivate: [authGuard] },
   {
     path: 'minhas-ideias',
     title: 'Minhas ideias',
-    component: Placeholder,
+    component: MyIdeas,
+    canActivate: [authGuard],
+  },
+  {
+    path: 'ideias/nova',
+    title: 'Cadastrar ideia',
+    component: IdeaEditor,
+    canActivate: [authGuard],
+  },
+  { path: 'ideias/:id', title: 'Ideia', component: IdeaPage, canActivate: [authGuard] },
+  {
+    path: 'ideias/:id/editar',
+    title: 'Editar rascunho',
+    component: IdeaEditor,
     canActivate: [authGuard],
   },
   {

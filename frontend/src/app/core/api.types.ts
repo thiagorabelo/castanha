@@ -22,3 +22,75 @@ export interface Me {
   is_management: boolean;
   is_active: boolean;
 }
+
+export type IdeaStatus =
+  | 'DRAFT'
+  | 'IN_REVIEW'
+  | 'REVIEW_CLOSED'
+  | 'SENT_TO_MANAGEMENT'
+  | 'PRIORITIZED'
+  | 'IN_EXECUTION'
+  | 'IMPLEMENTED'
+  | 'ARCHIVED';
+
+export interface Author {
+  id: string;
+  name: string;
+}
+
+export interface IdeaSummary {
+  id: string;
+  title: string;
+  status: IdeaStatus;
+  published_at: string | null;
+  average: number | null;
+  vote_count: number;
+  /** Null while this person may not know who the author is. */
+  author: Author | null;
+  is_hidden: boolean;
+}
+
+export interface Attachment {
+  id: string;
+  name: string;
+  kind: 'PDF' | 'IMAGE' | 'VIDEO';
+  mime_type: string;
+  size_bytes: number;
+  metadata_stripped: boolean;
+  download_url: string;
+}
+
+export interface IdeaDetail extends IdeaSummary {
+  description: string;
+  attachments: Attachment[];
+  voting_open: boolean;
+  discussion_open: boolean;
+  editable: boolean;
+  /** Null for everyone but the author. */
+  content_version: number | null;
+}
+
+export interface EvaluationCancelled {
+  evaluation_cancelled: boolean;
+}
+
+export type AttachmentCreated = Attachment &
+  EvaluationCancelled & { warnings: ('SIGNATURE_REMOVED' | 'VIDEO_METADATA_KEPT')[] };
+
+export interface AiEvaluation {
+  status: 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED';
+  cost_score: number | null;
+  feasibility_score: number | null;
+  execution_score: number | null;
+  suggestions: string | null;
+  skipped_attachments: string[];
+  outdated: boolean;
+  requested_at: string;
+  completed_at: string | null;
+  disclaimer: string;
+}
+
+export interface Paged<T> {
+  items: T[];
+  count: number;
+}

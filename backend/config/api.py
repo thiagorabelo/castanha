@@ -101,3 +101,6 @@ def create_api(**kwargs):
 
 api = create_api()
 api.add_router("", "apps.accounts.api.router")
+api.add_router("", "apps.ideas.api.router")
+api.add_router("", "apps.attachments.api.router")
+api.add_router("", "apps.ai_evaluation.api.router")

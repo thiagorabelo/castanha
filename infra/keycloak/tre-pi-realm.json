@@ -44,6 +44,7 @@
   ],
   "users": [
     {
+      "id": "e5471e62-fe63-4668-9282-1d94966a8d5e",
       "username": "lab1",
       "enabled": true,
       "emailVerified": true,
@@ -59,6 +60,7 @@
       ]
     },
     {
+      "id": "7b0f3a52-3c1e-4d0b-9a55-5d1f5b0c1a01",
       "username": "gestor1",
       "enabled": true,
       "emailVerified": true,
@@ -74,6 +76,7 @@
       ]
     },
     {
+      "id": "0c2d8e46-b8df-4fac-82f4-ce9bbb7a789d",
       "username": "servidor1",
       "enabled": true,
       "emailVerified": true,
@@ -89,6 +92,7 @@
       ]
     },
     {
+      "id": "24163ed1-dbcb-4ab4-bdbb-8eb4fe3bd5e1",
       "username": "servidor2",
       "enabled": true,
       "emailVerified": true,
@@ -104,6 +108,7 @@
       ]
     },
     {
+      "id": "7b0f3a52-3c1e-4d0b-9a55-5d1f5b0c1a02",
       "username": "ti1",
       "enabled": true,
       "emailVerified": true,
@@ -119,6 +124,7 @@
       ]
     },
     {
+      "id": "7b0f3a52-3c1e-4d0b-9a55-5d1f5b0c1a03",
       "username": "externo1",
       "enabled": true,
       "emailVerified": true,

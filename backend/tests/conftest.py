@@ -1,7 +1,11 @@
+import contextlib
+
 import pytest
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.test import Client
 
-from tests.factories import UserFactory
+from tests.factories import AttachmentFactory, UserFactory
 from tests.support.oidc import FakeProvider
 
 
@@ -11,6 +15,50 @@ def _stable_settings(settings):
     settings.APP_BASE_URL = "http://localhost:8080"
     settings.LAB_INITIAL_MEMBERS = []
     settings.EMERGENCY_ADMIN_USERS = []
+    settings.AI_ENABLED = False
+
+
+TEST_BUCKET = "castanha-tests"
+
+
+@pytest.fixture(scope="session")
+def _test_bucket():
+    """The Compose's real storage, in a bucket of its own: the cleaning job deletes orphans."""
+    from storages.backends.s3 import S3Storage
+
+    bucket = S3Storage(bucket_name=TEST_BUCKET).bucket
+    with contextlib.suppress(bucket.meta.client.exceptions.BucketAlreadyOwnedByYou):
+        bucket.create()
+    return bucket
+
+
+@pytest.fixture
+def storage(settings, _test_bucket):
+    _test_bucket.objects.delete()
+    settings.STORAGES = {
+        **settings.STORAGES,
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {"bucket_name": TEST_BUCKET},
+        },
+    }
+    return _test_bucket
+
+
+def stored_keys(bucket):
+    return {item.key for item in bucket.objects.all()}
+
+
+@pytest.fixture
+def attach(storage):
+    """Creates an attachment with its file in the storage."""
+
+    def create(idea, content=b"0123456789", **fields):
+        attachment = AttachmentFactory(idea=idea, size_bytes=len(content), **fields)
+        default_storage.save(attachment.storage_key, ContentFile(content))
+        return attachment
+
+    return create
 
 
 @pytest.fixture

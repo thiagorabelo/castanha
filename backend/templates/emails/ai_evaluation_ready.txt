@@ -1,0 +1,7 @@
+Avaliação da IA pronta: "{{ idea_title }}"
+A avaliação da IA para a sua ideia "{{ idea_title }}" está pronta.
+
+As notas e sugestões foram geradas automaticamente por IA e são apenas uma orientação. Elas não impedem a publicação nem mudam a posição da ideia no catálogo.
+
+Veja a avaliação na página da ideia:
+{{ idea_url }}

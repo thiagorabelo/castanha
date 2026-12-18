@@ -7,7 +7,12 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { RouterStateSnapshot, TitleStrategy, provideRouter } from '@angular/router';
+import {
+  RouterStateSnapshot,
+  TitleStrategy,
+  provideRouter,
+  withComponentInputBinding,
+} from '@angular/router';
 
 import { routes } from './app.routes';
 import { XSRF_CONFIG, sessionInterceptor } from './core/http';
@@ -27,7 +32,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withXsrfConfiguration(XSRF_CONFIG), withInterceptors([sessionInterceptor])),
     provideAppInitializer(() => inject(SessionService).load()),
-    provideRouter(routes),
+    provideRouter(routes, withComponentInputBinding()),
     { provide: TitleStrategy, useClass: CatalogTitle },
   ],
 };

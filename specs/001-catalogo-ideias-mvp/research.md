@@ -258,6 +258,10 @@ no PyPI em 2026-12-17 é a 3.3.4, de 14/12/2026) é a camada de acesso ao modelo
   dependência transitiva. Fontes:
   docs.agno.com/integrations/models/gateways/litellm-openai/overview e
   docs.agno.com/models/openai-like.
+  - **Confirmado na implementação (2026-12-18)**: na versão 3.3.4, `agno.models.litellm` não pode ser
+    importado sem a biblioteca `litellm`, recusada nas alternativas abaixo. Por isso, usa-se a reserva
+    `OpenAILike`, com o mesmo `base_url` e a mesma chave. O `openai` também não vem com o Agno: entra
+    pelo extra `agno[openai]`.
 - **Agente sem estado**: cada avaliação cria um `Agent` novo e o descarta ao fim. O módulo
   `ai_evaluation/client.py` é o único lugar que instancia o Agno.
 - **Saída estruturada**: o agente recebe `output_schema=AIEvaluationResult`, um modelo

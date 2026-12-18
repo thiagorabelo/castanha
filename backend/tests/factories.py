@@ -2,6 +2,8 @@ import factory
 from django.utils import timezone
 
 from apps.accounts.models import AccessRefusal, RoleGrant, User
+from apps.ai_evaluation.models import AIEvaluation
+from apps.attachments.models import Attachment
 from apps.ideas.models import ActorRole, Idea, IdeaStatus, StatusChange
 
 
@@ -65,3 +67,40 @@ class StatusChangeFactory(factory.django.DjangoModelFactory):
     actor = factory.SubFactory(UserFactory, lab=True)
     actor_role = ActorRole.LAB
     actor_is_author = False
+
+
+class AttachmentFactory(factory.django.DjangoModelFactory):
+    """Only the record; see `attach` in conftest.py for one with its file in the storage."""
+
+    class Meta:
+        model = Attachment
+
+    idea = factory.SubFactory(IdeaFactory)
+    storage_key = factory.Sequence(lambda n: f"attachments/{n}")
+    original_name = "proposta.pdf"
+    display_name = factory.Sequence(lambda n: f"anexo-{n:08x}.pdf")
+    mime_type = "application/pdf"
+    kind = Attachment.Kind.PDF
+    size_bytes = 10
+    metadata_stripped = factory.LazyAttribute(lambda o: o.kind != Attachment.Kind.VIDEO)
+
+
+class AIEvaluationFactory(factory.django.DjangoModelFactory):
+    """Waiting by default; `done=True` for a finished one."""
+
+    class Meta:
+        model = AIEvaluation
+
+    class Params:
+        done = factory.Trait(
+            status=AIEvaluation.Status.DONE,
+            cost_score=4,
+            feasibility_score=3,
+            execution_score=0,
+            suggestions="Detalhe os custos.",
+            completed_at=factory.LazyFunction(timezone.now),
+        )
+
+    idea = factory.SubFactory(IdeaFactory)
+    evaluated_version = factory.LazyAttribute(lambda o: o.idea.content_version)
+    model_name = "stub-model"
