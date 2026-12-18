@@ -13,6 +13,11 @@ RUN npm run build
 
 # Stage "runtime": static files and reverse proxy on the same origin (research R9).
 FROM nginx:1.29-alpine AS runtime
-COPY infra/nginx/default.conf /etc/nginx/conf.d/default.conf
+# A template: the entrypoint writes conf.d/default.conf, replacing only the NGINX_* variables.
+COPY infra/nginx/default.conf /etc/nginx/templates/default.conf.template
+# NGINX_BACKEND_ADDRESS must be a fully qualified name where DNS needs a search domain (Kubernetes).
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER=^NGINX_ \
+    NGINX_BACKEND_ADDRESS=backend:8000
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
 EXPOSE 80

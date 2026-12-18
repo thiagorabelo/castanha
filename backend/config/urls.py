@@ -1,23 +1,17 @@
-"""
-URL configuration for config project.
+"""Routes served by Django; everything else belongs to the SPA (infra/nginx/default.conf).
 
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/6.1/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
+`/admin/` is added together with its own AdminSite (T140): the default one asks for a password.
 """
 
-from django.contrib import admin
-from django.urls import path
+from django.urls import path, re_path
+
+from apps.accounts import views
+from config.api import api, api_not_found
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    path("api/v1/", api.urls),
+    re_path(r"^api/", api_not_found),
+    path("oidc/authenticate/", views.LoginView.as_view(), name="oidc_authentication_init"),
+    path("oidc/callback/", views.CallbackView.as_view(), name="oidc_authentication_callback"),
+    path("oidc/logout/", views.LogoutView.as_view(), name="oidc_logout"),
 ]

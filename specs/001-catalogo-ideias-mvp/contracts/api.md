@@ -100,8 +100,8 @@ nem na API.
 
 **Busca (`q`)**: PostgreSQL FTS com a configuração `pt_unaccent` sobre título e descrição
 (research R1). Cada palavra é tratada como prefixo e as palavras são unidas por AND. A
-consulta ignora maiúsculas, minúsculas e acentos e usa stemming em português. Ela não procura no
-nome do autor, em comentários ou em anexos. A ordenação continua a de `sort`. Uma consulta que
+consulta ignora maiúsculas, minúsculas e acentos, usa stemming em português e relaciona o
+plural "-ões" ao singular "-ão". Ela não procura no nome do autor, em comentários ou em anexos. A ordenação continua a de `sort`. Uma consulta que
 se reduz a vazio (só stopwords) retorna `items: []`.
 
 **Ordenação `rating`**: média desc (ideias sem votos por último), depois `vote_count` desc e

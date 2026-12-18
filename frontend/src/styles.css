@@ -1,1 +1,55 @@
 @import 'tailwindcss';
+
+@layer base {
+  body {
+    @apply bg-white text-base text-gray-900;
+  }
+
+  /* Visible focus everywhere, on light and dark backgrounds (eMAG). */
+  :focus-visible {
+    outline: 3px solid var(--color-amber-500);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px var(--color-gray-900);
+  }
+
+  main:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  main h1 {
+    @apply mb-4 text-3xl font-bold;
+  }
+
+  main h2 {
+    @apply mt-8 mb-2 text-xl font-bold;
+  }
+
+  main p {
+    @apply my-3;
+  }
+
+  main ul {
+    @apply my-3 list-disc space-y-1 pl-6;
+  }
+
+  main a,
+  footer a {
+    @apply text-blue-800 underline;
+  }
+}
+
+@layer components {
+  .button,
+  .button-secondary {
+    @apply inline-block cursor-pointer rounded border-2 border-blue-800 px-4 py-2 font-bold no-underline;
+  }
+
+  .button {
+    @apply bg-blue-800 text-white hover:bg-blue-900;
+  }
+
+  .button-secondary {
+    @apply bg-white text-blue-800 hover:bg-blue-50;
+  }
+}

@@ -1,0 +1,120 @@
+<h1>Privacidade</h1>
+<p>
+  Esta página explica quais dados pessoais o Catálogo de Ideias de Inovação trata, para quê, quem os
+  vê e por quanto tempo ficam guardados.
+</p>
+
+@if (!config()) {
+  <p role="alert">
+    Não foi possível carregar os prazos, o canal de contato e o serviço de login desta instalação.
+    Recarregue a página em alguns minutos.
+  </p>
+}
+
+<h2>Como você entra</h2>
+@switch (config()?.login_provider) {
+  @case ('KEYCLOAK') {
+    <p>
+      A entrada usa o login único do TRE-PI. O catálogo não recebe nem guarda a sua senha, e não
+      guarda a data do seu último acesso.
+    </p>
+  }
+  @case ('GOOGLE') {
+    <p>
+      A entrada usa a conta Google institucional do TRE-PI. Por isso, ela passa pelo Google, uma
+      empresa externa ao TRE-PI, que fica sabendo do seu acesso ao catálogo. O catálogo não recebe
+      nem guarda a sua senha, e não guarda a data do seu último acesso.
+    </p>
+  }
+}
+<p>
+  Só a conta institucional é aceita. Se alguém tenta entrar com uma conta de fora do TRE-PI, o
+  catálogo registra o e-mail usado, a data e a hora, para que a TI possa investigar. Só a TI vê esse
+  registro.
+</p>
+
+<h2>Quais dados são tratados e para quê</h2>
+<ul>
+  <li>
+    <strong>Identificação:</strong> nome, e-mail institucional, login e o identificador da sua
+    conta, para reconhecer você e enviar avisos por e-mail.
+  </li>
+  <li>
+    <strong>Participação:</strong> as ideias, os anexos, os votos e os comentários que você envia,
+    para o funcionamento do catálogo.
+  </li>
+  <li>
+    <strong>Perfis e decisões:</strong> quem recebeu ou perdeu um perfil, mudou o status de uma
+    ideia ou ocultou um conteúdo, para prestação de contas.
+  </li>
+</ul>
+
+<h2>Quem vê cada dado</h2>
+<ul>
+  <li>
+    O nome de quem vota e de quem comenta é visível a todos os servidores que usam o catálogo.
+  </li>
+  <li>A nota que cada pessoa deu não é exibida. Aparecem só a média e o número de votos.</li>
+  <li>
+    O autor de uma ideia não é mostrado aos demais servidores nem à Gestão enquanto a votação está
+    aberta. Ele é revelado a todos quando a votação termina pela primeira vez.
+  </li>
+  <li>
+    Há duas exceções: o Laboratório de Inovação e a TI (no painel de emergência) podem ver o autor
+    mesmo durante a votação. A TI também pode ver as notas individuais.
+  </li>
+  <li>
+    O sistema não revela o autor durante a votação, mas não impede que alguém o deduza por pistas,
+    como o estilo do texto.
+  </li>
+</ul>
+
+<h2>Uso de inteligência artificial</h2>
+<p>
+  Quando o autor pede a avaliação da IA, o título, a descrição e os anexos que ela consegue ler são
+  enviados ao serviço de IA do TRE-PI, que os repassa a um provedor externo ao TRE-PI. O catálogo
+  não acrescenta o nome nem outro dado do autor. O que estiver escrito na ideia ou nos anexos é
+  enviado como está.
+</p>
+@if (config(); as config) {
+  <p>
+    <strong>Provedor externo:</strong>
+    {{
+      config.ai_provider_notice ||
+        'ainda não foi informado. A IA só pode ser ligada depois que ele constar desta página.'
+    }}
+  </p>
+}
+
+<h2>Por quanto tempo os dados são guardados</h2>
+<ul>
+  @if (config(); as config) {
+    <li>
+      Os e-mails enviados pelo catálogo, com seu texto, são apagados
+      {{ config.email_retention_days }} dias após o envio ou, se não puderem ser entregues, após a
+      criação.
+    </li>
+    <li>
+      O registro de uma tentativa de entrada com conta de fora do TRE-PI é apagado
+      {{ config.access_refusal_retention_days }} dias depois da tentativa.
+    </li>
+  }
+  <li>Rascunhos ficam guardados até que o autor os publique ou exclua.</li>
+  <li>
+    Ideias publicadas, votos, comentários, cadastro e registros de decisões ficam guardados enquanto
+    o catálogo existir, salvo o que for decidido em um pedido como os descritos abaixo.
+  </li>
+</ul>
+
+<h2>Seus direitos e contato</h2>
+<p>
+  Para pedir acesso, correção ou eliminação de dados pessoais, fale com o encarregado de dados do
+  TRE-PI. O canal atende também quem não usa o catálogo, como a pessoa que teve a entrada recusada.
+  Nome e e-mail são corrigidos na conta institucional e atualizados aqui no acesso seguinte.
+</p>
+@if (config(); as config) {
+  <p>
+    <strong>Canal do encarregado:</strong>
+    {{ config.privacy_contact || 'ainda não foi informado nesta instalação.' }}
+  </p>
+}
