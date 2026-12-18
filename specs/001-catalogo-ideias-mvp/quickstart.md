@@ -196,10 +196,13 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 5. Como `ti1`, desative `servidor2`, que está com a aplicação aberta: o próximo pedido dele recebe
    401, e ele não consegue entrar de novo (FR-009). O limite de 8 horas é verificado por teste
    automatizado.
-6. Ainda como `ti1`, abra um usuário: login, nome e e-mail não podem ser editados. A ação "Eliminar
-   dados pessoais" os troca por valores neutros, e o registro não mostra os valores antigos (FR-102).
+6. Ainda como `ti1`, abra o usuário `gestor1`: login, nome e e-mail não podem ser editados. A ação
+   "Eliminar dados pessoais" os troca por valores neutros, e o registro não mostra os valores antigos (FR-102).
 7. Retire `ti1@tre-pi.example` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
-   403.
+   403. Ao final, recoloque `ti1@tre-pi.example`, recrie o `backend` e, como `ti1`, reative `servidor2`:
+   o §11 usa os dois.
+8. Como `ti1`, clique em "Sair" no painel: a tela `/saida` aparece, com o mesmo aviso do catálogo
+   (FR-009).
 
 ### 10. IA real, antes de ligá-la em produção (manual)
 
@@ -246,7 +249,7 @@ Com o Keycloak do Compose:
 4. Clique em "Sair": a tela avisa que a conta institucional continua aberta. Ao clicar em "Entrar", o
    acesso volta sem pedir senha, como avisado.
 5. Deixe `OIDC_ALLOWED_DOMAINS` vazio e recrie o `backend`: ele não inicia, e o log diz qual variável
-   falta. Repita com `OIDC_PROVIDER` vazio.
+   falta. Repita com `OIDC_PROVIDER` vazio. Ao final, restaure os valores e recrie o `backend`.
 6. `docker compose run --rm backend pytest -k oidc` passa, com as regras dos dois provedores.
 
 **Google real (manual, em homologação)**: use `OIDC_PROVIDER=google`, o domínio real em

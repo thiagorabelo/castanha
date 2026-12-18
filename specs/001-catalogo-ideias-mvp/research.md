@@ -577,6 +577,8 @@ modificações não previstas nas demais telas.
 - **Login**: só pelo OIDC. A tela de login com senha do admin é substituída por um
   redirecionamento ao provedor de login (R2), e a troca de senha é desativada. Quem está autenticado sem
   autorização recebe 403.
+- **Saída**: o "Sair" do admin (`/admin/logout/`, só `POST`) encerra a sessão e leva a `/saida`, como no
+  resto do sistema (R2, FR-009). A tela de saída própria do admin não é usada.
 - **O que mostra**: todos os modelos, inclusive autor e notas individuais (exceção de FR-007).
   O conteúdo dos anexos não é servido pelo painel. A SPA não tem link para ele.
 - **Registro das alterações**: o `LogEntry` do Django já grava quem, qual objeto, quais campos e

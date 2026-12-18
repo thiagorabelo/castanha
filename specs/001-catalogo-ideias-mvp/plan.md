@@ -171,7 +171,8 @@ backend/
 ├── config/                  # settings (django-environ), urls, celery.py, wsgi.py,
 │                            # admin_site.py (painel de emergência: acesso e login OIDC)
 ├── apps/
-│   ├── accounts/            # User, RoleGrant, AccessRefusal, oidc.py (dois provedores), bootstrap do Laboratório, API de perfis
+│   ├── accounts/            # User, RoleGrant, AccessRefusal, oidc.py (dois provedores), views.py (login e saída),
+│   │                        # retention.py (recusas), bootstrap do Laboratório, API de perfis
 │   ├── ideas/               # Idea, StatusChange, lifecycle.py (máquina de estados),
 │   │                        # search.py (FTS pt_unaccent), policies.py (can_see_author), API
 │   ├── attachments/         # Attachment, validação por conteúdo, limpeza, storage, download

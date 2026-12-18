@@ -39,7 +39,7 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 - [ ] T004 Configurar lint e formatação em `frontend/package.json` e Playwright com `@axe-core/playwright` e tag `@a11y` em `frontend/e2e/playwright.config.ts`
 - [ ] T005 [P] Criar `backend/Dockerfile`, usado por backend, worker e beat, com libmagic, `AGNO_TELEMETRY=false` e sem `OPENAI_API_KEY`
 - [ ] T006 [P] Criar `frontend/Dockerfile` (build → nginx) e `infra/nginx/default.conf`: SPA com fallback, proxy de `/api`, `/oidc` e `/admin` na mesma origem, limite de corpo compatível com vídeos de 200 MB e log de acesso sem a *query string* (research R9, R14)
-- [ ] T007 [P] Criar o realm de desenvolvimento `TRE-PI` para Keycloak 24.0.4 em `infra/keycloak/tre-pi-realm.json`, com cliente OIDC *confidential* os usuários `lab1`, `gestor1`, `servidor1`, `servidor2` e `ti1` com e-mail `<usuário>@tre-pi.example`, e `externo1` com e-mail de outro domínio (quickstart, "Subir o ambiente")
+- [ ] T007 [P] Criar o realm de desenvolvimento `TRE-PI` para Keycloak 24.0.4 em `infra/keycloak/tre-pi-realm.json`, com cliente OIDC *confidential*, os usuários `lab1`, `gestor1`, `servidor1`, `servidor2` e `ti1` com e-mail `<usuário>@tre-pi.example`, e `externo1` com e-mail de outro domínio (quickstart, "Subir o ambiente")
 - [ ] T008 [P] Criar o servidor falso compatível com a OpenAI em `infra/ai-stub/`: `POST /chat/completions` determinístico, marcadores `[ai:fail]`, `[ai:unavailable]`, `[ai:invalid]` e `[ai:slow]`, os dois modos de `response_format` e `GET /_last_request` (contracts/ai-evaluation.md, "Stub")
 - [ ] T009 Criar `compose.yaml` com backend, worker (fila padrão), worker-ai (fila `ai`), beat, frontend, db (postgres:18), redis, silo e mc (imagens `pgsty/*` na tag da constituição, com criação do bucket privado), keycloak, mailpit e ai-stub, mais `frontend-test` e `e2e` no perfil `test`; e `.env.example` com todas as variáveis citadas em research.md e contracts/, incluindo `OIDC_PROVIDER=keycloak` e `OIDC_ALLOWED_DOMAINS=tre-pi.example` (depende de T005, T006, T007, T008)
 
@@ -301,15 +301,15 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ### Tests
 
-- [ ] T137 [P] Testes de acesso em `backend/tests/anonymity/test_admin_access.py`: sem sessão vai ao OIDC, `403` para Servidor, Laboratório e Gestão, acesso definido pelo e-mail, perda de acesso ao sair da configuração ou ser desativado, e API sem mudança para quem tem acesso (research R11)
+- [ ] T137 [P] Testes de acesso em `backend/tests/anonymity/test_admin_access.py`: sem sessão vai ao OIDC, `403` para Servidor, Laboratório e Gestão, acesso definido pelo e-mail, perda de acesso ao sair da configuração ou ser desativado, "Sair" do painel que leva a `/saida`, e API sem mudança para quem tem acesso (FR-009, research R11)
 - [ ] T138 [P] Testes das alterações em `backend/tests/integration/test_emergency_admin.py`: `LogEntry` em toda inclusão, alteração e exclusão, inclusive em lote; registro somente leitura e sem nome, e-mail, título ou texto em `object_repr` e `change_message`; totais corretos após mexer em `Vote`; perfis com `RoleGrant` e último membro protegido; `User` sem exclusão; `oidc_sub`, `username`, `email` e `full_name` somente leitura; `AccessRefusal` sem inclusão nem alteração, mas com exclusão; arquivo apagado com o anexo
-- [ ] T139 [P] Testes da retenção em `backend/tests/integration/test_notification_retention.py`: enviados, nunca entregues e prazo configurável (FR-094)
+- [ ] T139 [P] Testes da retenção em `backend/tests/integration/test_notification_retention.py`: enviados, nunca entregues e prazo configurável; o *job* diário, ao apagar e-mails e recusas vencidos, preserva ideias publicadas, votos, comentários e registros de auditoria antigos (FR-094, FR-103)
 - [ ] T159 [P] Testes da retenção das recusas em `backend/tests/integration/test_access_refusal_retention.py`: apagadas depois de `ACCESS_REFUSAL_RETENTION_DAYS`, mais recentes mantidas e prazo configurável (FR-107)
 - [ ] T160 [P] Testes da ação "Eliminar dados pessoais" em `backend/tests/integration/test_erase_personal_data.py`: nome, login e e-mail trocados por valores neutros e únicos, também ao aplicá-la a vários usuários; `oidc_sub`, ideias, votos e perfis mantidos; `LogEntry` gravado sem os valores antigos; ação restrita a quem acessa o painel (FR-102, research R14)
 
 ### Implementation
 
-- [ ] T140 Implementar o `AdminSite` com acesso calculado, login OIDC, sem troca de senha e com a faixa de aviso em `backend/config/admin_site.py` e `backend/templates/admin/base_site.html`, e a rota `/admin/` em `backend/config/urls.py`
+- [ ] T140 Implementar o `AdminSite` com acesso calculado, login OIDC, saída que leva a `/saida`, sem troca de senha e com a faixa de aviso em `backend/config/admin_site.py` e `backend/templates/admin/base_site.html`, e a rota `/admin/` em `backend/config/urls.py`
 - [ ] T141 Registrar todos os modelos nos `admin.py` de `backend/apps/*/`, com votos e perfis passando pelos serviços de T080 e T118, sem servir o conteúdo dos anexos, e com o `__str__` de cada modelo só com tipo e id (research R11; depende de T140). Incluir `AccessRefusal` e deixar somente leitura os campos de identidade do `User`
 - [ ] T142 Registrar o `LogEntry` somente leitura em `backend/config/admin_site.py`. Campos (data-model.md): `LogEntry.user`, `LogEntry.content_type`, `LogEntry.object_id`, `LogEntry.object_repr`, `LogEntry.action_flag`, `LogEntry.change_message`, `LogEntry.action_time` (depende de T140)
 - [ ] T161 [P] Implementar a exclusão das recusas vencidas em `backend/apps/accounts/retention.py` (FR-107, research R14)
@@ -329,7 +329,7 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 - [ ] T148 [P] Escrever os ADRs de busca FTS, sessão OIDC com provedor configurável, entrega de anexos, política de anonimato, Agno com LiteLLM e painel de emergência em `docs/adr/` (research R10)
 - [ ] T149 [P] Escrever `README.md`: visão geral, como subir e testar, variáveis de ambiente, como configurar cada provedor de login, links para ADRs e incidentes
 - [ ] T150 Corrigir, sempre a partir de um teste que falha, o que T145, T146 e T147 revelarem em `backend/` e `frontend/`
-- [ ] T151 Executar os cenários 1 a 9 e a parte do Keycloak local do 11 de `specs/001-catalogo-ideias-mvp/quickstart.md` e registrar o resultado em `docs/validacao-mvp.md`, separando o que exige verificação humana (leitor de tela e roteiro eMAG)
+- [ ] T151 Executar os cenários 1 a 9 e a parte do Keycloak local do 11 de `specs/001-catalogo-ideias-mvp/quickstart.md` e registrar o resultado em `docs/validacao-mvp.md`, com a conferência de que telas, e-mails, mensagens de erro e painel de emergência estão em português do Brasil (FR-092), e separando o que exige verificação humana (leitor de tela e roteiro eMAG)
 
 ---
 

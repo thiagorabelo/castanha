@@ -173,6 +173,7 @@ Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais re
 |-------------|----------|
 | Sem sessão | redireciona ao login OIDC; não há formulário de senha |
 | Autenticado fora de `EMERGENCY_ADMIN_USERS`, inclusive Laboratório e Gestão | `403` |
+| "Sair" do painel (`POST /admin/logout/`) | encerra a sessão do catálogo e redireciona a `/saida` (FR-009) |
 | Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados, inclusive as recusas de acesso (`AccessRefusal`), que só aparecem aqui; cada alteração gera um `LogEntry` |
 
 ## Matriz de visibilidade do autor (🔒)
