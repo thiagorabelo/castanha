@@ -9,7 +9,7 @@ comparam os dois.
 ## Convenções
 
 - **Autenticação**: sessão Django obtida pelo fluxo OIDC (`/oidc/authenticate/` →
-  Keycloak → `/oidc/callback/`; `/oidc/logout/`). Todas as rotas `/api/v1/*` exigem sessão,
+  provedor ativo → `/oidc/callback/`; `/oidc/logout/`). Ver "Login e saída". Todas as rotas `/api/v1/*` exigem sessão,
   exceto `GET /api/v1/config`. Métodos de escrita exigem o cabeçalho `X-CSRFToken`.
 - **Erros**: `{"code": "<slug>", "message": "<texto pt-BR>"}`.
   - `401` sem sessão, sessão expirada ou usuário desativado (FR-009).
@@ -17,7 +17,7 @@ comparam os dois.
   - `404` recurso inexistente **ou não visível** (um rascunho alheio responde 404, sem revelar
     que existe).
   - `409` regra de estado (por exemplo, `voting_closed`, `discussion_closed`,
-    `invalid_transition`, `idea_hidden`, `evaluation_in_progress`, `last_lab_member`).
+    `invalid_transition`, `idea_hidden`, `evaluation_not_allowed`, `last_lab_member`, `user_inactive`).
   - `413` arquivo grande demais.
   - `415` tipo de arquivo não permitido.
   - `422` validação (inclui `metadata_not_removable`).
@@ -53,7 +53,7 @@ CommentOut       { id, parent_id: uuid|null, hidden: bool, author: AuthorOut|nul
 VoterOut         { id, name }                     // nunca inclui estrelas
 StatusChangeOut  { from_status, to_status, actor: AuthorOut, actor_role, actor_is_author,
                    is_revert, justification, created_at }
-UserOut          { id, name, email, is_lab, is_management }
+UserOut          { id, name, email, is_lab, is_management, is_active }
 ```
 
 `*` só para o Laboratório e o próprio autor; para os demais é sempre `false`, porque ideias
@@ -69,8 +69,22 @@ e `"AUTHOR"` só chega ao próprio autor. Ele segue a ordem de research R12.
 
 | Método e rota | Quem | Descrição |
 |---------------|------|-----------|
-| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, ai_provider_notice}`. Os três últimos alimentam a página de privacidade (FR-100, FR-102). |
+| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, access_refusal_retention_days, ai_provider_notice, login_provider: "KEYCLOAK"\|"GOOGLE"}`. `privacy_contact`, os dois prazos e `ai_provider_notice` alimentam a página de privacidade (FR-100, FR-102). `login_provider` define o texto do botão de entrada e do aviso de saída e a informação sobre o serviço de login na página de privacidade (FR-009, FR-100, FR-108). |
 | `GET /me` | autenticado | `UserOut` do usuário atual |
+
+### Login e saída (fora da API)
+
+Rotas do Django, fora do OpenAPI (FR-001, FR-009, FR-107 a FR-110, research R2).
+
+| Método e rota | Comportamento |
+|---------------|---------------|
+| `GET /oidc/authenticate/` | Redireciona ao provedor ativo. Com `?trocar_conta=1`, pede para escolher a conta ou entrar de novo. |
+| `GET /oidc/callback/` | Sucesso: abre a sessão e redireciona à aplicação. Recusa: nenhuma sessão é aberta, e redireciona a `/acesso-recusado?motivo=dominio\|cadastro\|desativado\|falha`. |
+| `POST /oidc/logout/` | Exige CSRF. Encerra só a sessão do catálogo e redireciona a `/saida`. `GET` responde `405`. |
+
+`/acesso-recusado`, `/saida` e `/privacidade` são telas públicas da SPA e não iniciam o login
+sozinhas. Só `motivo=dominio` grava um `AccessRefusal`. O e-mail recusado nunca aparece no endereço
+nem na API.
 
 ### Ideias (US1, US4)
 
@@ -80,7 +94,7 @@ e `"AUTHOR"` só chega ao próprio autor. Ele segue a ordem de research R12.
 | `POST /ideas` | autenticado | Cria um rascunho `{title, description}` → `201 IdeaDetailOut`. Não envia nada à IA (FR-011, FR-015). |
 | `GET /ideas/mine` | autenticado | Ideias do usuário em qualquer status, incluindo DRAFT e ocultas (FR-062). |
 | `GET /ideas/{id}` | conforme visibilidade | `IdeaDetailOut`. Rascunho: só o autor. Oculta: o autor e o Laboratório. |
-| `PATCH /ideas/{id}` | autor, DRAFT | `{title?, description?}`. Incrementa `content_version`. `409 not_editable` fora de DRAFT. |
+| `PATCH /ideas/{id}` | autor, DRAFT | `{title?, description?}`. Incrementa `content_version` e cancela a avaliação `PENDING`, se houver (FR-015); o mesmo vale ao incluir ou excluir anexos. `200 IdeaDetailOut` + `{evaluation_cancelled: bool}`, que é `true` só se esta edição cancelou um pedido. `409 not_editable` fora de DRAFT. |
 | `DELETE /ideas/{id}` | autor, DRAFT | `204` (FR-021). |
 | `POST /ideas/{id}/publish` | autor, DRAFT | → IN_REVIEW, `published_at` (FR-022). Funciona com a IA pendente ou indisponível. |
 
@@ -97,16 +111,16 @@ se reduz a vazio (só stopwords) retorna `items: []`.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `POST /ideas/{id}/attachments` | autor, DRAFT | `multipart/form-data` (`file`). Verifica o tipo pelo conteúdo, valida limites e remove metadados de PDF e imagem antes de gravar. `201 AttachmentOut` + `{warnings: ("SIGNATURE_REMOVED"\|"VIDEO_METADATA_KEPT")[]}`; `415 unsupported_type` (a mensagem lista os formatos aceitos); `413 file_too_large`; `409 too_many_attachments`; `422 metadata_not_removable` se os metadados de PDF ou imagem não puderem ser removidos (a mensagem diz o motivo e como corrigir; nada é gravado) (FR-028). |
-| `DELETE /ideas/{id}/attachments/{aid}` | autor, DRAFT | `204`. |
+| `POST /ideas/{id}/attachments` | autor, DRAFT | `multipart/form-data` (`file`). Verifica o tipo pelo conteúdo, valida limites e remove metadados de PDF e imagem antes de gravar. `201 AttachmentOut` + `{warnings: ("SIGNATURE_REMOVED"\|"VIDEO_METADATA_KEPT")[], evaluation_cancelled: bool}`; `415 unsupported_type` (a mensagem lista os formatos aceitos); `413 file_too_large`; `409 too_many_attachments`; `422 metadata_not_removable` se os metadados de PDF ou imagem não puderem ser removidos (a mensagem diz o motivo e como corrigir; nada é gravado) (FR-028). |
+| `DELETE /ideas/{id}/attachments/{aid}` | autor, DRAFT | `200 {evaluation_cancelled: bool}` (FR-015). |
 | `GET /attachments/{aid}/download` | quem vê a ideia no momento do pedido; os demais recebem `404` | Streaming com suporte a `Range`. Cabeçalhos obrigatórios: `Content-Disposition: attachment; filename="<nome conforme quem pede>"`, `Content-Type: <tipo verificado>`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: private, no-store` (FR-014, FR-029). |
 
 ### Avaliação da IA (US1, US5, US6)
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `GET /ideas/{id}/ai-evaluation` | autor, Laboratório | `AIEvaluationOut` ou `204` se nunca foi pedida. A Gestão vê só as notas, e só pelo painel, sem as sugestões (FR-025). Os demais recebem `404`. |
-| `POST /ideas/{id}/ai-evaluation` | autor, DRAFT | Pede uma avaliação; é o único gatilho de envio à IA, usado pela caixa do formulário (depois de salvar e enviar os anexos) e pelo botão da página (FR-015). `202 AIEvaluationOut`. Se já houver uma em andamento, retorna a existente com `200` (FR-019). |
+| `GET /ideas/{id}/ai-evaluation` | autor, Laboratório | `AIEvaluationOut` da avaliação mais recente, em qualquer estado, ou `204` se não houver nenhuma. A Gestão vê só as notas, e só pelo painel, sem as sugestões (FR-025). Os demais recebem `404`. |
+| `POST /ideas/{id}/ai-evaluation` | autor, em DRAFT; ou já publicada, se a avaliação mais recente for `FAILED` (FR-027) | Pede uma avaliação; é o único gatilho de envio à IA, usado pela caixa do formulário (depois de salvar e enviar os anexos) e pelo botão da página (FR-015). `202 AIEvaluationOut`. Se já houver uma em andamento, retorna a existente com `200` (FR-019). `409 evaluation_not_allowed` se a ideia estiver publicada e a avaliação mais recente não for `FAILED`. |
 
 ### Votos (US2)
 
@@ -136,10 +150,10 @@ se reduz a vazio (só stopwords) retorna `items: []`.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `GET /users?q=` | Laboratório | Busca usuários já registrados por nome ou login (`unaccent` + `icontains`; tabela pequena). |
-| `GET /roles/lab` · `GET /roles/management` | Laboratório | Membros atuais (`UserOut[]`). |
-| `POST /roles/lab` · `POST /roles/management` | Laboratório | `{user_id}` → `201`. Registra um `RoleGrant`. |
-| `DELETE /roles/lab/{uid}` · `DELETE /roles/management/{uid}` | Laboratório | `204`; `409 last_lab_member` (FR-005). |
+| `GET /users?q=` | Laboratório | Busca usuários já registrados por nome ou login (`unaccent` + `icontains`; tabela pequena). Só usuários ativos (FR-004). |
+| `GET /roles/lab` · `GET /roles/management` | Laboratório | Membros atuais (`UserOut[]`), inclusive desativados, com `is_active: false`. |
+| `POST /roles/lab` · `POST /roles/management` | Laboratório | `{user_id}` → `201`. Registra um `RoleGrant`. `409 user_inactive` se o usuário estiver desativado (FR-004). |
+| `DELETE /roles/lab/{uid}` · `DELETE /roles/management/{uid}` | Laboratório | `204`; `409 last_lab_member` se não restar nenhum membro ativo (FR-005). |
 
 ### Painel da Gestão (US6)
 
@@ -159,7 +173,8 @@ Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais re
 |-------------|----------|
 | Sem sessão | redireciona ao login OIDC; não há formulário de senha |
 | Autenticado fora de `EMERGENCY_ADMIN_USERS`, inclusive Laboratório e Gestão | `403` |
-| Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados; cada alteração gera um `LogEntry` |
+| "Sair" do painel (`POST /admin/logout/`) | encerra a sessão do catálogo e redireciona a `/saida` (FR-009) |
+| Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados, inclusive as recusas de acesso (`AccessRefusal`), que só aparecem aqui; cada alteração gera um `LogEntry` |
 
 ## Matriz de visibilidade do autor (🔒)
 

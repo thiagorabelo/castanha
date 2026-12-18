@@ -17,6 +17,8 @@ User 1───* Idea 1───* Attachment
   │          │ 1───* ModerationAction (alvo: Idea ou Comment)
   │          └ 1───* Notification *───1 User (recipient)
   └ 1───* RoleGrant (subject, actor)
+
+AccessRefusal   (sem relação com User)
 ```
 
 ---
@@ -28,10 +30,10 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 | Campo | Tipo | Regras |
 |-------|------|--------|
 | id | UUID PK | |
-| keycloak_sub | varchar(255) | único, obrigatório; claim `sub` |
-| username | varchar(150) | único; `preferred_username` (usado em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`) |
+| oidc_sub | varchar(255) | único, obrigatório; claim `sub` do provedor ativo; única chave usada para reconhecer a pessoa no login (research R2) |
+| username | varchar(254) | único; `preferred_username` (Keycloak) ou o e-mail (Google); atualizado a cada login |
 | full_name | varchar(255) | obrigatório; atualizado a cada login |
-| email | email | obrigatório; institucional; atualizado a cada login |
+| email | email (254) | obrigatório; institucional; em minúsculas; único (`UNIQUE` em `lower(email)`); atualizado a cada login; usado em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS` |
 | is_lab | bool | padrão `false`; perfil Laboratório |
 | is_management | bool | padrão `false`; perfil Gestão |
 | is_active | bool | padrão `true`; `false` bloqueia o acesso no pedido seguinte e o login (FR-009) |
@@ -40,15 +42,27 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 - O sistema não guarda senha utilizável (`set_unusable_password`) nem outras claims (FR-002).
   `last_login` é desligado no modelo (research R2).
 - Acesso ao painel de emergência (FR-007): **calculado**, não armazenado:
-  `is_active and username in EMERGENCY_ADMIN_USERS` (research R11). Independe de `is_lab` e
+  `is_active and email in EMERGENCY_ADMIN_USERS` (research R11). Independe de `is_lab` e
   `is_management`.
+- **E-mail já cadastrado com outro `oidc_sub`** (FR-108): a entrada é recusada e nada é criado nem
+  alterado.
+- No painel, `oidc_sub`, `username`, `email` e `full_name` são somente leitura. A ação "Eliminar dados
+  pessoais" (FR-102, research R14) troca os três últimos por valores neutros e únicos, desativa o usuário e apaga as
+  `Notification` destinadas a ele e as suas ideias em `DRAFT`, com anexos, e
+  retira `is_lab` e `is_management`, com um `RoleGrant` `REVOKE` para cada perfil que havia. A ação "Liberar e-mail" (FR-110, research R11) troca só `username` e
+  `email`, desativa o usuário e apaga as `Notification` ainda não enviadas a ele. As duas mantêm `oidc_sub`
+  e avisam quando atingem o último membro ativo do Laboratório.
+- **Valores neutros**: `full_name` = `Usuário removido <8 primeiros hex do id>`, `username` =
+  `removido-<id>` e `email` = `removido-<id>@removido.invalid`.
+- Um usuário com `is_active=false` não aparece na busca nem recebe perfil (FR-004).
 - Perfil Servidor = todo usuário autenticado (implícito).
-- Invariante (FR-005): sempre existe pelo menos um `is_lab=true`. Ela é garantida pelo serviço
-  de remoção, com `select_for_update` sobre os membros do Laboratório.
+- Invariante (FR-005): nenhuma remoção deixa o Laboratório sem usuário com `is_lab` e `is_active`. Ela é
+  garantida pelo serviço de remoção (exceto na eliminação de dados, FR-102), com `select_for_update` sobre os membros do Laboratório.
 
 ## RoleGrant (`accounts.RoleGrant`)
 
-Registro de concessões e revogações (FR-004, FR-005, FR-006). A aplicação nunca o altera.
+Registro de concessões e revogações (FR-004, FR-005, FR-006). A aplicação nunca o altera. No
+painel de emergência é somente leitura, sem inclusão nem exclusão; só o serviço de perfis o cria.
 
 A saída mais recente do Laboratório é o último registro com `role=LAB` e `action=REVOKE` do
 usuário. Ela define em quais ideias um ex-membro pode votar (FR-036, research R12). Índice:
@@ -62,6 +76,24 @@ usuário. Ela define em quais ideias um ex-membro pode votar (FR-036, research R
 | action | enum `GRANT`, `REVOKE` | |
 | actor | FK User, nulo | nulo = sistema (membros iniciais, FR-006) |
 | created_at | timestamptz | |
+
+## AccessRefusal (`accounts.AccessRefusal`)
+
+Recusa de conta de fora dos domínios institucionais (FR-001, FR-107, research R2).
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| email | email (254) | o e-mail recusado, em minúsculas |
+| created_at | timestamptz | data e hora da tentativa; indexado |
+
+- Não guarda nome, `sub`, IP nem outro dado, e não cria `User`. Outros motivos de recusa não geram
+  registro.
+- Visível só no painel de emergência, sem inclusão nem alteração.
+- **Retenção**: um *job* diário apaga o registro quando
+  `created_at < agora - ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90).
+- Contas barradas pelo próprio Google (aplicativo "Interno") não chegam ao sistema e não aparecem
+  aqui.
 
 ---
 
@@ -152,7 +184,7 @@ exclusivo de MANAGEMENT. Nesse caso, o papel registrado é o escolhido na ação
 | Campo | Tipo | Regras |
 |-------|------|--------|
 | id | UUID PK | |
-| idea | FK Idea (CASCADE) | só é criado ou removido com a ideia em DRAFT |
+| idea | FK Idea (CASCADE) | só é criado ou removido com a ideia em DRAFT; exceção: exclusão pela TI no painel (FR-089) |
 | storage_key | varchar | `attachments/<uuid4>`, aleatório; sem o nome original |
 | original_name | varchar(255) | visível só ao autor e ao Laboratório (FR-029) |
 | display_name | varchar(64) | `anexo-<8 hex>.<ext>`; gerado no envio |
@@ -187,8 +219,11 @@ Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serv
 | skipped_attachments | jsonb | lista de `display_name` não considerados |
 | model_name | varchar | modelo configurado usado |
 | failure_reason | varchar, nulo | interno; o autor vê só "falhou" |
-| attempts | smallint | |
+| attempts | smallint | padrão 0; tentativas do ciclo atual; volta a 0 a cada novo ciclo; não passa de `AI_MAX_ATTEMPTS` |
+| timeout_cycles | smallint | padrão 0; ciclos seguidos encerrados por tempo excedido com a IA respondendo a outras ideias |
+| queued_at | timestamptz | última entrada na fila, inclusive nova tentativa |
 | requested_at, completed_at | timestamptz | |
+| started_at | timestamptz, nulo | início da execução atual; nulo em `PENDING` |
 
 **Constraints**:
 
@@ -197,7 +232,28 @@ Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serv
 - `CHECK` de que, quando `status='DONE'`, as três notas e as sugestões não são nulas.
 
 **Estados**: `PENDING → RUNNING → DONE | FAILED`. `FAILED` permite um novo pedido, que cria um
-novo registro. A avaliação exibida é a mais recente com `status` DONE, PENDING ou RUNNING.
+novo registro, mesmo com a ideia publicada (FR-027). A avaliação exibida é a mais recente, em
+qualquer estado, inclusive `FAILED`.
+
+- **Falha transitória** (IA fora do ar ou lenta): volta de `RUNNING` para `PENDING`, sem limite de
+  ciclos, salvo a regra de tempo excedido abaixo.
+- **Ciclo**: até `AI_MAX_ATTEMPTS` tentativas seguidas, com *backoff* sempre menor que
+  `AI_STALE_MINUTES`. O *job* periódico (a cada minuto, só com `AI_ENABLED=true`) inicia um novo ciclo
+  para avaliações `PENDING` com `queued_at` há mais de `AI_STALE_MINUTES`: zera `attempts`, atualiza
+  `queued_at` e as põe na fila. A tarefa só começa se o registro estiver `PENDING`, então uma entrada
+  repetida na fila não tem efeito.
+- **Tempo excedido só com esta ideia** (FR-027): ao esgotar um ciclo, se a última tentativa excedeu o
+  tempo e a avaliação de outra ideia ficou `DONE` nos últimos `AI_STALE_MINUTES`, soma 1 a
+  `timeout_cycles`. Ao chegar a `AI_MAX_TIMEOUT_CYCLES` (padrão 3), vira `FAILED`. Se a última falha foi
+  de outro tipo, `timeout_cycles` volta a 0. Sem outra avaliação `DONE` no período, não muda, porque não
+  dá para distinguir da IA fora do ar.
+- **Execução interrompida**: `RUNNING` com `started_at` há mais de `AI_STALE_MINUTES` volta a
+  `PENDING`, em um novo ciclo, sem mudar `timeout_cycles`. Um resultado só é gravado se o registro ainda estiver `RUNNING` com o mesmo
+  `started_at`.
+- **Cancelamento** (FR-015): editar título, descrição ou anexos apaga o registro `PENDING` da ideia.
+  Ao iniciar, com `select_for_update` na ideia, a tarefa também apaga o registro, sem enviar nada, se
+  `evaluated_version != idea.content_version`. O conteúdo a enviar é montado nessa mesma transação.
+
 Se `evaluated_version < idea.content_version`, ela é marcada como "versão anterior" (FR-020).
 Pode ser concluída depois da publicação (Edge Case). Com `AI_ENABLED=false`, fica `PENDING` até a IA
 ser religada (FR-105).
@@ -249,7 +305,9 @@ ser religada (FR-105).
 
 ## StatusChange (`ideas.StatusChange`)
 
-Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nunca o altera.
+Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nunca o altera. No painel de
+emergência, só `justification` pode ser editada, para retirar dados pessoais (FR-102); os demais campos
+são somente leitura, sem inclusão nem exclusão.
 
 | Campo | Tipo | Regras |
 |-------|------|--------|
@@ -269,6 +327,9 @@ Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nun
 sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação é recusada.
 
 ## ModerationAction (`curation.ModerationAction`)
+
+A aplicação nunca o altera. No painel de emergência vale a mesma regra de `StatusChange`: só
+`justification` pode ser editada.
 
 | Campo | Tipo | Regras |
 |-------|------|--------|
@@ -292,7 +353,7 @@ sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação 
 | id | UUID PK | |
 | recipient | FK User | |
 | reason | enum | `AI_EVALUATION_READY`, `NEW_COMMENT`, `NEW_REPLY`, `STATUS_CHANGED`, `MANAGEMENT_PRIORITIZED` (ao Laboratório), `CONTENT_HIDDEN` |
-| idea | FK Idea | link obrigatório no e-mail (FR-090) |
+| idea | FK Idea (CASCADE) | link obrigatório no e-mail (FR-090); excluir um rascunho apaga também seus e-mails, enviados ou não (FR-021) |
 | subject | varchar(200) | renderizado no evento, já filtrado pela política de anonimato |
 | body_text | text | idem |
 | status | enum `PENDING`, `SENT`, `FAILED` | |
@@ -302,9 +363,11 @@ sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação 
 
 - É criada na mesma transação da ação que a origina.
 - **Retenção** (FR-094): um *job* diário apaga o registro inteiro quando
-  `coalesce(sent_at, created_at) < agora - EMAIL_RETENTION_DAYS` (padrão 90). Os demais dados não
-  têm exclusão automática (FR-103).
-- Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044).
+  `coalesce(sent_at, created_at) < agora - EMAIL_RETENTION_DAYS` (padrão 90). Além deste, só
+  `AccessRefusal` tem exclusão automática (FR-103, FR-107).
+- Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044) nem para usuário
+  com `is_active=false` (FR-090).
+- As ações "Eliminar dados pessoais" e "Liberar e-mail" também apagam registros daqui (ver `User`).
 - `MANAGEMENT_PRIORITIZED`: uma por membro do Laboratório na hora do evento, exceto quem
   priorizou.
 - O catálogo de mensagens e as regras de conteúdo estão em
@@ -319,13 +382,22 @@ Modelo do próprio Django, sem tabela nova (FR-007, research R11).
 | Campo | Regras |
 |-------|--------|
 | user | quem alterou |
-| content_type, object_id, object_repr | o dado alterado |
+| content_type, object_id, object_repr | o dado alterado; `object_repr` traz só o tipo e o id, nunca nome, e-mail, título ou texto |
 | action_flag | inclusão, alteração ou exclusão |
-| change_message | campos alterados |
+| change_message | nomes dos campos alterados ou da ação executada, nunca os valores |
 | action_time | quando |
 
 É somente leitura no painel. A exclusão de `User` é desativada no painel, para não apagar esses
-registros em cascata.
+registros em cascata. Como o registro é permanente, o `__str__` de todos os modelos devolve só o tipo e
+o id; assim, um dado eliminado a pedido do titular (FR-102) não continua no registro.
+
+`StatusChange`, `ModerationAction` e `RoleGrant` apontam para `User` por chave, sem copiar nome, login ou
+e-mail, então a eliminação vale também para eles (FR-103). Um dado pessoal escrito numa justificativa é
+corrigido à parte pela TI, no painel.
+
+Como esses registros não podem ser excluídos, o painel também não exclui ideias publicadas nem
+comentários. Para eliminar dados pessoais deles, a TI edita os textos (título, descrição, comentário e
+`AIEvaluation.suggestions`) e exclui os anexos (FR-089).
 
 ---
 

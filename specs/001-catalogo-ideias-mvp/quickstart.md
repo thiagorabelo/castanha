@@ -14,6 +14,8 @@ Os detalhes de API e dados estão em [contracts/api.md](./contracts/api.md) e
   Compose e para o `ai-stub`. Para usar o LiteLLM real, ajuste `LITELLM_BASE_URL`,
   `LITELLM_API_KEY` e `AI_MODEL`. `AGNO_TELEMETRY=false` já vem no `.env.example` e não deve ser removida.
   Não defina `OPENAI_API_KEY`: a IA só é acessada pelo LiteLLM (research R4).
+- O login já vem com `OIDC_PROVIDER=keycloak` e `OIDC_ALLOWED_DOMAINS=tre-pi.example`, um domínio
+  fictício, só para desenvolvimento e testes (research R2).
 
 ## Subir o ambiente
 
@@ -26,9 +28,10 @@ docker compose run --rm backend python manage.py migrate
 - Aplicação: http://localhost:8080
 - Mailpit (e-mails capturados): http://localhost:8025
 - Keycloak de desenvolvimento (realm `TRE-PI`, importado de `infra/keycloak/`): usuários
-  `lab1`, `gestor1`, `servidor1`, `servidor2`, `ti1` (senha = nome do usuário).
-  `LAB_INITIAL_MEMBERS=lab1` no `.env` faz de `lab1` o primeiro membro do Laboratório no seu
-  primeiro login (FR-006). `EMERGENCY_ADMIN_USERS=ti1` dá a `ti1` acesso ao painel de
+  `lab1`, `gestor1`, `servidor1`, `servidor2`, `ti1` (senha = nome do usuário; e-mail
+  `<usuário>@tre-pi.example`) e `externo1`, com e-mail de outro domínio (`externo1@fora.example`).
+  `LAB_INITIAL_MEMBERS=lab1@tre-pi.example` no `.env` faz de `lab1` o primeiro membro do Laboratório no seu
+  primeiro login (FR-006). `EMERGENCY_ADMIN_USERS=ti1@tre-pi.example` dá a `ti1` acesso ao painel de
   emergência em http://localhost:8080/admin/ (FR-007).
 
 ## Rodar os testes
@@ -59,8 +62,11 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 3. Edite a descrição e salve com a caixa desmarcada. A avaliação aparece marcada como "referente a
    uma versão anterior", e o `ai-stub` não recebe nada. Na página da ideia, use o botão para enviar
    à IA: uma nova avaliação é feita (FR-015).
+   Depois, com `AI_ENABLED=false`, peça uma avaliação e edite o texto com a caixa desmarcada: o pedido é
+   cancelado, a tela avisa e, ao religar a IA, nada é enviado.
 4. Crie outra ideia com título contendo `[ai:fail]`. A avaliação mostra "falhou" e oferece uma
-   nova tentativa. Publique-a mesmo assim; ela vai a "Em avaliação" (SC-003).
+   nova tentativa. Publique-a mesmo assim; ela vai a "Em avaliação" (SC-003), e a nova tentativa
+   continua disponível (FR-027). Com `[ai:unavailable]`, a avaliação fica pendente, sem falhar.
 5. Tente anexar `teste.png` cujo conteúdo é HTML. O envio é recusado com a lista de formatos
    (SC-008).
 6. Baixe o PDF anexado como `servidor2` depois da publicação. O nome é `anexo-xxxxxxxx.pdf`,
@@ -159,9 +165,10 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 - Retenção (FR-094): `pytest -k notification_retention` passa. E-mails enviados há mais de 90
   dias, ou criados há mais de 90 dias e nunca entregues, são apagados; os mais recentes
   continuam.
+- Retenção das recusas de acesso (FR-107): `pytest -k access_refusal_retention` passa.
 - Arquivos (FR-021): exclua um rascunho com anexo. O objeto some do bucket (console do Silo).
 - Privacidade (FR-100 a FR-102): o rodapé de todas as telas leva a `/privacidade`, que informa os
-  dados tratados, quem os vê, os prazos e o canal do encarregado. A área de votação e o formulário
+  dados tratados, o serviço de login, quem vê os dados, os prazos e o canal do encarregado. A área de votação e o formulário
   mostram seus avisos sem exigir clique.
 - Lembrete ao Laboratório (FR-063): como `lab1`, os campos de comentário e de justificativa de uma
   ideia não revelada lembram de não divulgar o autor. Como `servidor2`, o lembrete não aparece.
@@ -180,7 +187,7 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 
 ### 9. Painel de emergência (FR-007)
 
-1. Sem sessão, abra `/admin/`: vai para o login do Keycloak, sem formulário de senha.
+1. Sem sessão, abra `/admin/`: vai para o login do provedor ativo (aqui, o Keycloak), sem formulário de senha.
 2. Como `servidor1`, `lab1` e `gestor1`, abra `/admin/`: 403.
 3. Como `ti1`, abra uma ideia "Em avaliação": o autor aparece. Na página da mesma ideia no
    catálogo, `ti1` **não** vê o autor.
@@ -189,8 +196,15 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 5. Como `ti1`, desative `servidor2`, que está com a aplicação aberta: o próximo pedido dele recebe
    401, e ele não consegue entrar de novo (FR-009). O limite de 8 horas é verificado por teste
    automatizado.
-6. Retire `ti1` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
-   403.
+6. Ainda como `ti1`, abra o usuário `gestor1`: login, nome e e-mail não podem ser editados. A ação
+   "Eliminar dados pessoais" os troca por valores neutros, e o registro não mostra os valores antigos. `gestor1` não consegue entrar
+   de novo, e os e-mails destinados a ele e seus rascunhos somem do painel. O
+   perfil Gestão dele é retirado, com registro (FR-102).
+7. Retire `ti1@tre-pi.example` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
+   403. Ao final, recoloque `ti1@tre-pi.example`, recrie o `backend` e, como `ti1`, reative `servidor2`:
+   o §11 usa os dois.
+8. Como `ti1`, clique em "Sair" no painel: a tela `/saida` aparece, com o mesmo aviso do catálogo
+   (FR-009).
 
 ### 10. IA real, antes de ligá-la em produção (manual)
 
@@ -221,3 +235,33 @@ provedor externo: use **somente ideias fictícias**, sem nomes nem dados reais, 
 **Resultado**: registre data, modelo, versão do prompt, o resultado de cada passo e quem avaliou.
 A IA só é ligada em produção se todos os passos forem aprovados **e** as condições para a
 implantação estiverem cumpridas ([spec.md](./spec.md), Assumptions).
+
+### 11. Login, recusa e saída (FR-001, FR-009, FR-107 a FR-110)
+
+Com o Keycloak do Compose:
+
+1. Entre como `externo1`: o acesso é recusado. A tela explica que só a conta institucional é aceita,
+   informa que a tentativa foi registrada e leva a `/privacidade`. "Entrar com outra conta" permite
+   entrar como `servidor1`.
+2. Como `ti1`, abra `/admin/`: a recusa aparece só com e-mail, data e hora, e não há usuário
+   `externo1`.
+3. No console do Keycloak, exclua `servidor2`, que já tinha entrado no catálogo, e crie-o de novo com
+   o mesmo e-mail. Ao entrar, ele é orientado a procurar a TI. O cadastro original continua igual, e
+   não há um segundo usuário. Depois, como `ti1`, use "Liberar e-mail" no cadastro antigo: `servidor2`
+   entra como usuário novo, e o cadastro antigo continua com nome, ideias e votos, mas desativado (FR-110).
+4. Clique em "Sair": a tela avisa que a conta institucional continua aberta. Ao clicar em "Entrar", o
+   acesso volta sem pedir senha, como avisado.
+5. Deixe `OIDC_ALLOWED_DOMAINS` vazio e recrie o `backend`: ele não inicia, e o log diz qual variável
+   falta. Repita com `OIDC_PROVIDER` vazio. Ao final, restaure os valores e recrie o `backend`.
+6. `docker compose run --rm backend pytest -k oidc` passa, com as regras dos dois provedores.
+
+**Google real (manual, em homologação)**: use `OIDC_PROVIDER=google`, o domínio real em
+`OIDC_ALLOWED_DOMAINS` e as credenciais do cliente OAuth "Interno" do TRE. Comece com o banco sem
+usuários, porque os cadastrados pelo Keycloak seriam recusados (FR-108).
+
+1. Uma conta institucional entra, com nome e e-mail corretos.
+2. Um Gmail pessoal é barrado pelo próprio Google. A tentativa **não** aparece em `/admin/`, como
+   esperado (research R2).
+3. As pessoas em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`, citadas por e-mail, recebem seus
+   acessos.
+4. Sair encerra só o catálogo; o Gmail continua aberto.

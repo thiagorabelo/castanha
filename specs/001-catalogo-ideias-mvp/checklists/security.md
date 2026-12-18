@@ -66,6 +66,45 @@
 - [x] CHK036 A ausência de antivírus no MVP tem o risco residual descrito e um responsável pela sua aceitação? [Assumption, Spec §Fora do escopo]
 - [x] CHK037 As "normas do TRE-PI" citadas para a retenção estão identificadas por nome ou referência? [Assumption, Ambiguity, Spec §Assumptions]
 
+## Autenticação Configurável
+
+Itens acrescentados em 2026-12-18, depois da adoção do provedor de login configurável (constituição 1.4.0).
+
+### Registro de recusas
+
+- [x] CHK038 Os dados registrados de quem não é usuário estão limitados a uma lista fechada, com finalidade, prazo de descarte e quem pode vê-los? [Completeness, Spec §FR-107, Constituição §V]
+- [x] CHK039 O registro do e-mail recusado é coerente com a lista de dados pessoais de FR-002 e com a proibição de e-mail em registros técnicos? [Consistency, Spec §FR-002, §FR-104, §FR-107]
+- [x] CHK040 Está especificado que a pessoa recusada é informada do registro e tem um canal para pedir acesso ou eliminação, mesmo sem ser usuária? [Coverage, Spec §FR-100, §FR-102, §FR-107]
+- [x] CHK041 O limite do registro quando o próprio Google barra a conta está descrito, e o risco de a TI não ver essas tentativas está registrado como aceito? [Assumption, Spec §FR-107, §Assumptions, Research §R2]
+
+### Quem pode entrar
+
+- [x] CHK042 O critério de "conta institucional" está definido sem ambiguidade para os dois serviços de login, incluindo subdomínios e contas sem e-mail verificado? [Clarity, Spec §FR-001, §FR-108, Research §R2]
+- [x] CHK043 O risco de uma conta de setor votar ou comentar antes de ser identificada está registrado, com o tratamento dos votos já dados? [Coverage, Spec §FR-001, §Edge Cases]
+- [x] CHK044 Há requisito sobre o que a pessoa vê quando o serviço de login está fora do ar? [Gap, Exception Flow, Spec §FR-001, Research §R2]
+- [x] CHK045 Está especificado que os servidores são informados de qual serviço de login é usado e de que, com o Google, um terceiro participa da entrada? [Gap, Spec §FR-100]
+
+### Acesso da TI e do Laboratório por e-mail
+
+- [x] CHK046 Está definido na spec qual dado identifica, na configuração, as pessoas da TI e os primeiros membros do Laboratório? [Clarity, Spec §FR-006, §FR-007, Research §R2, §R11]
+- [x] CHK047 A premissa de que ninguém altera o próprio e-mail no serviço de login está entre as condições para a implantação, com um responsável por confirmá-la? [Assumption, Gap, Spec §Assumptions, Research §R2]
+- [x] CHK048 Está especificado que ninguém pode conceder acesso ao painel de emergência a partir do próprio painel? [Gap, Spec §FR-007, Research §R11]
+
+### Saída
+
+- [x] CHK049 O alcance de "Sair" e o conteúdo do aviso estão definidos para todas as formas de sair, inclusive pelo painel de emergência e pelo fim do prazo da sessão? [Coverage, Spec §FR-009]
+
+### E-mail já cadastrado com outra identificação
+
+- [x] CHK050 Está definido o que a TI faz para atender quem é recusado por esse motivo, por exemplo quando a conta institucional foi recriada ou o e-mail passou a outra pessoa? [Gap, Recovery, Spec §FR-108, Research §R11]
+- [x] CHK051 A exigência de migrar os usuários antes de trocar o serviço de login está entre as condições de uso em produção, com um responsável? [Completeness, Spec §FR-108, §Fora do escopo]
+
+### Eliminação de dados pessoais
+
+- [x] CHK052 Está definido na spec o que a eliminação alcança: quais dados são trocados, o que permanece e o que ocorre com os e-mails ainda guardados? [Clarity, Spec §FR-094, §FR-102, §FR-103, Research §R14]
+- [x] CHK053 Está especificado o efeito da eliminação para quem ainda tem conta institucional ativa, cujos dados voltam no acesso seguinte? [Gap, Edge Case, Spec §FR-102, Research §R14]
+- [x] CHK054 A eliminação a pedido do titular é compatível com a guarda permanente dos registros de auditoria, sem manter neles os dados eliminados? [Consistency, Spec §FR-102, §FR-103, Data Model §LogEntry]
+
 ## Notes
 
 - Marque itens com `[x]` somente depois que a revisão confirmar que o critério de qualidade do requisito foi atendido

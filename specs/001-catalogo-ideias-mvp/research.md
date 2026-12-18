@@ -78,45 +78,128 @@ ser acrescentado depois, também sem serviço novo.
 
 ---
 
-## R2. Autenticação com Keycloak (FR-001, FR-002)
+## R2. Autenticação OIDC com provedor configurável (FR-001, FR-002, FR-009, FR-107 a FR-110)
 
-**Decisão**: o backend é um cliente OIDC *confidential* do realm TRE-PI, com
-**`mozilla-django-oidc`** (Authorization Code Flow). Depois do login, a sessão é do Django:
-cookie `HttpOnly`, `Secure`, `SameSite=Lax`, com proteção CSRF. O Angular é servido na mesma
-origem que a API e não manipula tokens. A API Ninja usa autenticação por sessão com CSRF.
+**Decisão**: o backend é um cliente OIDC *confidential* de **um único provedor por ambiente**,
+definido por `OIDC_PROVIDER=keycloak|google`, com **`mozilla-django-oidc`** (Authorization Code
+Flow). Depois do login, a sessão é do Django: cookie `HttpOnly`, `Secure`, `SameSite=Lax`, com
+proteção CSRF. O Angular é servido na mesma origem que a API e não manipula tokens. A API Ninja usa
+autenticação por sessão com CSRF.
 
-- No primeiro acesso, o sistema cria o `User` só com os identificadores da conta institucional
-  (`sub` e `preferred_username`), nome e e-mail (FR-002), e não grava outras *claims*. O login é
-  necessário para reconhecer as pessoas citadas na configuração (FR-006, FR-007). O campo
-  `last_login` do Django é desligado (`last_login = None` no modelo), porque nenhum requisito
-  precisa do último acesso.
-- **Duração da sessão** (FR-009): no login, a sessão recebe uma data de expiração fixa
-  (`SESSION_MAX_HOURS`, padrão 8), que o uso não prolonga. Se a sessão do Keycloak ainda valer, o
-  novo login não pede senha; para uma conta desligada, ele falha. `is_active` é conferido em cada
-  pedido e também no login, porque a TI pode desativar a pessoa pelo painel.
-- **Sessão encerrada durante a escrita**: ao receber `401`, a SPA mantém o formulário em memória,
-  avisa e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador.
-- Os perfis Laboratório e Gestão ficam **no banco da aplicação**, não no Keycloak, porque são
+### Configuração e diferenças entre os provedores
+
+| | `keycloak` (24.0.4, realm TRE-PI) | `google` (Google Workspace do TRE-PI) |
+|---|---|---|
+| Endereços | `OIDC_ISSUER` e `OIDC_OP_*` (autorização, token, JWKS) | fixos no código; não são configuráveis |
+| Conta aceita | domínio do `email` em `OIDC_ALLOWED_DOMAINS` | `hd` **e** domínio do `email` em `OIDC_ALLOWED_DOMAINS`, com `email_verified=true` |
+| `username` | `preferred_username` | o próprio e-mail |
+| "Entrar com outra conta" | `prompt=login` | `prompt=select_account` |
+
+- **Comum aos dois**: `OIDC_RP_CLIENT_ID`, `OIDC_RP_CLIENT_SECRET`, escopo `openid email profile`,
+  assinatura RS256 conferida pelo JWKS, e `iss` e `aud` conferidos.
+- **A aplicação não inicia** (`ImproperlyConfigured`) se `OIDC_PROVIDER` for ausente ou inválido, se
+  `OIDC_ALLOWED_DOMAINS` estiver vazio ou se faltar credencial ou endereço exigido. Assim, um
+  esquecimento não abre o sistema a qualquer conta.
+- **Endereços do Google fixos**: impedem combinar endereços do Google com as regras do Keycloak, o
+  que dispensaria a conferência de `hd`.
+- **Claims lidas do ID token já validado**, nos dois provedores (`get_userinfo` sobrescrito). O Google
+  documenta `hd` no ID token, e não no *userinfo*.
+- **Por que conferir `hd`**: uma conta Google pessoal pode usar um endereço de outro domínio. Só `hd`
+  comprova que a conta pertence à organização. O parâmetro `hd` do pedido de login é apenas uma
+  dica de tela e não serve de controle.
+- **`email_verified` no Keycloak** não é exigido, porque contas vindas do Active Directory podem
+  trazê-lo como falso. Em troca, o realm não pode permitir que a pessoa altere o próprio e-mail, já
+  que ele define os acessos de FR-006 e FR-007. Confirmar isso antes da implantação.
+- E-mails e domínios são comparados em minúsculas, pelo domínio inteiro (sem aceitar subdomínios).
+
+### Identidade do usuário
+
+- O usuário é reconhecido **somente** por `oidc_sub`. O padrão da biblioteca, que é procurar pelo
+  e-mail, é substituído (`filter_users_by_claims`).
+- **E-mail já cadastrado com outro `sub`** (FR-108): a entrada é recusada, sem criar nem alterar
+  usuário. Vale também quando o e-mail de um usuário existente muda para o de outro. A unicidade de
+  `lower(email)` no banco cobre pedidos simultâneos.
+- No primeiro acesso, o sistema cria o `User` só com `sub`, login, nome e e-mail (FR-002), e não grava
+  outras *claims*. Se `name` não vier, usa a parte do e-mail antes do `@`. O campo `last_login` do
+  Django é desligado (`last_login = None` no modelo), porque nenhum requisito precisa dele.
+- Os perfis Laboratório e Gestão ficam **no banco da aplicação**, não no provedor, porque são
   concedidos dentro do sistema (FR-004, FR-005). Eles são lidos do banco a cada requisição, o
   que garante a revogação "a partir da próxima ação".
 - Os membros iniciais do Laboratório (FR-006) vêm da variável `LAB_INITIAL_MEMBERS` (lista de
-  `preferred_username`). O perfil é aplicado **somente quando o usuário é criado** (primeiro
-  acesso), com registro em `RoleGrant` e responsável "sistema". Assim, quem for removido depois
-  não volta ao Laboratório ao entrar de novo.
+  **e-mails**, que são iguais nos dois provedores). O perfil é aplicado **somente quando o usuário é
+  criado** (primeiro acesso), com registro em `RoleGrant` e responsável "sistema". Assim, quem for
+  removido depois não volta ao Laboratório ao entrar de novo.
+
+### Entrada recusada
+
+O *callback* redireciona à tela pública `/acesso-recusado?motivo=<código>`, que não inicia o login
+sozinha. O endereço nunca leva o e-mail.
+
+| Motivo | Quando | A tela diz | Registro (FR-107) |
+|---|---|---|---|
+| `dominio` | conta de fora dos domínios (no Google, também sem `hd`) | só a conta institucional é aceita; a tentativa foi registrada; link para `/privacidade`; "Entrar com outra conta" | `AccessRefusal` |
+| `cadastro` | e-mail já cadastrado com outro `sub` | procure a TI, que pode liberar o e-mail (R11, FR-110) | não |
+| `desativado` | `is_active=false` | procure a TI | não |
+| `falha` | conta sem e-mail ou não verificada, provedor fora do ar, erro no fluxo | tente de novo ou procure a TI | não |
+
+- **Ordem das conferências**: sem e-mail (`falha`) → domínio ou `hd` (`dominio`) → e-mail não verificado no
+  Google (`falha`) → `cadastro` → `desativado`. Uma conta de fora é registrada mesmo sem verificação.
+- `AccessRefusal` guarda só e-mail, data e hora, e aparece somente no painel de emergência (R11). Um
+  *job* diário apaga os registros com mais de `ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90).
+- As mensagens de log da biblioteca que citam o e-mail são substituídas (FR-104).
+- **Limite conhecido**: com o aplicativo Google do tipo **"Interno"** (recomendado), o próprio Google
+  barra as contas de fora da organização. A pessoa vê a mensagem do Google, e a tentativa **não
+  chega ao sistema nem é registrada**. A nossa conferência continua como segunda barreira.
+  A TI aceita esse risco antes da implantação (spec, Assumptions).
+- **Provedor fora do ar** (FR-109): se ele cair antes do redirecionamento, o navegador mostra o próprio
+  erro, porque a página é do provedor. `falha` cobre o que chega ao *callback*, inclusive erro ou tempo
+  esgotado ao obter o token ou o JWKS. As sessões abertas não consultam o provedor e continuam valendo.
+
+### Sessão e saída
+
+- **Duração da sessão** (FR-009): no login, a sessão recebe uma data de expiração fixa
+  (`SESSION_MAX_HOURS`, padrão 8), que o uso não prolonga. Se a sessão no provedor ainda valer, o
+  novo login não pede senha; para uma conta desligada, ele falha. `is_active` é conferido em cada
+  pedido e também no login, porque a TI pode desativar a pessoa pelo painel.
+- **Sair** (FR-009): `POST /oidc/logout/` encerra só a sessão do Django e leva à tela pública
+  `/saida`, que avisa que a conta institucional continua aberta e que, em computador compartilhado, é
+  preciso sair dela também. A saída no provedor (`OIDC_OP_LOGOUT_URL_METHOD`) não é usada.
+- **Sessão encerrada durante a escrita**: ao receber `401`, a SPA mantém o formulário em memória,
+  avisa, com a mesma orientação de `/saida` sobre a conta institucional, e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador.
+
+### Uso do Google em produção
+
+- Cliente OAuth "Aplicativo da Web" num projeto da organização do TRE, com consentimento "Interno" e
+  só os escopos `openid`, `email` e `profile`.
+- O backend precisa de saída HTTPS para o Google (token e JWKS).
+- **Troca de provedor**: livre enquanto não há usuários reais. Depois, exige antes uma migração do
+  `oidc_sub` feita pela TI, fora do MVP (FR-108). O e-mail, igual nos dois provedores, permite
+  relacionar as contas.
 
 **Justificativa**: não há tokens no navegador (menos superfície para XSS roubar credenciais),
-o fluxo é o padrão do Django e não há validação de JWT a cada chamada.
+o fluxo é o padrão do Django e não há validação de JWT a cada chamada. Os dois provedores usam o
+mesmo protocolo, então as diferenças ficam em um único módulo (`accounts/oidc.py`).
 
 **Alternativas consideradas**:
 
 - *SPA com PKCE (`keycloak-angular`) + API validando bearer JWT*: popular, mas expõe tokens ao
   JavaScript e exige renovação de token no front e validação de JWKS no back. Não traz
   vantagem para um sistema de mesma origem.
-- *`django-allauth`*: é mais amplo do que o necessário (cadastro local, vários provedores),
-  contrariando o YAGNI.
+- *`django-allauth`*: aceita vários provedores ao mesmo tempo e cadastro local, mais do que o
+  necessário para um único provedor ativo (YAGNI).
+- *Os dois provedores ativos juntos*: a mesma pessoa poderia ter dois usuários e votar duas vezes.
+- *Links mágicos por e-mail*: não comprovam o nome, exigem um e-mail a cada sessão e dependem da
+  entrega do e-mail para entrar.
+- *Reconhecer a pessoa pelo e-mail após a troca*: um e-mail reaproveitado herdaria a conta de outra
+  pessoa (recusado na clarificação).
+- *Encerrar também a sessão do provedor ao sair*: fecharia outros sistemas e se comportaria de forma
+  diferente em cada provedor (recusado na clarificação).
 
 **Premissa registrada**: só é possível conceder perfil a quem já entrou no sistema ao menos uma
 vez, pois antes disso o usuário não existe localmente. A tela de concessão informa isso.
+
+**Fontes**: [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+e [mozilla-django-oidc](https://mozilla-django-oidc.readthedocs.io/en/stable/settings.html).
 
 ---
 
@@ -124,6 +207,10 @@ vez, pois antes disso o usuário não existe localmente. A tela de concessão in
 
 **Decisão**: **Celery + Redis**, para duas tarefas assíncronas reais: avaliação por IA e envio
 de e-mail. O **Celery beat** reenvia e-mails pendentes e recupera avaliações travadas.
+
+- **Filas separadas**: a avaliação por IA usa a fila `ai`, com o contêiner `worker-ai`. Todo o resto
+  usa a fila padrão, com o `worker`. Assim, chamadas à IA de até 120 s não atrasam os e-mails
+  (SC-005). A imagem é a mesma.
 
 - **E-mail com *outbox***: cada evento grava uma `Notification` (destinatário, motivo, assunto
   e corpo já renderizados) **na mesma transação** da ação. `transaction.on_commit` enfileira o
@@ -196,7 +283,11 @@ no PyPI em 2026-12-17 é a 3.3.4, de 14/12/2026) é a camada de acesso ao modelo
 - **Resiliência: o Celery é o único dono das novas tentativas**.
   - A fila, as novas tentativas com *backoff* e a recuperação de avaliações travadas ficam no
     Celery: a tarefa com `autoretry_for` e o *job* periódico que recoloca na fila avaliações
-    `pending` antigas (IA que volta a funcionar, cenário 5 da US1).
+    `PENDING` antigas (IA que volta a funcionar, cenário 5 da US1) e `RUNNING` interrompidas (worker
+    que caiu). Falha transitória não vira `FAILED`, salvo quando a IA
+    responde a outras ideias e excede o tempo com a mesma em 3 ciclos seguidos (FR-027).
+  - Uma edição antes do início cancela o pedido, para que nenhum conteúdo siga à IA sem pedido do
+    autor (FR-015). As regras estão em data-model.md, "AIEvaluation".
   - Para não multiplicar tentativas (Celery × Agno × SDK), o Agno faz **uma única chamada por
     execução da tarefa**:
     - no modelo, `retries=0` (o padrão);
@@ -462,10 +553,14 @@ ao do back).
   `anonymity` (R7). A IA é substituída por um servidor falso (stub HTTP) nos testes. O S3 usa o
   próprio Silo do Compose.
 - **Gerência de dependências Python**: `uv` com `pyproject.toml` e `uv.lock`.
-- **Docker Compose** com todos os serviços: `backend`, `worker` (Celery), `beat`, `frontend`
+- **Docker Compose** com todos os serviços: `backend`, `worker` e `worker-ai` (Celery), `beat`, `frontend`
   (nginx), `db` (postgres:18), `redis`, `silo` + `mc` (cria o bucket), `keycloak` (24.0.4, com
   realm TRE-PI de desenvolvimento importado), `mailpit` e `ai-stub` (só em dev/testes). Os
   testes rodam com `docker compose run --rm backend pytest`.
+- **Login nos testes**: os E2E usam `OIDC_PROVIDER=keycloak` com o Keycloak do Compose. As regras do
+  Google são testadas em `integration`, com ID tokens assinados por uma chave de teste e respostas
+  HTTP simuladas, sem contas reais nem internet. O Google real é conferido à mão em homologação
+  ([quickstart.md](./quickstart.md), §11).
 - **Configuração**: tudo por variáveis de ambiente (`django-environ`), sem nada exclusivo do
   Compose, como exige a constituição para o OpenShift futuro.
 - **Registros de arquitetura**: ADRs curtos em `docs/adr/`. Os primeiros são a busca em
@@ -480,27 +575,51 @@ ao do back).
 **Decisão**: usar o **Django admin** em `/admin/`, com um `AdminSite` próprio. Ele serve só para
 modificações não previstas nas demais telas.
 
-- **Quem entra**: a variável `EMERGENCY_ADMIN_USERS` lista os `preferred_username` autorizados
+- **Quem entra**: a variável `EMERGENCY_ADMIN_USERS` lista os **e-mails** autorizados
   (vazia por padrão, ou seja, ninguém entra). A autorização é calculada a cada requisição a
   partir da configuração e de `is_active`. `is_staff`, `has_perm` e `has_module_perms` do `User`
   usam esse cálculo. Não há campo no banco que dê acesso; assim, ninguém concede acesso pelo
   próprio painel. `is_lab` e `is_management` não contam.
 - **Login**: só pelo OIDC. A tela de login com senha do admin é substituída por um
-  redirecionamento ao Keycloak, e a troca de senha é desativada. Quem está autenticado sem
+  redirecionamento ao provedor de login (R2), e a troca de senha é desativada. Quem está autenticado sem
   autorização recebe 403.
+- **Saída**: o "Sair" do admin (`/admin/logout/`, só `POST`) encerra a sessão e leva a `/saida`, como no
+  resto do sistema (R2, FR-009). A tela de saída própria do admin não é usada.
 - **O que mostra**: todos os modelos, inclusive autor e notas individuais (exceção de FR-007).
   O conteúdo dos anexos não é servido pelo painel. A SPA não tem link para ele.
 - **Registro das alterações**: o `LogEntry` do Django já grava quem, qual objeto, quais campos e
   quando, para inclusão, alteração e exclusão (também nas exclusões em lote, desde o Django
   5.1). Ele aparece no painel somente para leitura. A exclusão de `User` é desativada, porque
-  apagaria em cascata os registros daquela pessoa. `username` e `keycloak_sub` também são
-  somente leitura, pois definem a identidade e o acesso.
+  apagaria em cascata os registros daquela pessoa. `oidc_sub`, `username`, `email` e
+  `full_name` são somente leitura, pois definem a identidade e o acesso: se o e-mail fosse editável,
+  quem está no painel poderia dar acesso a outra pessoa. As únicas mudanças possíveis neles são as ações
+  "Eliminar dados pessoais" (R14) e "Liberar e-mail". O `__str__` dos modelos traz só o tipo e o
+  id, porque o `LogEntry` o copia para um registro permanente; nomes e títulos aparecem no painel por
+  `list_display`. Em `StatusChange` e `ModerationAction`, só `justification` é editável, para retirar
+  dados pessoais (FR-102). `RoleGrant` é somente leitura, porque define também o voto de ex-membros (R12).
+- **Exclusão de conteúdo** (FR-089): ideias publicadas e comentários não podem ser excluídos no painel. O
+  admin barra a exclusão de um objeto quando não pode excluir os registros ligados a ele, e os de
+  auditoria são permanentes (FR-103). A TI elimina os dados editando os textos, inclusive
+  `AIEvaluation.suggestions`, e excluindo os anexos. Rascunhos, votos e anexos podem ser excluídos.
+- **Recusas de acesso** (FR-107): `AccessRefusal` aparece só aqui, sem inclusão nem alteração. A
+  exclusão é permitida, para atender a pedidos do titular (FR-102).
+- **Contas de setor** (FR-001): ao identificar uma, a TI desmarca `is_active`.
+- **"Liberar e-mail"** (FR-110): ação sobre um `User`, para a recusa `cadastro` (R2). Numa transação, troca
+  `email` e `username` por valores neutros e únicos, gerados a partir do id (e-mail no domínio reservado
+  `.invalid`), põe `is_active=false`, apaga as `Notification` não enviadas a ele e grava um `LogEntry` sem os
+  valores antigos. `oidc_sub`, `full_name`, perfis e conteúdo, inclusive rascunhos, ficam. A pessoa entra depois como `User` novo.
+  - A página de confirmação pede que a TI confira a identidade e avisa se o e-mail está em
+    `LAB_INITIAL_MEMBERS` ou `EMERGENCY_ADMIN_USERS`. Se ele passou a outra pessoa, é preciso retirá-lo
+    antes; senão, ela herdaria esses acessos ao entrar. Avisa também se o cadastro é o último membro ativo
+    do Laboratório (FR-005).
+  - *Alternativa recusada*: vincular o novo `sub` ao cadastro existente. Manteria ideias e votos, mas um
+    erro entregaria a conta a outra pessoa, e não resolveria o e-mail reaproveitado.
 - **Efeitos que não podem ser esquecidos**: o painel não passa pelos serviços de domínio. Só as
   `CHECK` e as `UNIQUE` do banco valem, e nenhum e-mail é enviado. Uma faixa fixa no painel
   avisa isso. Duas exceções chamam o serviço, porque um erro ali seria silencioso:
   - incluir, alterar ou excluir um `Vote` recalcula `vote_sum` e `vote_count` da ideia (R8);
   - mudar `is_lab` ou `is_management` usa o serviço de perfis, que grava o `RoleGrant` e protege
-    o último membro do Laboratório. A regra de voto de ex-membros depende desse registro (R12).
+    o último membro ativo do Laboratório. A regra de voto de ex-membros depende desse registro (R12).
 
 **Justificativa**: o admin já vem no Django, com registro de alterações, e não acrescenta
 dependência nem tela própria (Princípio VI). Guardar a autorização na configuração atende a
@@ -568,7 +687,7 @@ e o arquivo temporário é descartado.
 
 ---
 
-## R14. Avisos de privacidade, retenção e registros técnicos (FR-010, FR-017, FR-021, FR-063, FR-094, FR-100 a FR-104)
+## R14. Avisos de privacidade, retenção e registros técnicos (FR-010, FR-017, FR-021, FR-063, FR-094, FR-100 a FR-104, FR-107)
 
 **Decisão**:
 
@@ -580,11 +699,14 @@ e o arquivo temporário é descartado.
   teste de contrato verifica o que o **sistema** acrescenta e usa dados sem nomes no texto.
 - **Retenção** (FR-094): um *job* diário do Celery beat apaga as `Notification` com
   `sent_at` ou, quando nunca foram entregues, com `created_at` mais antigo que
-  `EMAIL_RETENTION_DAYS` (padrão 90).
-- **Página de privacidade** (FR-100): rota estática `/privacidade` na SPA, acessível sem login. O
-  prazo, o canal do encarregado e o texto sobre o provedor de IA vêm de `GET /config`
-  (`EMAIL_RETENTION_DAYS`, `PRIVACY_CONTACT`, `AI_PROVIDER_NOTICE`). `AI_PROVIDER_NOTICE` é
+  `EMAIL_RETENTION_DAYS` (padrão 90). O mesmo *job* apaga os `AccessRefusal` com mais de
+  `ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90) (FR-107).
+- **Página de privacidade** (FR-100): rota estática `/privacidade` na SPA, acessível sem login. Os
+  prazos, o canal do encarregado e o texto sobre o provedor de IA vêm de `GET /config`
+  (`EMAIL_RETENTION_DAYS`, `ACCESS_REFUSAL_RETENTION_DAYS`, `PRIVACY_CONTACT`, `AI_PROVIDER_NOTICE`). `AI_PROVIDER_NOTICE` é
   obrigatória quando `AI_ENABLED=true`. `PRIVACY_CONTACT` é obrigatória fora do ambiente de desenvolvimento.
+  O texto sobre o serviço de login, e sobre o Google como terceiro, segue `login_provider`.
+  A página informa que tentativas de entrar com conta de fora do TRE-PI são registradas com o e-mail.
 - **Avisos no contexto** (FR-063, FR-101): textos fixos ligados aos campos por
   `aria-describedby`: nas estrelas, no formulário da ideia e, para o Laboratório em ideia não
   revelada, nos campos de comentário e de justificativa.
@@ -592,9 +714,20 @@ e o arquivo temporário é descartado.
   o objeto é apagado do storage depois do commit. Um *job* diário apaga objetos sem `Attachment`
   com mais de 1 hora, o que cobre falhas na remoção.
 - **Direitos do titular** (FR-102): sem tela nem endpoint. A TI usa o painel de emergência. Como a
-  exclusão de `User` é desativada (R11), a eliminação é feita trocando nome e e-mail por valores
-  neutros e editando ou excluindo o conteúdo. Nome e e-mail são atualizados a cada login, então
-  essa troca só é definitiva para quem não acessa mais o sistema.
+  exclusão de `User` é desativada (R11), a eliminação é feita pela ação "Eliminar dados
+  pessoais", que, numa transação, troca nome, login e e-mail por valores neutros e únicos, gerados a partir do id
+  (e-mail no domínio reservado `.invalid`), põe `is_active=false`, apaga todas as `Notification` destinadas à
+  pessoa e os seus rascunhos, com anexos e arquivos, retira os perfis pelo serviço de perfis (com
+  `RoleGrant` e sem a proteção do último membro ativo) e grava um `LogEntry` sem os valores antigos. O conteúdo é editado ou excluído à parte, inclusive
+  as justificativas e as sugestões da IA (R11). Nome, login e e-mail são atualizados a cada login; a desativação impede que voltem.
+  Por isso `oidc_sub` é mantido: sem ele, um novo acesso criaria outro usuário. A página de confirmação
+  lembra que a pessoa precisa ter sido informada da perda do acesso e que o e-mail deve sair de
+  `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`, e avisa se ela é o último membro ativo do Laboratório
+  (FR-005).
+- **Valores neutros**: nome `Usuário removido <8 primeiros hex do id>`, login `removido-<id>` e e-mail
+  `removido-<id>@removido.invalid`. "Liberar e-mail" (R11) usa os mesmos formatos de login e e-mail.
+- **Usuários desativados** (FR-090): o serviço de notificações não cria e-mails para quem tem
+  `is_active=false`, o que também evita envios aos endereços neutros.
 - **Incidentes** (FR-106): o procedimento fica em `docs/incidentes.md`, com os passos de conter,
   registrar e comunicar.
 - **Registros técnicos** (FR-104): os logs usam só ids internos. Um filtro no *logging* do Django e
@@ -613,7 +746,7 @@ e o arquivo temporário é descartado.
 
 | Dependência | Uso | Por que não algo mais simples |
 |-------------|-----|-------------------------------|
-| `mozilla-django-oidc` | Login OIDC com Keycloak | Implementar OIDC à mão é arriscado; é a biblioteca mais enxuta para Django |
+| `mozilla-django-oidc` | Login OIDC com Keycloak ou Google, conforme a configuração (R2) | Implementar OIDC à mão é arriscado; é a biblioteca mais enxuta para Django |
 | `celery[redis]` | IA e e-mail assíncronos | Previsto na constituição; há assincronia real |
 | `django-storages[s3]` / `boto3` | Anexos no Silo (S3) | Padrão do ecossistema Django para S3 |
 | `python-magic` | Tipo pelo conteúdo | Exigência do Princípio V; libmagic é a referência |
