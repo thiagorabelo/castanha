@@ -48,7 +48,8 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
   alterado.
 - No painel, `oidc_sub`, `username`, `email` e `full_name` são somente leitura. A ação "Eliminar dados
   pessoais" (FR-102, research R14) troca os três últimos por valores neutros e únicos, desativa o usuário e apaga as
-  `Notification` destinadas a ele e as suas ideias em `DRAFT`, com anexos. A ação "Liberar e-mail" (FR-110, research R11) troca só `username` e
+  `Notification` destinadas a ele e as suas ideias em `DRAFT`, com anexos, e
+  retira `is_lab` e `is_management`, com um `RoleGrant` `REVOKE` para cada perfil que havia. A ação "Liberar e-mail" (FR-110, research R11) troca só `username` e
   `email`, desativa o usuário e apaga as `Notification` ainda não enviadas a ele. As duas mantêm `oidc_sub`
   e avisam quando atingem o último membro ativo do Laboratório.
 - **Valores neutros**: `full_name` = `Usuário removido <8 primeiros hex do id>`, `username` =
@@ -56,11 +57,12 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 - Um usuário com `is_active=false` não aparece na busca nem recebe perfil (FR-004).
 - Perfil Servidor = todo usuário autenticado (implícito).
 - Invariante (FR-005): nenhuma remoção deixa o Laboratório sem usuário com `is_lab` e `is_active`. Ela é
-  garantida pelo serviço de remoção, com `select_for_update` sobre os membros do Laboratório.
+  garantida pelo serviço de remoção (exceto na eliminação de dados, FR-102), com `select_for_update` sobre os membros do Laboratório.
 
 ## RoleGrant (`accounts.RoleGrant`)
 
-Registro de concessões e revogações (FR-004, FR-005, FR-006). A aplicação nunca o altera.
+Registro de concessões e revogações (FR-004, FR-005, FR-006). A aplicação nunca o altera. No
+painel de emergência é somente leitura, sem inclusão nem exclusão; só o serviço de perfis o cria.
 
 A saída mais recente do Laboratório é o último registro com `role=LAB` e `action=REVOKE` do
 usuário. Ela define em quais ideias um ex-membro pode votar (FR-036, research R12). Índice:
@@ -182,7 +184,7 @@ exclusivo de MANAGEMENT. Nesse caso, o papel registrado é o escolhido na ação
 | Campo | Tipo | Regras |
 |-------|------|--------|
 | id | UUID PK | |
-| idea | FK Idea (CASCADE) | só é criado ou removido com a ideia em DRAFT |
+| idea | FK Idea (CASCADE) | só é criado ou removido com a ideia em DRAFT; exceção: exclusão pela TI no painel (FR-089) |
 | storage_key | varchar | `attachments/<uuid4>`, aleatório; sem o nome original |
 | original_name | varchar(255) | visível só ao autor e ao Laboratório (FR-029) |
 | display_name | varchar(64) | `anexo-<8 hex>.<ext>`; gerado no envio |
@@ -392,6 +394,10 @@ o id; assim, um dado eliminado a pedido do titular (FR-102) não continua no reg
 `StatusChange`, `ModerationAction` e `RoleGrant` apontam para `User` por chave, sem copiar nome, login ou
 e-mail, então a eliminação vale também para eles (FR-103). Um dado pessoal escrito numa justificativa é
 corrigido à parte pela TI, no painel.
+
+Como esses registros não podem ser excluídos, o painel também não exclui ideias publicadas nem
+comentários. Para eliminar dados pessoais deles, a TI edita os textos (título, descrição, comentário e
+`AIEvaluation.suggestions`) e exclui os anexos (FR-089).
 
 ---
 

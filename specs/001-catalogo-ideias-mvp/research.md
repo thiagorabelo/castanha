@@ -596,7 +596,11 @@ modificações não previstas nas demais telas.
   "Eliminar dados pessoais" (R14) e "Liberar e-mail". O `__str__` dos modelos traz só o tipo e o
   id, porque o `LogEntry` o copia para um registro permanente; nomes e títulos aparecem no painel por
   `list_display`. Em `StatusChange` e `ModerationAction`, só `justification` é editável, para retirar
-  dados pessoais (FR-102).
+  dados pessoais (FR-102). `RoleGrant` é somente leitura, porque define também o voto de ex-membros (R12).
+- **Exclusão de conteúdo** (FR-089): ideias publicadas e comentários não podem ser excluídos no painel. O
+  admin barra a exclusão de um objeto quando não pode excluir os registros ligados a ele, e os de
+  auditoria são permanentes (FR-103). A TI elimina os dados editando os textos, inclusive
+  `AIEvaluation.suggestions`, e excluindo os anexos. Rascunhos, votos e anexos podem ser excluídos.
 - **Recusas de acesso** (FR-107): `AccessRefusal` aparece só aqui, sem inclusão nem alteração. A
   exclusão é permitida, para atender a pedidos do titular (FR-102).
 - **Contas de setor** (FR-001): ao identificar uma, a TI desmarca `is_active`.
@@ -606,7 +610,8 @@ modificações não previstas nas demais telas.
   valores antigos. `oidc_sub`, `full_name`, perfis e conteúdo, inclusive rascunhos, ficam. A pessoa entra depois como `User` novo.
   - A página de confirmação pede que a TI confira a identidade e avisa se o e-mail está em
     `LAB_INITIAL_MEMBERS` ou `EMERGENCY_ADMIN_USERS`. Se ele passou a outra pessoa, é preciso retirá-lo
-    antes; senão, ela herdaria esses acessos ao entrar.
+    antes; senão, ela herdaria esses acessos ao entrar. Avisa também se o cadastro é o último membro ativo
+    do Laboratório (FR-005).
   - *Alternativa recusada*: vincular o novo `sub` ao cadastro existente. Manteria ideias e votos, mas um
     erro entregaria a conta a outra pessoa, e não resolveria o e-mail reaproveitado.
 - **Efeitos que não podem ser esquecidos**: o painel não passa pelos serviços de domínio. Só as
@@ -712,11 +717,13 @@ e o arquivo temporário é descartado.
   exclusão de `User` é desativada (R11), a eliminação é feita pela ação "Eliminar dados
   pessoais", que, numa transação, troca nome, login e e-mail por valores neutros e únicos, gerados a partir do id
   (e-mail no domínio reservado `.invalid`), põe `is_active=false`, apaga todas as `Notification` destinadas à
-  pessoa e os seus rascunhos, com anexos e arquivos, e grava um `LogEntry` sem os valores antigos. O conteúdo é editado ou excluído à parte, inclusive
-  as justificativas. Nome, login e e-mail são atualizados a cada login; a desativação impede que voltem.
+  pessoa e os seus rascunhos, com anexos e arquivos, retira os perfis pelo serviço de perfis (com
+  `RoleGrant` e sem a proteção do último membro ativo) e grava um `LogEntry` sem os valores antigos. O conteúdo é editado ou excluído à parte, inclusive
+  as justificativas e as sugestões da IA (R11). Nome, login e e-mail são atualizados a cada login; a desativação impede que voltem.
   Por isso `oidc_sub` é mantido: sem ele, um novo acesso criaria outro usuário. A página de confirmação
   lembra que a pessoa precisa ter sido informada da perda do acesso e que o e-mail deve sair de
-  `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`.
+  `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`, e avisa se ela é o último membro ativo do Laboratório
+  (FR-005).
 - **Valores neutros**: nome `Usuário removido <8 primeiros hex do id>`, login `removido-<id>` e e-mail
   `removido-<id>@removido.invalid`. "Liberar e-mail" (R11) usa os mesmos formatos de login e e-mail.
 - **Usuários desativados** (FR-090): o serviço de notificações não cria e-mails para quem tem

@@ -198,7 +198,8 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
    automatizado.
 6. Ainda como `ti1`, abra o usuário `gestor1`: login, nome e e-mail não podem ser editados. A ação
    "Eliminar dados pessoais" os troca por valores neutros, e o registro não mostra os valores antigos. `gestor1` não consegue entrar
-   de novo, e os e-mails destinados a ele e seus rascunhos somem do painel (FR-102).
+   de novo, e os e-mails destinados a ele e seus rascunhos somem do painel. O
+   perfil Gestão dele é retirado, com registro (FR-102).
 7. Retire `ti1@tre-pi.example` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
    403. Ao final, recoloque `ti1@tre-pi.example`, recrie o `backend` e, como `ti1`, reative `servidor2`:
    o §11 usa os dois.
