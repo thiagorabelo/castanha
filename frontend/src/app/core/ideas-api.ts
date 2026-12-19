@@ -6,6 +6,7 @@ import {
   AiEvaluation,
   AttachmentCreated,
   EvaluationCancelled,
+  IdeaComment,
   IdeaDetail,
   IdeaSummary,
   Paged,
@@ -75,6 +76,17 @@ export class IdeasApi {
 
   voters(id: string): Promise<Paged<Voter>> {
     return firstValueFrom(this.http.get<Paged<Voter>>(`${IDEAS}/${id}/voters${PAGE}`));
+  }
+
+  /** The whole discussion, as a tree, oldest first. */
+  comments(id: string): Promise<IdeaComment[]> {
+    return firstValueFrom(this.http.get<IdeaComment[]>(`${IDEAS}/${id}/comments`));
+  }
+
+  comment(id: string, text: string, parentId: string | null): Promise<IdeaComment> {
+    return firstValueFrom(
+      this.http.post<IdeaComment>(`${IDEAS}/${id}/comments`, { text, parent_id: parentId }),
+    );
   }
 
   /** The most recent one, or null. */

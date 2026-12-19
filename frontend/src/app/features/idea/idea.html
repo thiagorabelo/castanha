@@ -54,6 +54,10 @@
     <app-ai-evaluation [idea]="idea" />
   }
 
+  @if (idea.status !== 'DRAFT') {
+    <app-comments [idea]="idea" (refreshed)="show($event)" />
+  }
+
   @if (idea.editable) {
     <h2>Próximo passo</h2>
     <p id="aviso-publicar">

@@ -89,6 +89,17 @@ export interface Voter {
   name: string;
 }
 
+/** A hidden comment has no author and no text, except for the Laboratório. Nothing marks the author of the idea (FR-042). */
+export interface IdeaComment {
+  id: string;
+  parent_id: string | null;
+  hidden: boolean;
+  author: Author | null;
+  text: string | null;
+  created_at: string;
+  replies: IdeaComment[];
+}
+
 export interface EvaluationCancelled {
   evaluation_cancelled: boolean;
 }

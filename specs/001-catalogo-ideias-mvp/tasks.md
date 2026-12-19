@@ -184,19 +184,19 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T084 [P] [US3] Testes do serviço em `backend/tests/integration/test_comment_service.py`: discussão aberta por status, ideia oculta, resposta só na mesma ideia, e e-mails sem notificar a própria ação nem duplicar `NEW_COMMENT` e `NEW_REPLY` (FR-040 a FR-045)
-- [ ] T085 [P] [US3] Testes de contrato de `GET/POST /ideas/{id}/comments` em `backend/tests/contract/test_comments_api.py`: árvore, ordem, comentário oculto e `409 discussion_closed`
-- [ ] T086 [P] [US3] Testes de anonimato em `backend/tests/anonymity/test_comments.py` nos dois cenários de research R7 (autor não comenta; autor comenta), incluindo assunto, corpo, remetente e cabeçalhos dos e-mails
-- [ ] T087 [P] [US3] Testes Vitest em `frontend/src/app/features/idea/comments/comments.spec.ts`: aninhamento, discussão encerrada, texto mantido após recusa e lembrete de FR-063 só para o Laboratório em ideia não revelada
-- [ ] T088 [P] [US3] Teste E2E com axe e Mailpit em `frontend/e2e/us3-comments.spec.ts`
+- [X] T084 [P] [US3] Testes do serviço em `backend/tests/integration/test_comment_service.py`: discussão aberta por status, ideia oculta, resposta só na mesma ideia, e e-mails sem notificar a própria ação nem duplicar `NEW_COMMENT` e `NEW_REPLY` (FR-040 a FR-045)
+- [X] T085 [P] [US3] Testes de contrato de `GET/POST /ideas/{id}/comments` em `backend/tests/contract/test_comments_api.py`: árvore, ordem, comentário oculto e `409 discussion_closed`
+- [X] T086 [P] [US3] Testes de anonimato em `backend/tests/anonymity/test_comments.py` nos dois cenários de research R7 (autor não comenta; autor comenta), incluindo assunto, corpo, remetente e cabeçalhos dos e-mails
+- [X] T087 [P] [US3] Testes Vitest em `frontend/src/app/features/idea/comments/comments.spec.ts`: aninhamento, discussão encerrada, texto mantido após recusa e lembrete de FR-063 só para o Laboratório em ideia não revelada
+- [X] T088 [P] [US3] Teste E2E com axe e Mailpit em `frontend/e2e/us3-comments.spec.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T089 [US3] Criar `Comment`, a migração em `backend/apps/community/models.py` e a factory em `backend/tests/factories.py`. Campos (data-model.md): `Comment.id`, `Comment.idea`, `Comment.author`, `Comment.parent`, `Comment.text`, `Comment.is_hidden`, `Comment.created_at`
-- [ ] T090 [P] [US3] Criar os e-mails `NEW_COMMENT` e `NEW_REPLY` em `backend/templates/emails/new_comment.txt` e `backend/templates/emails/new_reply.txt` (contracts/notifications.md)
-- [ ] T091 [US3] Implementar a criação de comentários e as notificações em `backend/apps/community/services.py` (depende de T089, T090)
-- [ ] T092 [US3] Implementar `CommentOut` em `backend/apps/community/schemas.py` e as rotas em `backend/apps/community/api.py`, sem indicador de autoria (depende de T091)
-- [ ] T093 [US3] Implementar a discussão em `frontend/src/app/features/idea/comments/` e incluí-la na página da ideia (depende de T092)
+- [X] T089 [US3] Criar `Comment`, a migração em `backend/apps/community/models.py` e a factory em `backend/tests/factories.py`. Campos (data-model.md): `Comment.id`, `Comment.idea`, `Comment.author`, `Comment.parent`, `Comment.text`, `Comment.is_hidden`, `Comment.created_at`
+- [X] T090 [P] [US3] Criar os e-mails `NEW_COMMENT` e `NEW_REPLY` em `backend/templates/emails/new_comment.txt` e `backend/templates/emails/new_reply.txt` (contracts/notifications.md)
+- [X] T091 [US3] Implementar a criação de comentários e as notificações em `backend/apps/community/services.py` (depende de T089, T090)
+- [X] T092 [US3] Implementar `CommentOut` em `backend/apps/community/schemas.py` e as rotas em `backend/apps/community/api.py`, sem indicador de autoria (depende de T091)
+- [X] T093 [US3] Implementar a discussão em `frontend/src/app/features/idea/comments/` e incluí-la na página da ideia (depende de T092)
 
 **Checkpoint**: US1 a US3 funcionam.
 

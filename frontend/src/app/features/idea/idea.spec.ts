@@ -62,6 +62,7 @@ describe('IdeaPage', () => {
     await vi.waitFor(() => expect(textOf(page)).toContain(idea.title));
     if (idea.status !== 'DRAFT') {
       (await nextRequest('GET', '/ideas/i1/voters?limit=100')).flush({ items: [], count: 0 });
+      (await nextRequest('GET', '/ideas/i1/comments')).flush([]);
       await settle(harness.fixture);
     }
   }

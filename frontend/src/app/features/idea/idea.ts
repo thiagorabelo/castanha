@@ -8,12 +8,13 @@ import { IdeasApi, errorMessage, isNotFound } from '../../core/ideas-api';
 import { Notices } from '../../core/notices';
 import { SessionService } from '../../core/session';
 import { AiEvaluationPanel } from './ai-evaluation';
+import { Comments } from './comments/comments';
 import { VotePanel } from './vote-panel/vote-panel';
 
-/** The page of an idea (FR-054). Comments and curation arrive with US3 and US5. */
+/** The page of an idea (FR-054). Curation arrives with US5. */
 @Component({
   selector: 'app-idea-page',
-  imports: [AiEvaluationPanel, RouterLink, VotePanel],
+  imports: [AiEvaluationPanel, Comments, RouterLink, VotePanel],
   templateUrl: './idea.html',
 })
 export class IdeaPage implements OnInit {

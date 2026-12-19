@@ -1,0 +1,7 @@
+Novo comentário em "{{ idea_title }}"
+{{ commenter_name }} comentou na sua ideia "{{ idea_title }}":
+
+{{ excerpt }}
+
+Veja a discussão e responda na página da ideia:
+{{ idea_url }}

@@ -4,7 +4,7 @@ from django.utils import timezone
 from apps.accounts.models import AccessRefusal, RoleGrant, User
 from apps.ai_evaluation.models import AIEvaluation
 from apps.attachments.models import Attachment
-from apps.community.models import Vote
+from apps.community.models import Comment, Vote
 from apps.ideas.models import ActorRole, Idea, IdeaStatus, StatusChange
 
 
@@ -116,3 +116,14 @@ class VoteFactory(factory.django.DjangoModelFactory):
     idea = factory.SubFactory(IdeaFactory, status=IdeaStatus.IN_REVIEW)
     voter = factory.SubFactory(UserFactory)
     stars = 3
+
+
+class CommentFactory(factory.django.DjangoModelFactory):
+    """Only the record: no e-mail is written (use `create_comment` for that)."""
+
+    class Meta:
+        model = Comment
+
+    idea = factory.SubFactory(IdeaFactory, status=IdeaStatus.IN_REVIEW)
+    author = factory.SubFactory(UserFactory)
+    text = factory.Sequence(lambda n: f"Comentário {n}")
