@@ -210,19 +210,19 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T094 [P] [US4] Testes da busca em `backend/tests/integration/test_search_fts.py`: acentos, maiúsculas, stemming, prefixo, AND, só stopwords, caracteres especiais do `tsquery` e entrada sempre como parâmetro (research R1)
-- [ ] T095 [P] [US4] Testes de contrato de `q`, `status`, `sort` e `include_hidden` em `backend/tests/contract/test_catalog_api.py`: empates, ideias sem votos por último, rascunhos e ocultas ausentes, `include_hidden` só para o Laboratório (FR-050 a FR-053)
-- [ ] T096 [P] [US4] Testes de anonimato da busca em `backend/tests/anonymity/test_search.py`: buscar nome, login ou e-mail do autor não encontra a ideia
-- [ ] T097 [P] [US4] Teste de desempenho em `backend/tests/performance/test_catalog.py`, com 5.000 ideias, meta de 300 ms no backend e `EXPLAIN` confirmando o índice GIN (SC-009), e teste do comando `seed_ideas` em `backend/tests/integration/test_seed_ideas.py`
-- [ ] T098 [P] [US4] Testes Vitest em `frontend/src/app/features/catalog/catalog.spec.ts`: parâmetros na URL, nenhum resultado e "sem avaliações"
-- [ ] T099 [P] [US4] Teste E2E com axe e só com teclado em `frontend/e2e/us4-catalog.spec.ts`
+- [X] T094 [P] [US4] Testes da busca em `backend/tests/integration/test_search_fts.py`: acentos, maiúsculas, stemming, prefixo, AND, só stopwords, caracteres especiais do `tsquery` e entrada sempre como parâmetro (research R1)
+- [X] T095 [P] [US4] Testes de contrato de `q`, `status`, `sort` e `include_hidden` em `backend/tests/contract/test_catalog_api.py`: empates, ideias sem votos por último, rascunhos e ocultas ausentes, `include_hidden` só para o Laboratório (FR-050 a FR-053)
+- [X] T096 [P] [US4] Testes de anonimato da busca em `backend/tests/anonymity/test_search.py`: buscar nome, login ou e-mail do autor não encontra a ideia
+- [X] T097 [P] [US4] Teste de desempenho em `backend/tests/performance/test_catalog.py`, com 5.000 ideias, meta de 300 ms no backend e `EXPLAIN` confirmando o índice GIN (SC-009), e teste do comando `seed_ideas` em `backend/tests/integration/test_seed_ideas.py`
+- [X] T098 [P] [US4] Testes Vitest em `frontend/src/app/features/catalog/catalog.spec.ts`: parâmetros na URL, nenhum resultado e "sem avaliações"
+- [X] T099 [P] [US4] Teste E2E com axe e só com teclado em `frontend/e2e/us4-catalog.spec.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T100 [US4] Implementar a normalização da consulta e o filtro em `backend/apps/ideas/search.py`, com `fold_plural` em cada palavra (research R1)
-- [ ] T101 [US4] Acrescentar busca, filtro e ordenação a `GET /ideas` em `backend/apps/ideas/api.py`, com a ordenação `rating` em `backend/apps/ideas/queries.py`, reutilizada pelo painel (research R8; depende de T100)
-- [ ] T102 [P] [US4] Criar o comando `seed_ideas --count` em `backend/apps/ideas/management/commands/seed_ideas.py`
-- [ ] T103 [US4] Acrescentar busca, ordenação, filtro e paginação a `frontend/src/app/features/catalog/` (depende de T101)
+- [X] T100 [US4] Implementar a normalização da consulta e o filtro em `backend/apps/ideas/search.py`, com `fold_plural` em cada palavra (research R1)
+- [X] T101 [US4] Acrescentar busca, filtro e ordenação a `GET /ideas` em `backend/apps/ideas/api.py`, com a ordenação `rating` em `backend/apps/ideas/queries.py`, reutilizada pelo painel (research R8; depende de T100)
+- [X] T102 [P] [US4] Criar o comando `seed_ideas --count` em `backend/apps/ideas/management/commands/seed_ideas.py`
+- [X] T103 [US4] Acrescentar busca, ordenação, filtro e paginação a `frontend/src/app/features/catalog/` (depende de T101)
 
 **Checkpoint**: US1 a US4 funcionam.
 

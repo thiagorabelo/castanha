@@ -1,10 +1,14 @@
+from enum import StrEnum
 from uuid import UUID
 
-from ninja import Router, Status
+from ninja import Field, Query, Router, Schema, Status
 from ninja.pagination import paginate
+from pydantic import field_validator
 
-from apps.ideas import services
-from apps.ideas.models import Idea, IdeaStatus
+from apps.ideas import queries, services
+from apps.ideas.models import IdeaStatus
+from apps.ideas.search import MAX_QUERY_LENGTH
+from config.errors import DomainError
 from apps.ideas.schemas import (
     IdeaDetailOut,
     IdeaIn,
@@ -16,16 +20,36 @@ from apps.ideas.schemas import (
 router = Router()
 
 
+class CatalogSort(StrEnum):
+    RATING = "rating"
+    PUBLISHED = "published"
+
+
+class CatalogFilters(Schema):
+    q: str = Field("", max_length=MAX_QUERY_LENGTH)
+    status: IdeaStatus | None = None
+    sort: CatalogSort = CatalogSort.PUBLISHED
+    include_hidden: bool = False
+
+    @field_validator("status")
+    @classmethod
+    def not_a_draft(cls, value):
+        if value == IdeaStatus.DRAFT:
+            raise ValueError("a draft is not in the catalog")
+        return value
+
+
 @router.get("/ideas", response=list[IdeaSummaryOut])
 @paginate
-def list_ideas(request):
-    """Newest first. Search, filter and the order by rating arrive with US4."""
-    return (
-        Idea.objects.exclude(status=IdeaStatus.DRAFT)
-        .filter(is_hidden=False)
-        .select_related("author")
-        .defer("description", "search_vector")
-        .order_by("-published_at", "pk")
+def list_ideas(request, filters: Query[CatalogFilters]):
+    """Search, filter and order (FR-050 to FR-053). Hidden ideas are for the Laboratório only."""
+    if filters.include_hidden and not request.user.is_lab:
+        raise DomainError(403, "forbidden", "Só o Laboratório vê as ideias ocultadas.")
+    return queries.catalog(
+        q=filters.q,
+        status=filters.status,
+        sort=filters.sort,
+        include_hidden=filters.include_hidden,
     )
 
 

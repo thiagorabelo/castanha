@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -8,6 +8,7 @@ import {
   EvaluationCancelled,
   IdeaComment,
   IdeaDetail,
+  IdeaStatus,
   IdeaSummary,
   Paged,
   Voter,
@@ -15,7 +16,16 @@ import {
 } from './api.types';
 
 const IDEAS = '/api/v1/ideas';
-const PAGE = '?limit=100'; // the largest the API gives; search and pages arrive with US4
+const PAGE = '?limit=100'; // the largest the API gives, for the lists without pages
+
+/** What the catalog asks for (FR-051 to FR-053). Empty text and status mean no filter. */
+export interface CatalogQuery {
+  q: string;
+  status: IdeaStatus | '';
+  sort: 'published' | 'rating';
+  limit: number;
+  offset: number;
+}
 
 export interface IdeaText {
   title: string;
@@ -27,8 +37,18 @@ export interface IdeaText {
 export class IdeasApi {
   private readonly http = inject(HttpClient);
 
-  list(): Promise<Paged<IdeaSummary>> {
-    return firstValueFrom(this.http.get<Paged<IdeaSummary>>(IDEAS + PAGE));
+  catalog(query: CatalogQuery): Promise<Paged<IdeaSummary>> {
+    let params = new HttpParams()
+      .set('sort', query.sort)
+      .set('limit', query.limit)
+      .set('offset', query.offset);
+    if (query.q) {
+      params = params.set('q', query.q);
+    }
+    if (query.status) {
+      params = params.set('status', query.status);
+    }
+    return firstValueFrom(this.http.get<Paged<IdeaSummary>>(IDEAS, { params }));
   }
 
   mine(): Promise<Paged<IdeaSummary>> {

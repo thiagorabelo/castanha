@@ -5,7 +5,6 @@ import { provideRouter } from '@angular/router';
 import { ideaSummary, nextRequest, textOf } from '../../../testing/ideas';
 import { httpProviders } from '../../../testing/session';
 import { IdeaStatus } from '../../core/api.types';
-import { Catalog } from '../catalog/catalog';
 import { MyIdeas } from './my-ideas';
 
 const LABELS: [IdeaStatus, string][] = [
@@ -50,14 +49,6 @@ describe('lists of ideas', () => {
     const page = await render(MyIdeas, mine, { items: [], count: 0 });
     expect(textOf(page)).toContain('Você ainda não cadastrou nenhuma ideia');
     expect(page.querySelector('a[href="/ideias/nova"]')).not.toBeNull();
-  });
-
-  it('lists the catalog without the author and says when there is more', async () => {
-    const items = [ideaSummary({ status: 'IN_REVIEW', published_at: '2026-12-18T15:00:00Z' })];
-    const page = await render(Catalog, '/ideas?limit=100', { items, count: 130 });
-    expect(textOf(page)).toContain('18/12/2026');
-    expect(textOf(page)).not.toContain('Autor');
-    expect(textOf(page)).toMatch(/1 mais recente.* de 130/);
   });
 
   it('explains a failure', async () => {
