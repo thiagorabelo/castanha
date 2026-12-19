@@ -68,6 +68,25 @@ export interface IdeaDetail extends IdeaSummary {
   editable: boolean;
   /** Null for everyone but the author. */
   content_version: number | null;
+  /** The person's own stars, and nobody else's (FR-035). */
+  my_vote: number | null;
+  can_vote: boolean;
+  /** About whoever asks: "AUTHOR" only reaches the author. */
+  vote_block_reason: VoteBlockReason | null;
+}
+
+export type VoteBlockReason = 'VOTING_CLOSED' | 'AUTHOR' | 'LAB' | 'EMERGENCY_ADMIN' | 'FORMER_LAB';
+
+export interface VoteResult {
+  average: number | null;
+  vote_count: number;
+  my_vote: number;
+}
+
+/** Never has the stars (FR-035). */
+export interface Voter {
+  id: string;
+  name: string;
 }
 
 export interface EvaluationCancelled {

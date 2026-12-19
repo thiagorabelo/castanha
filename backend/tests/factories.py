@@ -4,6 +4,7 @@ from django.utils import timezone
 from apps.accounts.models import AccessRefusal, RoleGrant, User
 from apps.ai_evaluation.models import AIEvaluation
 from apps.attachments.models import Attachment
+from apps.community.models import Vote
 from apps.ideas.models import ActorRole, Idea, IdeaStatus, StatusChange
 
 
@@ -104,3 +105,14 @@ class AIEvaluationFactory(factory.django.DjangoModelFactory):
     idea = factory.SubFactory(IdeaFactory)
     evaluated_version = factory.LazyAttribute(lambda o: o.idea.content_version)
     model_name = "stub-model"
+
+
+class VoteFactory(factory.django.DjangoModelFactory):
+    """Only the record: it does not touch the totals of the idea (use `cast_vote` for that)."""
+
+    class Meta:
+        model = Vote
+
+    idea = factory.SubFactory(IdeaFactory, status=IdeaStatus.IN_REVIEW)
+    voter = factory.SubFactory(UserFactory)
+    stars = 3

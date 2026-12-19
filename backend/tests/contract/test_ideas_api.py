@@ -40,6 +40,9 @@ def test_create_a_draft(user_client):
         "discussion_open": False,
         "editable": True,
         "content_version": 1,
+        "my_vote": None,
+        "can_vote": False,
+        "vote_block_reason": "VOTING_CLOSED",
     }
 
 

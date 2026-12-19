@@ -9,6 +9,8 @@ import {
   IdeaDetail,
   IdeaSummary,
   Paged,
+  Voter,
+  VoteResult,
 } from './api.types';
 
 const IDEAS = '/api/v1/ideas';
@@ -64,6 +66,15 @@ export class IdeasApi {
     return firstValueFrom(
       this.http.delete<EvaluationCancelled>(`${IDEAS}/${id}/attachments/${attachmentId}`),
     );
+  }
+
+  /** One to five stars; sending the same again changes nothing. */
+  vote(id: string, stars: number): Promise<VoteResult> {
+    return firstValueFrom(this.http.put<VoteResult>(`${IDEAS}/${id}/vote`, { stars }));
+  }
+
+  voters(id: string): Promise<Paged<Voter>> {
+    return firstValueFrom(this.http.get<Paged<Voter>>(`${IDEAS}/${id}/voters${PAGE}`));
   }
 
   /** The most recent one, or null. */

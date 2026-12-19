@@ -60,6 +60,10 @@ describe('IdeaPage', () => {
     page = harness.routeNativeElement!;
     (await nextRequest('GET', '/ideas/i1')).flush(idea);
     await vi.waitFor(() => expect(textOf(page)).toContain(idea.title));
+    if (idea.status !== 'DRAFT') {
+      (await nextRequest('GET', '/ideas/i1/voters?limit=100')).flush({ items: [], count: 0 });
+      await settle(harness.fixture);
+    }
   }
 
   async function answerEvaluation(body: object | null) {

@@ -46,6 +46,10 @@
     </ul>
   }
 
+  @if (idea.status !== 'DRAFT') {
+    <app-vote-panel [idea]="idea" (refreshed)="show($event)" />
+  }
+
   @if (seesEvaluation()) {
     <app-ai-evaluation [idea]="idea" />
   }

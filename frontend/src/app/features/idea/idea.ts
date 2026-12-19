@@ -8,11 +8,12 @@ import { IdeasApi, errorMessage, isNotFound } from '../../core/ideas-api';
 import { Notices } from '../../core/notices';
 import { SessionService } from '../../core/session';
 import { AiEvaluationPanel } from './ai-evaluation';
+import { VotePanel } from './vote-panel/vote-panel';
 
-/** The page of an idea (FR-054). Voting, comments and curation arrive with US2, US3 and US5. */
+/** The page of an idea (FR-054). Comments and curation arrive with US3 and US5. */
 @Component({
   selector: 'app-idea-page',
-  imports: [AiEvaluationPanel, RouterLink],
+  imports: [AiEvaluationPanel, RouterLink, VotePanel],
   templateUrl: './idea.html',
 })
 export class IdeaPage implements OnInit {
@@ -43,6 +44,10 @@ export class IdeaPage implements OnInit {
     } catch (error) {
       this.loadError.set(isNotFound(error) ? 'Não encontramos esta ideia.' : errorMessage(error));
     }
+  }
+
+  protected show(idea: IdeaDetail): void {
+    this.idea.set(idea);
   }
 
   protected publish(): Promise<void> {

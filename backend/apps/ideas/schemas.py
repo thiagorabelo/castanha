@@ -8,6 +8,7 @@ from ninja import Schema
 from pydantic import AfterValidator, StringConstraints
 
 from apps.attachments.schemas import AttachmentOut
+from apps.community.policies import VoteBlock, vote_block_reason
 from apps.ideas.models import DESCRIPTION_MAX_LENGTH, IdeaStatus
 from apps.ideas.policies import can_see_author
 
@@ -65,7 +66,7 @@ class IdeaSummaryOut(Schema):
 
 
 class IdeaDetailOut(IdeaSummaryOut):
-    """The voting and curation fields of contracts/api.md arrive with US2, US5 and US6."""
+    """The curation fields of contracts/api.md arrive with US5 and US6."""
 
     description: str
     attachments: list[AttachmentOut]
@@ -73,6 +74,9 @@ class IdeaDetailOut(IdeaSummaryOut):
     discussion_open: bool
     editable: bool
     content_version: int | None
+    my_vote: int | None
+    can_vote: bool
+    vote_block_reason: VoteBlock | None
 
     @staticmethod
     def resolve_attachments(obj):
@@ -84,6 +88,22 @@ class IdeaDetailOut(IdeaSummaryOut):
     @staticmethod
     def resolve_editable(obj, context):
         return obj.editable and obj.author_id == context["request"].user.pk
+
+    @staticmethod
+    def resolve_my_vote(obj, context):
+        """Only the person's own stars (FR-035)."""
+        return (
+            obj.votes.filter(voter=context["request"].user).values_list("stars", flat=True).first()
+        )
+
+    @staticmethod
+    def resolve_can_vote(obj, context):
+        return vote_block_reason(context["request"].user, obj) is None
+
+    @staticmethod
+    def resolve_vote_block_reason(obj, context):
+        """ "AUTHOR" only reaches the author, because it is about whoever asks (research R12)."""
+        return vote_block_reason(context["request"].user, obj)
 
     @staticmethod
     def resolve_content_version(obj, context):

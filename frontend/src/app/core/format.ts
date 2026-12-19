@@ -24,3 +24,12 @@ export function formatSize(bytes: number): string {
     ? `${NUMBER.format(Math.max(kilobytes, 0.1))} KB`
     : `${NUMBER.format(kilobytes / 1024)} MB`;
 }
+
+const AVERAGE = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+export function formatAverage(value: number): string {
+  return AVERAGE.format(value);
+}

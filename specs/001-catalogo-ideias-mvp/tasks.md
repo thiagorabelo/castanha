@@ -156,21 +156,21 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T072 [P] [US2] Testes de `vote_block_reason` em `backend/tests/unit/test_vote_policy.py`: ordem dos motivos de research R12, membro e ex-membro do Laboratório, saída mais recente, votação reaberta e TI do painel (FR-031, FR-036, FR-037)
-- [ ] T073 [P] [US2] Testes do serviço de voto em `backend/tests/integration/test_vote_service.py`: troca sem contar duas vezes, votos concorrentes, votação encerrada e conferência de `vote_sum` e `vote_count` contra `Vote` (FR-030, FR-032 a FR-034, research R8)
-- [ ] T074 [P] [US2] Testes de contrato de `PUT /ideas/{id}/vote` e `GET /ideas/{id}/voters` em `backend/tests/contract/test_votes_api.py`, com cada código de erro e sem estrelas na lista de nomes (FR-035)
-- [ ] T075 [P] [US2] Testes de anonimato de voto e avaliadores em `backend/tests/anonymity/test_votes.py`, inclusive `vote_block_reason="AUTHOR"` só para o autor
-- [ ] T076 [P] [US2] Testes Vitest das estrelas em `frontend/src/app/shared/star-rating/star-rating.spec.ts`: `radiogroup` nativo, envio com um clique ou pelo teclado, `aria-live` e voto recusado atualizando a tela
-- [ ] T077 [P] [US2] Teste E2E com axe, só com teclado e resultado em até 1 s, em `frontend/e2e/us2-vote.spec.ts` (SC-002)
+- [X] T072 [P] [US2] Testes de `vote_block_reason` em `backend/tests/unit/test_vote_policy.py`: ordem dos motivos de research R12, membro e ex-membro do Laboratório, saída mais recente, votação reaberta e TI do painel (FR-031, FR-036, FR-037)
+- [X] T073 [P] [US2] Testes do serviço de voto em `backend/tests/integration/test_vote_service.py`: troca sem contar duas vezes, votos concorrentes, votação encerrada e conferência de `vote_sum` e `vote_count` contra `Vote` (FR-030, FR-032 a FR-034, research R8)
+- [X] T074 [P] [US2] Testes de contrato de `PUT /ideas/{id}/vote` e `GET /ideas/{id}/voters` em `backend/tests/contract/test_votes_api.py`, com cada código de erro e sem estrelas na lista de nomes (FR-035)
+- [X] T075 [P] [US2] Testes de anonimato de voto e avaliadores em `backend/tests/anonymity/test_votes.py`, inclusive `vote_block_reason="AUTHOR"` só para o autor
+- [X] T076 [P] [US2] Testes Vitest das estrelas em `frontend/src/app/shared/star-rating/star-rating.spec.ts`: `radiogroup` nativo, envio com um clique ou pelo teclado, `aria-live` e voto recusado atualizando a tela
+- [X] T077 [P] [US2] Teste E2E com axe, só com teclado e resultado em até 1 s, em `frontend/e2e/us2-vote.spec.ts` (SC-002)
 
 ### Implementation for User Story 2
 
-- [ ] T078 [US2] Criar `Vote`, a migração em `backend/apps/community/models.py` e a factory em `backend/tests/factories.py`. Campos (data-model.md): `Vote.id`, `Vote.idea`, `Vote.voter`, `Vote.stars`, `Vote.updated_at`
-- [ ] T079 [US2] Implementar `vote_block_reason` em `backend/apps/community/policies.py` (depende de T078)
-- [ ] T080 [US2] Implementar o voto transacional e o recálculo de totais de uma ideia em `backend/apps/community/services.py` (depende de T079)
-- [ ] T081 [US2] Implementar as rotas de voto e avaliadores em `backend/apps/community/api.py` e preencher `my_vote`, `can_vote` e `vote_block_reason` em `backend/apps/ideas/schemas.py` (depende de T080)
-- [ ] T082 [P] [US2] Implementar o componente de estrelas em `frontend/src/app/shared/star-rating/`
-- [ ] T083 [US2] Integrar a votação em `frontend/src/app/features/idea/vote-panel/` e na página da ideia: média ou "sem avaliações", contagem, nomes, motivo do bloqueio e aviso de FR-101 (FR-054; depende de T082, T081)
+- [X] T078 [US2] Criar `Vote`, a migração em `backend/apps/community/models.py` e a factory em `backend/tests/factories.py`. Campos (data-model.md): `Vote.id`, `Vote.idea`, `Vote.voter`, `Vote.stars`, `Vote.updated_at`
+- [X] T079 [US2] Implementar `vote_block_reason` em `backend/apps/community/policies.py` (depende de T078)
+- [X] T080 [US2] Implementar o voto transacional e o recálculo de totais de uma ideia em `backend/apps/community/services.py` (depende de T079)
+- [X] T081 [US2] Implementar as rotas de voto e avaliadores em `backend/apps/community/api.py` e preencher `my_vote`, `can_vote` e `vote_block_reason` em `backend/apps/ideas/schemas.py` (depende de T080)
+- [X] T082 [P] [US2] Implementar o componente de estrelas em `frontend/src/app/shared/star-rating/`
+- [X] T083 [US2] Integrar a votação em `frontend/src/app/features/idea/vote-panel/` e na página da ideia: média ou "sem avaliações", contagem, nomes, motivo do bloqueio e aviso de FR-101 (FR-054; depende de T082, T081)
 
 **Checkpoint**: US1 e US2 funcionam.
 

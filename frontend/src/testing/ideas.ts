@@ -27,6 +27,9 @@ export function ideaDetail(overrides: Partial<IdeaDetail> = {}): IdeaDetail {
     discussion_open: false,
     editable: true,
     content_version: 1,
+    my_vote: null,
+    can_vote: false,
+    vote_block_reason: 'VOTING_CLOSED',
     ...overrides,
   };
 }
