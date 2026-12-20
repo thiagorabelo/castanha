@@ -65,3 +65,18 @@ def test_visible_to_everyone_once_revealed_except_the_file_name(outsider, secret
     response = outsider.get(f"/api/v1/ideas/{idea.pk}")
     assert response.json()["author"]["name"] == secret_author.full_name
     assert ORIGINAL_NAME not in response.text
+
+
+def test_creating_an_idea_and_reading_the_configuration_tell_nothing(
+    outsider, idea, assert_anonymous
+):
+    """The routes that never carry another person's idea are checked too (T146)."""
+    created = outsider.post(
+        "/api/v1/ideas", {"title": "Outra ideia", "description": "Texto."}, "application/json"
+    )
+    config = outsider.get("/api/v1/config")
+
+    assert (created.status_code, config.status_code) == (201, 200)
+    assert created.json()["author"]["name"] == outsider.user.full_name
+    for response in (created, config):
+        assert_anonymous(response)

@@ -60,8 +60,15 @@ def test_restricted_routes_tell_outsiders_nothing(outsider, idea, assert_anonymo
         outsider.post(f"/api/v1/comments/{comment.pk}/hide", {"justification": "x"}, JSON),
         outsider.post(f"/api/v1/comments/{comment.pk}/restore", {}, JSON),
         outsider.get("/api/v1/users", {"q": "Zenobia"}),
-        outsider.get("/api/v1/roles/lab"),
-        outsider.get("/api/v1/roles/management"),
+        *[
+            answer
+            for role in ("lab", "management")
+            for answer in (
+                outsider.get(f"/api/v1/roles/{role}"),
+                outsider.post(f"/api/v1/roles/{role}", {"user_id": str(idea.author_id)}, JSON),
+                outsider.delete(f"/api/v1/roles/{role}/{idea.author_id}"),
+            )
+        ],
     ]
     assert {answer.status_code for answer in answers} == {403}
     for answer in answers:

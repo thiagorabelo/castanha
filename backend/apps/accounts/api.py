@@ -1,3 +1,4 @@
+from typing import Annotated
 from uuid import UUID
 
 from django.conf import settings
@@ -6,6 +7,7 @@ from django.http import Http404
 from django.middleware.csrf import get_token
 from ninja import Field, Query, Router, Schema, Status
 from ninja.pagination import paginate
+from pydantic import WithJsonSchema
 
 from apps.accounts import services
 from apps.accounts.models import RoleGrant, User
@@ -15,6 +17,9 @@ from config.errors import DomainError
 router = Router()
 MEGABYTE = 1024 * 1024
 ROLES = {"lab": RoleGrant.Role.LAB, "management": RoleGrant.Role.MANAGEMENT}
+# Documents `/roles/lab` and `/roles/management` in the OpenAPI (contracts/api.md). It stays a
+# plain string on purpose: someone outside the Laboratório gets 403 before an unknown role's 404.
+RoleName = Annotated[str, WithJsonSchema({"type": "string", "enum": list(ROLES)})]
 
 
 @router.get("/config", response=ConfigOut, auth=None)
@@ -78,14 +83,14 @@ def search_users(request, filters: Query[UserSearch]):
 
 
 @router.get("/roles/{role}", response=list[UserOut])
-def list_members(request, role: str):
+def list_members(request, role: RoleName):
     """Current members, including deactivated ones, so they can be removed (FR-004)."""
     flag = services.FLAGS[_role(request, role)]
     return User.objects.filter(**{flag: True}).order_by("full_name", "pk")
 
 
 @router.post("/roles/{role}", response={201: UserOut})
-def grant(request, role: str, data: RoleGrantIn):
+def grant(request, role: RoleName, data: RoleGrantIn):
     role = _role(request, role)
     subject = _user(data.user_id)
     services.grant_role(request.user, subject, role)
@@ -94,7 +99,7 @@ def grant(request, role: str, data: RoleGrantIn):
 
 
 @router.delete("/roles/{role}/{uuid:user_id}", response={204: None})
-def revoke(request, role: str, user_id: UUID):
+def revoke(request, role: RoleName, user_id: UUID):
     role = _role(request, role)
     services.revoke_role(request.user, _user(user_id), role)
     return Status(204, None)

@@ -325,13 +325,13 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T145 [P] Teste que compara todas as rotas e schemas do OpenAPI gerado com contracts/api.md em `backend/tests/contract/test_openapi.py`
-- [ ] T146 [P] Teste que falha se alguma rota do OpenAPI não estiver coberta pela suíte de anonimato em `backend/tests/anonymity/test_route_coverage.py`
-- [ ] T147 [P] Teste E2E de axe em todas as telas, inclusive erros e diálogos, em `frontend/e2e/a11y.spec.ts` (FR-093, SC-010)
-- [ ] T148 [P] Escrever os ADRs de busca FTS, sessão OIDC com provedor configurável, entrega de anexos, política de anonimato, Agno com LiteLLM e painel de emergência em `docs/adr/` (research R10)
-- [ ] T149 [P] Escrever `README.md`: visão geral, como subir e testar, variáveis de ambiente, como configurar cada provedor de login, links para ADRs e incidentes
-- [ ] T150 Corrigir, sempre a partir de um teste que falha, o que T145, T146 e T147 revelarem em `backend/` e `frontend/`
-- [ ] T151 Executar os cenários 1 a 9 e a parte do Keycloak local do 11 de `specs/001-catalogo-ideias-mvp/quickstart.md` e registrar o resultado em `docs/validacao-mvp.md`, com a conferência de que telas, e-mails, mensagens de erro e painel de emergência estão em português do Brasil (FR-092), e separando o que exige verificação humana (leitor de tela e roteiro eMAG)
+- [X] T145 [P] Teste que compara todas as rotas e schemas do OpenAPI gerado com contracts/api.md em `backend/tests/contract/test_openapi.py`
+- [X] T146 [P] Teste que falha se alguma rota do OpenAPI não estiver coberta pela suíte de anonimato em `backend/tests/anonymity/test_route_coverage.py`
+- [X] T147 [P] Teste E2E de axe em todas as telas, inclusive erros e diálogos, em `frontend/e2e/a11y.spec.ts` (FR-093, SC-010)
+- [X] T148 [P] Escrever os ADRs de busca FTS, sessão OIDC com provedor configurável, entrega de anexos, política de anonimato, Agno com LiteLLM e painel de emergência em `docs/adr/` (research R10)
+- [X] T149 [P] Escrever `README.md`: visão geral, como subir e testar, variáveis de ambiente, como configurar cada provedor de login, links para ADRs e incidentes
+- [X] T150 Corrigir, sempre a partir de um teste que falha, o que T145, T146 e T147 revelarem em `backend/` e `frontend/`
+- [X] T151 Executar os cenários 1 a 9 e a parte do Keycloak local do 11 de `specs/001-catalogo-ideias-mvp/quickstart.md` e registrar o resultado em `docs/validacao-mvp.md`, com a conferência de que telas, e-mails, mensagens de erro e painel de emergência estão em português do Brasil (FR-092), e separando o que exige verificação humana (leitor de tela e roteiro eMAG)
 
 ---
 

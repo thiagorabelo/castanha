@@ -52,3 +52,34 @@ def assert_anonymous(secret_author):
             assert secret.lower() not in text, secret
 
     return check
+
+
+# --- Route coverage (T146) -----------------------------------------------------------------------
+# Every request made by this suite is recorded, so test_route_coverage.py can check that no route
+# of the OpenAPI was left out. That file always runs last.
+
+COVERAGE_FILE = "test_route_coverage.py"
+EXERCISED = []  # (method, Django route, URL kwargs)
+
+
+def pytest_collection_modifyitems(session, config, items):
+    last = [item for item in items if item.path.name == COVERAGE_FILE]
+    others = [item for item in items if item.path.name != COVERAGE_FILE]
+    items[:] = others + last
+
+
+@pytest.fixture(autouse=True)
+def _record_routes():
+    from django.core.signals import request_started
+    from django.urls import Resolver404, resolve
+
+    def record(sender, environ, **kwargs):
+        try:
+            match = resolve(environ["PATH_INFO"])
+        except Resolver404:
+            return
+        EXERCISED.append((environ["REQUEST_METHOD"], match.route, match.kwargs))
+
+    request_started.connect(record, dispatch_uid="anonymity-route-coverage")
+    yield
+    request_started.disconnect(dispatch_uid="anonymity-route-coverage")
