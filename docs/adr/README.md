@@ -1,0 +1,19 @@
+# Registros de decisão de arquitetura (ADRs)
+
+Cada ADR registra uma decisão que afeta a estrutura do Catálogo de Ideias, por que ela foi tomada e o
+que foi deixado de lado. A análise completa de cada uma está em
+[research.md](../../specs/001-catalogo-ideias-mvp/research.md), citado em cada registro.
+
+| Nº | Decisão | Situação |
+|----|---------|----------|
+| [0001](0001-busca-postgresql-fts.md) | Busca textual com o full-text search do PostgreSQL | Aceita |
+| [0002](0002-sessao-oidc-backend.md) | Login OIDC no backend, com um provedor configurável por ambiente | Aceita |
+| [0003](0003-entrega-de-anexos-pelo-backend.md) | Anexos limpos no recebimento e entregues só pelo backend | Aceita |
+| [0004](0004-politica-de-anonimato.md) | Política de anonimato do autor em um só lugar | Aceita |
+| [0005](0005-agno-litellm.md) | Agno como camada de acesso à IA, ligado só ao LiteLLM | Aceita |
+| [0006](0006-painel-de-emergencia.md) | Painel de emergência da TI com o Django admin | Aceita |
+
+Para uma nova decisão, copie a estrutura de um ADR existente (Contexto, Decisão, Consequências,
+Alternativas consideradas), use o próximo número e acrescente uma linha nesta tabela. Um ADR aceito
+não é reescrito: se a decisão mudar, um novo ADR o substitui, e a situação do antigo passa a
+"Substituída por 000N".

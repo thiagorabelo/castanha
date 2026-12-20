@@ -1,0 +1,56 @@
+<a class="skip-link" href="#conteudo" (click)="skipToContent($event)">Pular para o conteúdo</a>
+
+<header class="bg-blue-900 text-white">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+    <p class="mr-auto text-lg font-bold">Catálogo de Ideias de Inovação</p>
+    @if (session.me(); as me) {
+      <span>{{ me.name }}</span>
+      <form method="post" action="/oidc/logout/" (submit)="addCsrfToken(token)">
+        <input #token type="hidden" name="csrfmiddlewaretoken" />
+        <button type="submit" class="cursor-pointer underline">Sair</button>
+      </form>
+    } @else {
+      <a class="underline" [href]="loginUrl">Entrar</a>
+    }
+  </div>
+  @if (menu().length) {
+    <nav aria-label="Principal" class="bg-blue-950">
+      <ul class="mx-auto flex max-w-5xl flex-wrap gap-x-6 px-4">
+        @for (item of menu(); track item.path) {
+          <li>
+            <a
+              class="block border-b-4 border-transparent py-2"
+              [routerLink]="item.path"
+              routerLinkActive="!border-white font-bold"
+              ariaCurrentWhenActive="page"
+              [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+              >{{ item.label }}</a
+            >
+          </li>
+        }
+      </ul>
+    </nav>
+  }
+</header>
+
+@if (session.expired()) {
+  <app-session-expired />
+}
+
+<main #main id="conteudo" tabindex="-1" class="mx-auto w-full max-w-5xl grow px-4 py-8">
+  @if (session.unavailable()) {
+    <div role="alert" class="mb-6 border-l-4 border-red-700 bg-red-50 p-4">
+      <p>O catálogo está fora do ar no momento. Tente de novo em alguns minutos.</p>
+    </div>
+  }
+  <router-outlet />
+</main>
+
+<footer class="border-t border-gray-300 bg-gray-100">
+  <p class="mx-auto max-w-5xl px-4 py-4">
+    Tribunal Regional Eleitoral do Piauí ·
+    <a routerLink="/privacidade">Privacidade</a>
+  </p>
+</footer>
+
+<p class="sr-only" aria-live="polite">{{ announcer.message() }}</p>

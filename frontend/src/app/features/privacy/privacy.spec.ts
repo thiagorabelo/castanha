@@ -1,0 +1,44 @@
+import { TestBed } from '@angular/core/testing';
+
+import { CONFIG, httpProviders } from '../../../testing/session';
+import { PublicConfig } from '../../core/api.types';
+import { SessionService } from '../../core/session';
+import { Privacy } from './privacy';
+
+describe('Privacy', () => {
+  async function text(config: Partial<PublicConfig> | null = {}): Promise<string> {
+    TestBed.configureTestingModule({ providers: httpProviders });
+    TestBed.inject(SessionService).config.set(config && { ...CONFIG, ...config });
+    const fixture = TestBed.createComponent(Privacy);
+    await fixture.whenStable();
+    return (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
+  }
+
+  it('shows both periods, the contact and the AI provider from the configuration', async () => {
+    const page = await text();
+    expect(page).toContain('90 dias');
+    expect(page).toContain('45 dias');
+    expect(page).toContain('encarregado@tre-pi.example');
+    expect(page).toContain('Provedor X, que não guarda o conteúdo.');
+  });
+
+  it('tells about Google as a third party only when it is the login service', async () => {
+    expect(await text({ login_provider: 'GOOGLE' })).toContain('empresa externa ao TRE-PI');
+  });
+
+  it('names the single sign-on otherwise', async () => {
+    const page = await text();
+    expect(page).toContain('login único do TRE-PI');
+    expect(page).not.toContain('Google');
+  });
+
+  it('says so when a value is not configured or not loaded', async () => {
+    expect(await text({ privacy_contact: '', ai_provider_notice: '' })).toContain(
+      'ainda não foi informado',
+    );
+  });
+
+  it('still opens without the configuration', async () => {
+    expect(await text(null)).toContain('Não foi possível carregar');
+  });
+});

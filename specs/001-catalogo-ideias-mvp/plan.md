@@ -43,7 +43,7 @@ emergência. Uma suíte de testes dedicada verifica a política.
 
 ## Technical Context
 
-**Language/Version**: Python 3.14 (backend); TypeScript, Angular 22 LTS (frontend). Ver research
+**Language/Version**: Python 3.14 (backend); TypeScript, Angular 21 LTS (frontend). Ver research
 R9.
 
 **Primary Dependencies**: Django ≥ 5.2.8, Django Ninja 1.8.0, Psycopg 3,
@@ -103,7 +103,7 @@ Verificado contra a constituição **1.4.0**.
 | Backend Python 3.14 / Django ≥ 5.2.8 / Ninja 1.8.0 / PG 18 / Psycopg 3 | Adotado. | ✅ |
 | Celery + Redis só para assincronia real | Só para a IA, os e-mails e as rotinas de reenvio, recuperação e limpeza. | ✅ |
 | Object storage Silo + `pgsty/mc` na tag fixada | Serviços `silo` e `mc` no Compose, com `RELEASE.2026-12-16T00-00-00Z`. | ✅ |
-| Angular LTS + Tailwind | Angular 22 (LTS; confirmar no início) + Tailwind. | ✅ |
+| Angular LTS + Tailwind | Angular 21 (LTS; confirmado na implementação, o 22 ainda não é LTS) + Tailwind. | ✅ |
 | OIDC com um único provedor ativo (Keycloak 24.0.4, realm TRE-PI, ou Google Workspace restrito aos domínios), sem cadastro local | `mozilla-django-oidc`, sem senha local. `OIDC_PROVIDER` escolhe o provedor, e `OIDC_ALLOWED_DOMAINS` é obrigatório nos dois. No Google, `hd` e `email_verified` são conferidos. Keycloak 24.0.4 no Compose, para desenvolvimento e testes (R2). | ✅ |
 | IA só via LiteLLM interno; modelo configurável | Agno com `LiteLLMOpenAI` (`base_url` = LiteLLM, `id` = `AI_MODEL`), sempre passado explicitamente, para que o modelo padrão da OpenAI do Agno nunca seja usado. `OPENAI_API_KEY` não é definida nos contêineres. Testes verificam a classe do modelo e o `base_url`. Usar provedores fora do LiteLLM exigiria uma emenda à constituição (R4). | ✅ |
 | Docker Compose para dev e testes | Todos os serviços em contêineres; os testes rodam via `docker compose run`. | ✅ |

@@ -1,0 +1,164 @@
+import { HttpTestingController } from '@angular/common/http/testing';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { ideaDetail, nextRequest, settle, textOf } from '../../../../testing/ideas';
+import { httpProviders } from '../../../../testing/session';
+import { Announcer } from '../../../core/announcer';
+import { IdeaDetail } from '../../../core/api.types';
+import { VotePanel } from './vote-panel';
+
+const OPEN: Partial<IdeaDetail> = {
+  status: 'IN_REVIEW',
+  editable: false,
+  voting_open: true,
+  can_vote: true,
+  vote_block_reason: null,
+};
+
+@Component({
+  imports: [VotePanel],
+  template: `<app-vote-panel [idea]="idea()" (refreshed)="idea.set($event)" />`,
+})
+class Host {
+  readonly idea = signal<IdeaDetail>(ideaDetail(OPEN));
+}
+
+describe('VotePanel', () => {
+  let page: HTMLElement;
+  let host: Host;
+  let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
+
+  async function open(
+    overrides: Partial<IdeaDetail> = {},
+    voters = { items: [] as object[], count: 0 },
+  ) {
+    TestBed.configureTestingModule({ providers: httpProviders });
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    host.idea.set(ideaDetail({ ...OPEN, ...overrides }));
+    page = fixture.nativeElement;
+    (await nextRequest('GET', '/ideas/i1/voters?limit=100')).flush(voters);
+    await settle(fixture);
+  }
+
+  const radios = () => [...page.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+
+  it('tells without a click that names are public and the stars are not (FR-101)', async () => {
+    await open();
+    const notice = page.querySelector<HTMLElement>('#aviso-voto')!;
+    expect(textOf(notice)).toMatch(/nome de quem avalia é visível a todos/);
+    expect(textOf(notice)).toMatch(/nota de cada pessoa não/);
+    expect(notice.querySelector('button, input')).toBeNull();
+  });
+
+  it('shows "sem avaliações" or the average with its count, and the voters', async () => {
+    await open({}, { items: [], count: 0 });
+    expect(textOf(page)).toContain('Sem avaliações');
+    expect(textOf(page)).toContain('Ninguém avaliou ainda');
+    TestBed.resetTestingModule();
+    await open(
+      { average: 4.5, vote_count: 2 },
+      {
+        items: [
+          { id: 'u1', name: 'Ana' },
+          { id: 'u2', name: 'Bruno' },
+        ],
+        count: 2,
+      },
+    );
+    expect(textOf(page)).toMatch(/4,5 de 5 · 2 avaliações/);
+    expect(textOf(page)).toContain('Ana');
+    expect(textOf(page)).toContain('Bruno');
+    expect(textOf(page)).not.toContain('Ninguém');
+  });
+
+  it('sends the vote with one click and updates the numbers and the live region', async () => {
+    await open();
+    radios()[3].click();
+    const request = await nextRequest('PUT', '/ideas/i1/vote');
+    expect(request.request.body).toEqual({ stars: 4 });
+    request.flush({ average: 4, vote_count: 1, my_vote: 4 });
+    (await nextRequest('GET', '/ideas/i1/voters?limit=100')).flush({
+      items: [{ id: 'u1', name: 'Servidor Um' }],
+      count: 1,
+    });
+    await settle(fixture);
+    expect(textOf(page)).toMatch(/4,0 de 5 · 1 avaliação/);
+    expect(textOf(page)).toContain('Sua nota: 4 de 5');
+    expect(radios()[3].checked).toBe(true);
+    expect(textOf(page)).toContain('Servidor Um');
+    expect(TestBed.inject(Announcer).message()).toBe(
+      'Sua nota foi registrada: 4 estrelas. Média 4,0, 1 avaliação.',
+    );
+  });
+
+  it('sends one vote at a time and keeps only the last choice that waited', async () => {
+    await open();
+    radios()[0].click();
+    const first = await nextRequest('PUT', '/ideas/i1/vote');
+    radios()[1].click();
+    radios()[2].click();
+    TestBed.inject(HttpTestingController).expectNone({
+      method: 'PUT',
+      url: '/api/v1/ideas/i1/vote',
+    });
+    first.flush({ average: 1, vote_count: 1, my_vote: 1 });
+    const second = await nextRequest('PUT', '/ideas/i1/vote');
+    expect(second.request.body).toEqual({ stars: 3 });
+    second.flush({ average: 3, vote_count: 1, my_vote: 3 });
+    (await nextRequest('GET', '/ideas/i1/voters?limit=100')).flush({ items: [], count: 1 });
+    await settle(fixture);
+    expect(textOf(page)).toContain('Sua nota: 3 de 5');
+  });
+
+  it('updates the screen when the vote is refused, and says why', async () => {
+    await open();
+    radios()[4].click();
+    (await nextRequest('PUT', '/ideas/i1/vote')).flush(
+      { code: 'voting_closed', message: 'A votação desta ideia está encerrada.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    (await nextRequest('GET', '/ideas/i1')).flush(
+      ideaDetail({
+        status: 'REVIEW_CLOSED',
+        can_vote: false,
+        vote_block_reason: 'VOTING_CLOSED',
+        average: 3.5,
+        vote_count: 2,
+      }),
+    );
+    await settle(fixture);
+    const alert = page.querySelector('[role=alert]')!;
+    expect(textOf(alert as HTMLElement)).toContain('votação desta ideia está encerrada');
+    expect(radios()).toEqual([]);
+    expect(textOf(page)).toMatch(/3,5 de 5 · 2 avaliações/);
+    expect(TestBed.inject(Announcer).message()).toContain('encerrada');
+  });
+
+  it.each([
+    ['VOTING_CLOSED', /votação desta ideia está encerrada/],
+    ['AUTHOR', /autor desta ideia e não pode avaliá-la/],
+    ['LAB', /Laboratório de Inovação não avalia/],
+    ['EMERGENCY_ADMIN', /painel de emergência não avalia/],
+    ['FORMER_LAB', /antes da sua saída do Laboratório/],
+  ] as const)('explains the block %s and offers no stars', async (reason, text) => {
+    await open({ can_vote: false, vote_block_reason: reason, my_vote: 2 });
+    expect(radios()).toEqual([]);
+    expect(textOf(page)).toMatch(text);
+    expect(textOf(page)).toContain('Sua nota: 2 de 5');
+  });
+
+  it('keeps showing the page when the names cannot be loaded', async () => {
+    TestBed.configureTestingModule({ providers: httpProviders });
+    fixture = TestBed.createComponent(Host);
+    page = fixture.nativeElement;
+    (await nextRequest('GET', '/ideas/i1/voters?limit=100')).flush(null, {
+      status: 500,
+      statusText: 'Error',
+    });
+    await settle(fixture);
+    expect(textOf(page)).toContain('Não foi possível carregar os nomes');
+    expect(radios().length).toBe(5);
+  });
+});

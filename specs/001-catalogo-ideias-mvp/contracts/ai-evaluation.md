@@ -13,8 +13,8 @@ O LiteLLM do TRE **repassa o conteúdo a um provedor externo**. Nada é enviado 
 
 - O acesso é feito pelo framework **Agno**, com um `Agent` sem estado criado a cada avaliação
   em `ai_evaluation/client.py`, o único módulo que importa o Agno. O modelo é sempre
-  `agno.models.litellm.LiteLLMOpenAI(id=AI_MODEL, base_url=LITELLM_BASE_URL,
-  api_key=LITELLM_API_KEY)`, passado explicitamente. O agente nunca é criado sem modelo, porque
+  `agno.models.openai.like.OpenAILike(id=AI_MODEL, base_url=LITELLM_BASE_URL,
+  api_key=LITELLM_API_KEY)`, passado explicitamente (a reserva prevista em research R4). O agente nunca é criado sem modelo, porque
   o Agno cairia no modelo padrão da OpenAI.
 - O agente não tem `db`, memória, resumos de sessão, histórico, `knowledge` nem *tools*.
   Também é criado com `telemetry=False`, e `AGNO_TELEMETRY=false` fica no ambiente.
@@ -85,11 +85,11 @@ inválida.
 
 | Situação | Resultado |
 |----------|-----------|
-| Timeout, erro de rede, HTTP 429/5xx | Volta a `PENDING`, com nova tentativa **da tarefa Celery** com *backoff* (até `AI_MAX_ATTEMPTS` seguidas, padrão 5). O Agno e o SDK não repetem a chamada. |
+| Timeout (inclusive HTTP 408 e 504 do LiteLLM), erro de rede, HTTP 429/5xx | Volta a `PENDING`, com nova tentativa **da tarefa Celery** com *backoff* (até `AI_MAX_ATTEMPTS` seguidas, padrão 5). O Agno e o SDK não repetem a chamada. |
 | Tentativas seguidas esgotadas | Continua `PENDING`; o *job* periódico a retoma em um novo ciclo até a IA voltar, sem limite (FR-027) |
 | Tempo excedido em `AI_MAX_TIMEOUT_CYCLES` ciclos seguidos (padrão 3), com a IA respondendo a outras ideias | `FAILED`; o autor pode pedir de novo. A regra exata está em data-model.md, "AIEvaluation" |
 | JSON inválido, campo faltando, nota fora de 0–5 | `FAILED` imediato (sem *retry*) |
-| HTTP 4xx (exceto 429) | `FAILED` imediato; registra `failure_reason` |
+| HTTP 4xx (exceto 408 e 429) | `FAILED` imediato; registra `failure_reason` |
 | `AI_ENABLED=false` | Nenhuma chamada; a avaliação fica `PENDING`, sem gastar tentativas, até a IA ser religada |
 | Avaliação `PENDING` sem entrar na fila (`queued_at`) há mais de `AI_STALE_MINUTES` (padrão 10; deve ser maior que `AI_TIMEOUT_SECONDS`) | O *job* periódico (a cada minuto) a coloca de novo na fila |
 | Avaliação `RUNNING` há mais de `AI_STALE_MINUTES` (por exemplo, o worker caiu) | O *job* periódico a devolve a `PENDING` e a coloca de novo na fila |

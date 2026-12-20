@@ -1,0 +1,104 @@
+@if (loadError()) {
+  <h1>Ideia</h1>
+  <p role="alert" class="error">{{ loadError() }}</p>
+  <p><a routerLink="/">Voltar ao catálogo</a></p>
+} @else if (idea(); as idea) {
+  <h1 #title class="break-words" tabindex="-1">{{ idea.title }}</h1>
+  @for (notice of notices; track $index) {
+    <p role="status" class="notice">{{ notice }}</p>
+  }
+  <p>
+    <strong>{{ labels[idea.status] }}</strong>
+    @if (idea.published_at) {
+      · Publicada em {{ date(idea.published_at) }}
+    }
+    @if (idea.author) {
+      · Autor: {{ idea.author.name }}
+    }
+  </p>
+  @if (idea.is_hidden) {
+    <p class="notice">Esta ideia foi ocultada pela moderação e não aparece no catálogo.</p>
+  }
+  @if (idea.editable) {
+    <p>Só você vê este rascunho.</p>
+  }
+
+  <h2>Descrição</h2>
+  <p class="break-words whitespace-pre-wrap">{{ idea.description }}</p>
+
+  @if (idea.attachments.length) {
+    <h2>Anexos</h2>
+    <ul>
+      @for (attachment of idea.attachments; track attachment.id) {
+        <li>
+          <a [href]="attachment.download_url" download>{{ attachment.name }}</a>
+          ({{ size(attachment.size_bytes) }})
+          @if (attachment.kind === 'IMAGE') {
+            <img
+              class="mt-2 max-h-80 max-w-full border border-gray-300"
+              loading="lazy"
+              [src]="attachment.download_url"
+              [alt]="'Imagem anexada: ' + attachment.name"
+            />
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  @if (idea.can_prioritize) {
+    <div class="my-4">
+      <app-prioritize [idea]="idea" (prioritized)="prioritized($event)" />
+    </div>
+  }
+
+  @if (curates()) {
+    <app-curation [idea]="idea" (refreshed)="show($event)" />
+  }
+
+  @if (idea.status !== 'DRAFT') {
+    <app-vote-panel [idea]="idea" (refreshed)="show($event)" />
+  }
+
+  @if (seesEvaluation()) {
+    <app-ai-evaluation [idea]="idea" />
+  }
+
+  @if (idea.status !== 'DRAFT') {
+    <app-comments [idea]="idea" (refreshed)="show($event)" />
+  }
+
+  @if (idea.editable) {
+    <h2>Próximo passo</h2>
+    <p id="aviso-publicar">
+      Ao publicar, a ideia aparece no catálogo, sem o seu nome, e abre para votação. Depois disso,
+      não pode mais ser editada nem excluída. A avaliação da IA não é necessária.
+    </p>
+    <p class="flex flex-wrap gap-3">
+      <button
+        type="button"
+        class="button"
+        aria-describedby="aviso-publicar"
+        [attr.aria-disabled]="busy()"
+        (click)="publish()"
+      >
+        Publicar
+      </button>
+      <a class="button-secondary" [routerLink]="['/ideias', idea.id, 'editar']">Editar</a>
+      <button
+        type="button"
+        class="button-secondary"
+        [attr.aria-disabled]="busy()"
+        (click)="remove()"
+      >
+        Excluir rascunho
+      </button>
+    </p>
+  }
+  @if (error()) {
+    <p role="alert" class="error">{{ error() }}</p>
+  }
+} @else {
+  <h1>Ideia</h1>
+  <p>Carregando…</p>
+}

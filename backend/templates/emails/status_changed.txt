@@ -1,0 +1,8 @@
+Mudança de status na sua ideia "{{ idea_title }}"
+{% if justification %}O Laboratório de Inovação desfez a última mudança de status da sua ideia "{{ idea_title }}". Ela passou de "{{ from_status }}" para "{{ to_status }}".
+
+Justificativa:
+{{ justification }}{% else %}A sua ideia "{{ idea_title }}" passou de "{{ from_status }}" para "{{ to_status }}".{% endif %}
+
+Veja a ideia:
+{{ idea_url }}

@@ -1,0 +1,11 @@
+Conteúdo ocultado na ideia "{{ idea_title }}"
+{% if excerpt %}O Laboratório de Inovação ocultou o seu comentário na ideia "{{ idea_title }}".{% else %}O Laboratório de Inovação ocultou a sua ideia "{{ idea_title }}".{% endif %} O conteúdo não foi apagado, mas deixou de ser exibido aos demais servidores.
+{% if excerpt %}
+Trecho do comentário:
+{{ excerpt }}
+{% endif %}
+Justificativa:
+{{ justification }}
+
+Veja a ideia:
+{{ idea_url }}

@@ -113,7 +113,7 @@ Recusa de conta de fora dos domínios institucionais (FR-001, FR-107, research R
 | is_hidden | bool | padrão `false`; moderação (FR-074) |
 | vote_count | int | padrão 0; desnormalizado (research R8) |
 | vote_sum | int | padrão 0; desnormalizado |
-| search_vector | tsvector **gerado** | `setweight(to_tsvector('pt_unaccent', title),'A') \|\| setweight(to_tsvector('pt_unaccent', description),'B')`; nunca contém dados do autor (research R1) |
+| search_vector | tsvector **gerado** | `setweight(to_tsvector('pt_unaccent', fold_plural(title)),'A') \|\| setweight(to_tsvector('pt_unaccent', fold_plural(description)),'B')`; `fold_plural` troca o final "-ões" por "-ao" (não é função do banco, e sim a expressão `regexp_replace` de research R1); nunca contém dados do autor (research R1) |
 | created_at, updated_at | timestamptz | |
 
 **Status** (`IdeaStatus`): `DRAFT` (Rascunho), `IN_REVIEW` (Em avaliação), `REVIEW_CLOSED`

@@ -1,0 +1,19 @@
+{% extends "admin/accounts/user/action_confirmation.html" %}
+
+{% block reminders %}
+<h2>Antes de confirmar</h2>
+<ul>
+  <li>Confira a identidade da pessoa que pediu a liberação: ela entrará como usuário novo com este
+    e-mail.</li>
+  <li>Se o e-mail passou a outra pessoa, retire-o de <code>LAB_INITIAL_MEMBERS</code> e de
+    <code>EMERGENCY_ADMIN_USERS</code> na configuração antes de liberar.</li>
+</ul>
+<h2>O que esta ação faz</h2>
+<ul>
+  <li>Troca o e-mail e o login do cadastro antigo por valores neutros.</li>
+  <li>Desativa o cadastro antigo.</li>
+  <li>Apaga os e-mails ainda não enviados a ele.</li>
+  <li>Mantém nome, ideias (inclusive rascunhos), votos, comentários e perfis, que ficam sem efeito.
+    Os perfis só voltam à pessoa por nova concessão.</li>
+</ul>
+{% endblock %}

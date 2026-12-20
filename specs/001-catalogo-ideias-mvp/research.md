@@ -20,12 +20,16 @@ busca (decisão do solicitante em 2026-12-17).
   ALTER TEXT SEARCH CONFIGURATION pt_unaccent
     ALTER MAPPING FOR hword, hword_part, word WITH unaccent, portuguese_stem;
   ```
-  O `unaccent` roda antes do stemmer de português, no documento e na consulta. Por isso
+  O `unaccent` roda antes do stemmer de português, no documento e na consulta.
+- **Plural em "-ões"**: sem acento, o stemmer não relaciona "-ao" e "-oes" ("inovacao" vira `inovaca`,
+  e "inovacoes", `inovaco`). Por isso, antes da configuração, a terminação "-ões" (com ou sem acento)
+  é trocada por "-ao", no documento e na consulta, por uma única função (`fold_plural`, em
+  `ideas/search.py`): `regexp_replace(texto, '[oóôõOÓÔÕ][eE][sS]\M', 'ao', 'g')`. Com isso,
   "inovacao", "Inovação" e "INOVAÇÕES" caem no mesmo lexema. Isso atende ao requisito de ignorar
   maiúsculas, minúsculas e acentos.
 - **Coluna gerada e indexada** em `Idea`:
-  `search_vector = setweight(to_tsvector('pt_unaccent', coalesce(title,'')), 'A') ||
-  setweight(to_tsvector('pt_unaccent', coalesce(description,'')), 'B')`.
+  `search_vector = setweight(to_tsvector('pt_unaccent', coalesce(fold_plural(title),'')), 'A') ||
+  setweight(to_tsvector('pt_unaccent', coalesce(fold_plural(description),'')), 'B')`.
   Ela é declarada no Django como `GeneratedField(..., output_field=SearchVectorField(),
   db_persist=True)` e tem um índice `GinIndex`. `to_tsvector(regconfig, text)` é `IMMUTABLE`,
   então pode ser usado numa coluna gerada. O banco mantém o vetor sozinho, sem trigger nem
@@ -37,8 +41,8 @@ busca (decisão do solicitante em 2026-12-17).
 - **Consulta**: o texto do usuário é normalizado no backend. Ele é dividido em palavras, os
   caracteres especiais do `tsquery` são descartados e cada palavra vira um prefixo (`termo:*`),
   com as palavras unidas por AND. Depois ele é aplicado com
-  `to_tsquery('pt_unaccent', ...)` e `search_vector @@ query`. Usar prefixo permite achar
-  "inovação" ao digitar "inova". A entrada nunca é interpolada em SQL; ela vai como parâmetro.
+  `to_tsquery('pt_unaccent', ...)`, com `fold_plural` em cada palavra antes do `:*`, e
+  `search_vector @@ query`. Usar prefixo permite achar "inovação" ao digitar "inova". A entrada nunca é interpolada em SQL; ela vai como parâmetro.
   - Se a consulta virar vazia (por exemplo, só stopwords como "de"), o resultado é vazio e a
     tela informa que nada foi encontrado.
 - **Ordenação**: a busca é só um filtro. A ordem continua sendo a escolhida pelo usuário
@@ -62,8 +66,14 @@ de uma palavra. Por exemplo, "ção" não acha "inovação". Para um catálogo d
 comportamento esperado de "contém o termo" (cenário 1 da US4). Se for preciso, `pg_trgm` pode
 ser acrescentado depois, também sem serviço novo.
 
+Outros plurais irregulares também não são relacionados ao singular ("pão" e "pães", "fácil" e
+"fáceis", "nível" e "níveis"). Uma palavra ainda incompleta no meio do plural ("inovaçõe") também não
+acha o singular.
+
 **Alternativas consideradas**:
 
+- *Indexar também o radical da palavra com acento* (configuração `portuguese`): não resolve. "gestão" e
+  "gestões" têm radicais diferentes mesmo com acento, e a busca sem acento continuaria sem achar o plural.
 - *Elasticsearch/OpenSearch*: descartado pelo solicitante. Também seria um serviço a mais para
   operar e sincronizar, desproporcional a 5.000 documentos.
 - *`icontains` + `unaccent` (`ILIKE '%termo%'`)*: é simples, mas não usa índice (varredura
@@ -248,6 +258,10 @@ no PyPI em 2026-12-17 é a 3.3.4, de 14/12/2026) é a camada de acesso ao modelo
   dependência transitiva. Fontes:
   docs.agno.com/integrations/models/gateways/litellm-openai/overview e
   docs.agno.com/models/openai-like.
+  - **Confirmado na implementação (2026-12-18)**: na versão 3.3.4, `agno.models.litellm` não pode ser
+    importado sem a biblioteca `litellm`, recusada nas alternativas abaixo. Por isso, usa-se a reserva
+    `OpenAILike`, com o mesmo `base_url` e a mesma chave. O `openai` também não vem com o Agno: entra
+    pelo extra `agno[openai]`.
 - **Agente sem estado**: cada avaliação cria um `Agent` novo e o descarta ao fim. O módulo
   `ai_evaluation/client.py` é o único lugar que instancia o Agno.
 - **Saída estruturada**: o agente recebe `output_schema=AIEvaluationResult`, um modelo
@@ -517,7 +531,7 @@ compara com os campos desnormalizados depois de sequências de votos e trocas.
 
 **Decisão**:
 
-- **Angular 22** (a versão LTS em dez/2026, conforme a política de suporte do Angular;
+- **Angular 21** (a versão com tag LTS em dez/2026: o 22 está em suporte ativo, sem LTS ainda;
   confirmar no início da implementação), com componentes *standalone*, *signals*, *router* com
   *guards* por perfil (a fonte da verdade é sempre o backend) e `HttpClient` com
   `withXsrfConfiguration` lendo o cookie CSRF do Django.
