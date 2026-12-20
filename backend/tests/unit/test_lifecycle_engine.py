@@ -39,8 +39,8 @@ def test_author_publishes():
     assert change.is_revert is False
 
 
-def test_only_the_publication_exists_in_this_phase():
-    assert lifecycle.TRANSITIONS == {R.AUTHOR: {(S.DRAFT, S.IN_REVIEW)}}
+def test_the_author_only_publishes():
+    assert lifecycle.TRANSITIONS[R.AUTHOR] == {(S.DRAFT, S.IN_REVIEW)}
 
 
 @pytest.mark.parametrize("origin", S)
@@ -49,7 +49,9 @@ def test_pairs_outside_the_table_are_refused(origin, target):
     if (origin, target) == (S.DRAFT, S.IN_REVIEW):
         return
     idea = IdeaFactory(status=origin)
-    with pytest.raises(InvalidTransition):
+    # A pair of another role is refused by role; one of no role, as an invalid transition.
+    of_another_role = any((origin, target) in pairs for pairs in lifecycle.TRANSITIONS.values())
+    with pytest.raises(RoleNotAllowed if of_another_role else InvalidTransition):
         transition(idea, target, idea.author, R.AUTHOR)
     idea.refresh_from_db()
     assert idea.status == origin

@@ -23,3 +23,7 @@ class ConfigOut(Schema):
     access_refusal_retention_days: int
     ai_provider_notice: str
     login_provider: Literal["KEYCLOAK", "GOOGLE"]
+
+
+class RoleGrantIn(Schema):
+    user_id: UUID

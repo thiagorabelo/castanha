@@ -236,26 +236,26 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T104 [P] [US5] Testes exaustivos de status × papel Laboratório e da reversão em `backend/tests/unit/test_lifecycle_lab.py`: repetição um status por vez, nunca a Rascunho, reabertura com votos mantidos e autor revelado, justificativa obrigatória e recusa com ideia oculta (FR-070, FR-071, FR-088)
-- [ ] T105 [P] [US5] Testes de `STATUS_CHANGED` e `CONTENT_HIDDEN` em `backend/tests/integration/test_curation_notifications.py`, sem e-mail sobre a própria ação e sem revelar o autor da ideia a quem teve um comentário ocultado (FR-073, FR-074)
-- [ ] T106 [P] [US5] Testes de ocultar e restaurar em `backend/tests/integration/test_moderation.py`: justificativa, registro, `actor_is_author`, votos, comentários e respostas preservados (FR-074 a FR-079)
-- [ ] T107 [P] [US5] Testes do serviço de perfis em `backend/tests/integration/test_roles.py`: registro, efeito no pedido seguinte, auto-remoção, último membro ativo, sem contar desativados, recusa de perfil a desativado, retirada na eliminação de dados sem a proteção do último membro ativo e remoções concorrentes (FR-004, FR-005)
-- [ ] T108 [P] [US5] Testes de contrato de transições, reversão, histórico e moderação em `backend/tests/contract/test_curation_api.py`
-- [ ] T109 [P] [US5] Testes de contrato de `GET /users` e `/roles/*` em `backend/tests/contract/test_roles_api.py`: desativados ausentes da busca e indicados por `is_active` na lista de membros, `409 user_inactive` e `409 last_lab_member` (FR-004, FR-005)
-- [ ] T110 [P] [US5] Testes de anonimato em `backend/tests/anonymity/test_curation.py`: e-mail de ocultação, rotas restritas e autor visível a todos após o encerramento e a reabertura (FR-061)
+- [X] T104 [P] [US5] Testes exaustivos de status × papel Laboratório e da reversão em `backend/tests/unit/test_lifecycle_lab.py`: repetição um status por vez, nunca a Rascunho, reabertura com votos mantidos e autor revelado, justificativa obrigatória e recusa com ideia oculta (FR-070, FR-071, FR-088)
+- [X] T105 [P] [US5] Testes de `STATUS_CHANGED` e `CONTENT_HIDDEN` em `backend/tests/integration/test_curation_notifications.py`, sem e-mail sobre a própria ação e sem revelar o autor da ideia a quem teve um comentário ocultado (FR-073, FR-074)
+- [X] T106 [P] [US5] Testes de ocultar e restaurar em `backend/tests/integration/test_moderation.py`: justificativa, registro, `actor_is_author`, votos, comentários e respostas preservados (FR-074 a FR-079)
+- [X] T107 [P] [US5] Testes do serviço de perfis em `backend/tests/integration/test_roles.py`: registro, efeito no pedido seguinte, auto-remoção, último membro ativo, sem contar desativados, recusa de perfil a desativado, retirada na eliminação de dados sem a proteção do último membro ativo e remoções concorrentes (FR-004, FR-005)
+- [X] T108 [P] [US5] Testes de contrato de transições, reversão, histórico e moderação em `backend/tests/contract/test_curation_api.py`
+- [X] T109 [P] [US5] Testes de contrato de `GET /users` e `/roles/*` em `backend/tests/contract/test_roles_api.py`: desativados ausentes da busca e indicados por `is_active` na lista de membros, `409 user_inactive` e `409 last_lab_member` (FR-004, FR-005)
+- [X] T110 [P] [US5] Testes de anonimato em `backend/tests/anonymity/test_curation.py`: e-mail de ocultação, rotas restritas e autor visível a todos após o encerramento e a reabertura (FR-061)
 - [ ] T111 [P] [US5] Testes Vitest em `frontend/src/app/features/curation/curation.spec.ts`: confirmação, justificativa obrigatória, lembrete de FR-063 e ações só permitidas (FR-063, FR-072)
 - [ ] T112 [P] [US5] Testes Vitest em `frontend/src/app/features/roles/roles.spec.ts`, incluindo a informação de que a pessoa precisa ter entrado ao menos uma vez (research R2) e a indicação "desativado" na lista de membros (FR-004)
 - [ ] T113 [P] [US5] Teste E2E com axe em `frontend/e2e/us5-curation.spec.ts`
 
 ### Implementation for User Story 5
 
-- [ ] T114 [US5] Acrescentar as transições do Laboratório e `revert` em `backend/apps/ideas/lifecycle.py`
-- [ ] T115 [US5] Criar `backend/templates/emails/status_changed.txt` e emitir `STATUS_CHANGED` em `backend/apps/ideas/lifecycle.py` (depende de T114)
-- [ ] T116 [P] [US5] Criar `ModerationAction` e a migração em `backend/apps/curation/models.py`. Campos (data-model.md): `ModerationAction.id`, `ModerationAction.target_idea`, `ModerationAction.target_comment`, `ModerationAction.action`, `ModerationAction.justification`, `ModerationAction.actor`, `ModerationAction.actor_is_author`, `ModerationAction.created_at`
-- [ ] T117 [US5] Implementar ocultar e restaurar em `backend/apps/curation/services.py` e o e-mail em `backend/templates/emails/content_hidden.txt` (depende de T116)
-- [ ] T118 [P] [US5] Implementar conceder e revogar perfis em `backend/apps/accounts/services.py`, com proteção do último membro ativo, sem contar desativados, recusa de perfil a desativado e retirada sem essa proteção só para a eliminação de dados (FR-102) (com `select_for_update`)
-- [ ] T119 [US5] Implementar transições, reversão, histórico e moderação em `backend/apps/curation/api.py` e preencher `allowed_transitions` e `can_revert` em `backend/apps/ideas/schemas.py` (depende de T115, T117)
-- [ ] T120 [US5] Implementar `GET /users` e `/roles/*` em `backend/apps/accounts/api.py`, com a busca só de ativos e `409 user_inactive` (depende de T118)
+- [X] T114 [US5] Acrescentar as transições do Laboratório e `revert` em `backend/apps/ideas/lifecycle.py`
+- [X] T115 [US5] Criar `backend/templates/emails/status_changed.txt` e emitir `STATUS_CHANGED` em `backend/apps/ideas/lifecycle.py` (depende de T114)
+- [X] T116 [P] [US5] Criar `ModerationAction` e a migração em `backend/apps/curation/models.py`. Campos (data-model.md): `ModerationAction.id`, `ModerationAction.target_idea`, `ModerationAction.target_comment`, `ModerationAction.action`, `ModerationAction.justification`, `ModerationAction.actor`, `ModerationAction.actor_is_author`, `ModerationAction.created_at`
+- [X] T117 [US5] Implementar ocultar e restaurar em `backend/apps/curation/services.py` e o e-mail em `backend/templates/emails/content_hidden.txt` (depende de T116)
+- [X] T118 [P] [US5] Implementar conceder e revogar perfis em `backend/apps/accounts/services.py`, com proteção do último membro ativo, sem contar desativados, recusa de perfil a desativado e retirada sem essa proteção só para a eliminação de dados (FR-102) (com `select_for_update`)
+- [X] T119 [US5] Implementar transições, reversão, histórico e moderação em `backend/apps/curation/api.py` e preencher `allowed_transitions` e `can_revert` em `backend/apps/ideas/schemas.py` (depende de T115, T117)
+- [X] T120 [US5] Implementar `GET /users` e `/roles/*` em `backend/apps/accounts/api.py`, com a busca só de ativos e `409 user_inactive` (depende de T118)
 - [ ] T121 [P] [US5] Implementar o diálogo acessível de confirmação, com justificativa opcional ou obrigatória, em `frontend/src/app/shared/confirm-dialog/` (FR-072)
 - [ ] T122 [US5] Implementar curadoria, moderação e histórico em `frontend/src/app/features/curation/` e as ações na página da ideia e nos comentários (depende de T121, T119)
 - [ ] T123 [US5] Implementar a tela de perfis em `frontend/src/app/features/roles/`, com a indicação "desativado" na lista de membros (depende de T121, T120)

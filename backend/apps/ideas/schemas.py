@@ -9,6 +9,7 @@ from pydantic import AfterValidator, StringConstraints
 
 from apps.attachments.schemas import AttachmentOut
 from apps.community.policies import VoteBlock, vote_block_reason
+from apps.ideas.lifecycle import allowed_transitions, can_revert
 from apps.ideas.models import DESCRIPTION_MAX_LENGTH, IdeaStatus
 from apps.ideas.policies import can_see_author
 
@@ -66,7 +67,7 @@ class IdeaSummaryOut(Schema):
 
 
 class IdeaDetailOut(IdeaSummaryOut):
-    """The curation fields of contracts/api.md arrive with US5 and US6."""
+    """`can_prioritize` arrives with US6."""
 
     description: str
     attachments: list[AttachmentOut]
@@ -77,6 +78,8 @@ class IdeaDetailOut(IdeaSummaryOut):
     my_vote: int | None
     can_vote: bool
     vote_block_reason: VoteBlock | None
+    allowed_transitions: list[IdeaStatus]
+    can_revert: bool
 
     @staticmethod
     def resolve_attachments(obj):
@@ -104,6 +107,15 @@ class IdeaDetailOut(IdeaSummaryOut):
     def resolve_vote_block_reason(obj, context):
         """ "AUTHOR" only reaches the author, because it is about whoever asks (research R12)."""
         return vote_block_reason(context["request"].user, obj)
+
+    @staticmethod
+    def resolve_allowed_transitions(obj, context):
+        """Empty for whoever may not change the status (contracts/api.md)."""
+        return allowed_transitions(context["request"].user, obj)
+
+    @staticmethod
+    def resolve_can_revert(obj, context):
+        return can_revert(context["request"].user, obj)
 
     @staticmethod
     def resolve_content_version(obj, context):
