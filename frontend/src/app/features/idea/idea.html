@@ -3,7 +3,7 @@
   <p role="alert" class="error">{{ loadError() }}</p>
   <p><a routerLink="/">Voltar ao catálogo</a></p>
 } @else if (idea(); as idea) {
-  <h1 class="break-words">{{ idea.title }}</h1>
+  <h1 #title class="break-words" tabindex="-1">{{ idea.title }}</h1>
   @for (notice of notices; track $index) {
     <p role="status" class="notice">{{ notice }}</p>
   }
@@ -44,6 +44,12 @@
         </li>
       }
     </ul>
+  }
+
+  @if (idea.can_prioritize) {
+    <div class="my-4">
+      <app-prioritize [idea]="idea" (prioritized)="prioritized($event)" />
+    </div>
   }
 
   @if (curates()) {

@@ -272,22 +272,22 @@ description: "Tarefas de implementação do MVP do Catálogo de Ideias de Inova�
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T124 [P] [US6] Testes exaustivos do papel Gestão em `backend/tests/unit/test_lifecycle_management.py`: só `PRIORITIZED`, encerramento e revelação no mesmo ato, usuário com os dois perfis e `as_role`, priorização da própria ideia, reversão pelo Laboratório (FR-086 a FR-088)
-- [ ] T125 [P] [US6] Testes de `MANAGEMENT_PRIORITIZED` em `backend/tests/integration/test_prioritization_notifications.py`: autor e cada membro do Laboratório, exceto quem priorizou (FR-073)
-- [ ] T126 [P] [US6] Testes das consultas em `backend/tests/integration/test_dashboard_queries.py`: ranking igual ao catálogo, contagem por status, participação por período e participantes distintos, "sem avaliação da IA" (FR-081 a FR-084)
-- [ ] T127 [P] [US6] Testes de contrato de `/dashboard/*` em `backend/tests/contract/test_dashboard_api.py`: `403` sem perfil e após revogação, e sugestões da IA ausentes (FR-025, FR-080); e da priorização pela Gestão em `backend/tests/contract/test_prioritization_api.py`: `as_role`, `can_prioritize`, `403` e `409`
-- [ ] T128 [P] [US6] Testes de anonimato do painel para Gestão sem Laboratório em `backend/tests/anonymity/test_dashboard.py` (FR-085)
-- [ ] T129 [P] [US6] Testes Vitest em `frontend/src/app/features/dashboard/dashboard.spec.ts` e, para o botão "Priorizar" da página da ideia, em `frontend/src/app/features/idea/prioritize.spec.ts`
-- [ ] T130 [P] [US6] Teste E2E com axe em `frontend/e2e/us6-dashboard.spec.ts`
+- [X] T124 [P] [US6] Testes exaustivos do papel Gestão em `backend/tests/unit/test_lifecycle_management.py`: só `PRIORITIZED`, encerramento e revelação no mesmo ato, usuário com os dois perfis e `as_role`, priorização da própria ideia, reversão pelo Laboratório (FR-086 a FR-088)
+- [X] T125 [P] [US6] Testes de `MANAGEMENT_PRIORITIZED` em `backend/tests/integration/test_prioritization_notifications.py`: autor e cada membro do Laboratório, exceto quem priorizou (FR-073)
+- [X] T126 [P] [US6] Testes das consultas em `backend/tests/integration/test_dashboard_queries.py`: ranking igual ao catálogo, contagem por status, participação por período e participantes distintos, "sem avaliação da IA" (FR-081 a FR-084)
+- [X] T127 [P] [US6] Testes de contrato de `/dashboard/*` em `backend/tests/contract/test_dashboard_api.py`: `403` sem perfil e após revogação, e sugestões da IA ausentes (FR-025, FR-080); e da priorização pela Gestão em `backend/tests/contract/test_prioritization_api.py`: `as_role`, `can_prioritize`, `403` e `409`
+- [X] T128 [P] [US6] Testes de anonimato do painel para Gestão sem Laboratório em `backend/tests/anonymity/test_dashboard.py` (FR-085)
+- [X] T129 [P] [US6] Testes Vitest em `frontend/src/app/features/dashboard/dashboard.spec.ts` e, para o botão "Priorizar" da página da ideia, em `frontend/src/app/features/idea/prioritize.spec.ts`
+- [X] T130 [P] [US6] Teste E2E com axe em `frontend/e2e/us6-dashboard.spec.ts`
 
 ### Implementation for User Story 6
 
-- [ ] T131 [US6] Acrescentar a transição da Gestão em `backend/apps/ideas/lifecycle.py` e o e-mail em `backend/templates/emails/management_prioritized.txt`
-- [ ] T132 [US6] Aceitar a Gestão e `as_role` em `POST /ideas/{id}/transitions` em `backend/apps/curation/api.py` e preencher `can_prioritize` em `backend/apps/ideas/schemas.py` (depende de T131)
-- [ ] T133 [P] [US6] Implementar as consultas em `backend/apps/dashboard/queries.py`, com a ordenação de T101 e a avaliação `DONE` mais recente de cada ideia
-- [ ] T134 [US6] Implementar as rotas do painel em `backend/apps/dashboard/api.py` e `backend/apps/dashboard/schemas.py` (depende de T133)
-- [ ] T135 [US6] Implementar `/painel` em `frontend/src/app/features/dashboard/`: ranking, contagens, período, aviso da IA e priorização com confirmação (depende de T134, T132)
-- [ ] T136 [US6] Acrescentar "Priorizar" à página da ideia em `frontend/src/app/features/idea/` (depende de T132)
+- [X] T131 [US6] Acrescentar a transição da Gestão em `backend/apps/ideas/lifecycle.py` e o e-mail em `backend/templates/emails/management_prioritized.txt`
+- [X] T132 [US6] Aceitar a Gestão e `as_role` em `POST /ideas/{id}/transitions` em `backend/apps/curation/api.py` e preencher `can_prioritize` em `backend/apps/ideas/schemas.py` (depende de T131)
+- [X] T133 [P] [US6] Implementar as consultas em `backend/apps/dashboard/queries.py`, com a ordenação de T101 e a avaliação `DONE` mais recente de cada ideia
+- [X] T134 [US6] Implementar as rotas do painel em `backend/apps/dashboard/api.py` e `backend/apps/dashboard/schemas.py` (depende de T133)
+- [X] T135 [US6] Implementar `/painel` em `frontend/src/app/features/dashboard/`: ranking, contagens, período, aviso da IA e priorização com confirmação (depende de T134, T132)
+- [X] T136 [US6] Acrescentar "Priorizar" à página da ideia em `frontend/src/app/features/idea/` (depende de T132)
 
 **Checkpoint**: todas as histórias funcionam.
 

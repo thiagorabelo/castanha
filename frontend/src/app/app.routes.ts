@@ -6,10 +6,10 @@ import { Forbidden } from './features/access/forbidden';
 import { NotFound } from './features/access/not-found';
 import { SignedOut } from './features/access/signed-out';
 import { Catalog } from './features/catalog/catalog';
+import { Dashboard } from './features/dashboard/dashboard';
 import { IdeaEditor } from './features/idea-editor/idea-editor';
 import { IdeaPage } from './features/idea/idea';
 import { MyIdeas } from './features/my-ideas/my-ideas';
-import { Placeholder } from './features/placeholder/placeholder';
 import { Privacy } from './features/privacy/privacy';
 import { Roles } from './features/roles/roles';
 
@@ -42,7 +42,7 @@ export const routes: Routes = [
   {
     path: 'painel',
     title: 'Painel da Gestão',
-    component: Placeholder,
+    component: Dashboard,
     canActivate: [authGuard, dashboardGuard],
   },
   {

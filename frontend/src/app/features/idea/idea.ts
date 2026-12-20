@@ -1,4 +1,15 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { Announcer } from '../../core/announcer';
@@ -10,12 +21,13 @@ import { SessionService } from '../../core/session';
 import { Curation } from '../curation/curation';
 import { AiEvaluationPanel } from './ai-evaluation';
 import { Comments } from './comments/comments';
+import { Prioritize } from './prioritize';
 import { VotePanel } from './vote-panel/vote-panel';
 
-/** The page of an idea (FR-054), with the curation of the Laboratório (US5). */
+/** The page of an idea (FR-054), with the curation (US5) and the prioritization by Management (US6). */
 @Component({
   selector: 'app-idea-page',
-  imports: [AiEvaluationPanel, Comments, Curation, RouterLink, VotePanel],
+  imports: [AiEvaluationPanel, Comments, Curation, Prioritize, RouterLink, VotePanel],
   templateUrl: './idea.html',
 })
 export class IdeaPage implements OnInit {
@@ -23,6 +35,8 @@ export class IdeaPage implements OnInit {
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
   private readonly announcer = inject(Announcer);
+  private readonly injector = inject(Injector);
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
   readonly id = input.required<string>();
 
@@ -55,6 +69,12 @@ export class IdeaPage implements OnInit {
 
   protected show(idea: IdeaDetail): void {
     this.idea.set(idea);
+  }
+
+  /** The button is gone with the new status, so the focus goes to the top of the page. */
+  protected prioritized(idea: IdeaDetail): void {
+    this.idea.set(idea);
+    afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected publish(): Promise<void> {

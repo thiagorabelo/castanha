@@ -196,6 +196,35 @@ describe('IdeaPage', () => {
     TestBed.inject(HttpTestingController).expectNone('/api/v1/ideas/i1/status-history');
   });
 
+  it('offers Management to prioritize when the server allows, and shows the result', async () => {
+    const author = { id: '9', name: 'Servidor Nove' };
+    await open(
+      ideaDetail({ ...PUBLISHED, content_version: null, can_prioritize: true }),
+      person({ is_management: true }),
+    );
+    document.body.appendChild(harness.fixture.nativeElement); // focus needs a node in the document
+    onTestFinished(() => harness.fixture.nativeElement.remove());
+    buttonNamed(page, 'Priorizar').click();
+    await settle(harness.fixture);
+    buttonNamed(page.querySelector<HTMLElement>('[role=dialog]')!, 'Priorizar').click();
+    (await nextRequest('POST', '/ideas/i1/transitions')).flush(
+      ideaDetail({ ...PUBLISHED, status: 'PRIORITIZED', content_version: null, author }),
+    );
+    await vi.waitFor(() => expect(textOf(page)).toContain('Autor: Servidor Nove'));
+    expect(textOf(page.querySelector('strong')!)).toBe('Priorizada');
+    expect(page.querySelector('[role=dialog]')).toBeNull();
+    expect(() => buttonNamed(page, 'Priorizar')).toThrow();
+    expect(document.activeElement).toBe(page.querySelector('h1'));
+  });
+
+  it('offers no prioritization when the server does not allow it', async () => {
+    await open(
+      ideaDetail({ ...PUBLISHED, content_version: null }),
+      person({ is_management: true }),
+    );
+    expect(() => buttonNamed(page, 'Priorizar')).toThrow();
+  });
+
   it('publishes after the confirmation', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await open(ideaDetail());

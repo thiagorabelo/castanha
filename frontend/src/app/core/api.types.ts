@@ -76,6 +76,8 @@ export interface IdeaDetail extends IdeaSummary {
   /** Only for the Laboratório; empty for everyone else and while the idea is hidden. */
   allowed_transitions: IdeaStatus[];
   can_revert: boolean;
+  /** Management may mark it as prioritized now (FR-086). */
+  can_prioritize: boolean;
 }
 
 export type ActorRole = 'AUTHOR' | 'LAB' | 'MANAGEMENT';
@@ -145,4 +147,29 @@ export interface AiEvaluation {
 export interface Paged<T> {
   items: T[];
   count: number;
+}
+
+/** Only the scores: Management never gets the suggestions (FR-025). */
+export interface AiScores {
+  cost_score: number;
+  feasibility_score: number;
+  execution_score: number;
+}
+
+/** A line of the dashboard ranking (FR-081, FR-084). */
+export interface RankingItem extends IdeaSummary {
+  /** Null without a finished AI evaluation. */
+  ai: AiScores | null;
+  ai_disclaimer: string;
+}
+
+/** Published, not hidden ideas in each status (FR-082). */
+export type StatusCounts = Partial<Record<IdeaStatus, number>>;
+
+/** What happened in a period (FR-083). */
+export interface Participation {
+  ideas_published: number;
+  votes: number;
+  comments: number;
+  distinct_participants: number;
 }

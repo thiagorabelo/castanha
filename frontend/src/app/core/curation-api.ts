@@ -19,11 +19,13 @@ const API = '/api/v1';
 export class CurationApi {
   private readonly http = inject(HttpClient);
 
-  /** The confirmation is asked by the interface before calling this (FR-072). */
-  transition(id: string, toStatus: IdeaStatus): Promise<IdeaDetail> {
-    return firstValueFrom(
-      this.http.post<IdeaDetail>(`${API}/ideas/${id}/transitions`, { to_status: toStatus }),
-    );
+  /**
+   * The confirmation is asked by the interface before calling this (FR-072). `asRole` is the role
+   * recorded for someone with both; without it, the Laboratório's (FR-087).
+   */
+  transition(id: string, toStatus: IdeaStatus, asRole?: 'LAB' | 'MANAGEMENT'): Promise<IdeaDetail> {
+    const body = asRole ? { to_status: toStatus, as_role: asRole } : { to_status: toStatus };
+    return firstValueFrom(this.http.post<IdeaDetail>(`${API}/ideas/${id}/transitions`, body));
   }
 
   revert(id: string, justification: string): Promise<IdeaDetail> {
