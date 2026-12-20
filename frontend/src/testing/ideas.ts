@@ -30,6 +30,8 @@ export function ideaDetail(overrides: Partial<IdeaDetail> = {}): IdeaDetail {
     my_vote: null,
     can_vote: false,
     vote_block_reason: 'VOTING_CLOSED',
+    allowed_transitions: [],
+    can_revert: false,
     ...overrides,
   };
 }

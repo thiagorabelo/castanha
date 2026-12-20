@@ -11,6 +11,7 @@ import { IdeaPage } from './features/idea/idea';
 import { MyIdeas } from './features/my-ideas/my-ideas';
 import { Placeholder } from './features/placeholder/placeholder';
 import { Privacy } from './features/privacy/privacy';
+import { Roles } from './features/roles/roles';
 
 export const routes: Routes = [
   // Public pages: they never start the login by themselves (contracts/api.md).
@@ -47,7 +48,7 @@ export const routes: Routes = [
   {
     path: 'perfis',
     title: 'Perfis',
-    component: Placeholder,
+    component: Roles,
     canActivate: [authGuard, labGuard],
   },
   { path: 'sem-permissao', title: 'Página restrita', component: Forbidden },

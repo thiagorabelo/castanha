@@ -7,14 +7,15 @@ import { STATUS_LABELS, formatDate, formatSize } from '../../core/format';
 import { IdeasApi, errorMessage, isNotFound } from '../../core/ideas-api';
 import { Notices } from '../../core/notices';
 import { SessionService } from '../../core/session';
+import { Curation } from '../curation/curation';
 import { AiEvaluationPanel } from './ai-evaluation';
 import { Comments } from './comments/comments';
 import { VotePanel } from './vote-panel/vote-panel';
 
-/** The page of an idea (FR-054). Curation arrives with US5. */
+/** The page of an idea (FR-054), with the curation of the Laboratório (US5). */
 @Component({
   selector: 'app-idea-page',
-  imports: [AiEvaluationPanel, Comments, RouterLink, VotePanel],
+  imports: [AiEvaluationPanel, Comments, Curation, RouterLink, VotePanel],
   templateUrl: './idea.html',
 })
 export class IdeaPage implements OnInit {
@@ -37,6 +38,11 @@ export class IdeaPage implements OnInit {
   /** The server decides; this only avoids a request that would be refused. */
   protected readonly seesEvaluation = computed(
     () => this.idea()?.content_version != null || !!this.session.me()?.is_lab,
+  );
+
+  /** The server decides every action again; this only shows the panel to whom it is for. */
+  protected readonly curates = computed(
+    () => !!this.session.me()?.is_lab && this.idea()?.status !== 'DRAFT',
   );
 
   async ngOnInit(): Promise<void> {

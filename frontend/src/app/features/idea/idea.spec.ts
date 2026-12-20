@@ -178,6 +178,24 @@ describe('IdeaPage', () => {
     expect(() => buttonNamed(page, 'Tentar')).toThrow();
   });
 
+  it('shows the curation to the Laboratório, and only to it', async () => {
+    await open(
+      ideaDetail({ ...PUBLISHED, content_version: null, allowed_transitions: ['REVIEW_CLOSED'] }),
+      person({ is_lab: true }),
+    );
+    (await nextRequest('GET', '/ideas/i1/status-history')).flush([]);
+    await settle(harness.fixture);
+    expect(page.querySelector('h2#curadoria')).not.toBeNull();
+    expect(buttonNamed(page, 'Encerrar a avaliação')).toBeTruthy();
+  });
+
+  it('shows no curation to the author or to other people', async () => {
+    await open(ideaDetail({ ...PUBLISHED, allowed_transitions: [] }));
+    await answerEvaluation(null);
+    expect(page.querySelector('h2#curadoria')).toBeNull();
+    TestBed.inject(HttpTestingController).expectNone('/api/v1/ideas/i1/status-history');
+  });
+
   it('publishes after the confirmation', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await open(ideaDetail());

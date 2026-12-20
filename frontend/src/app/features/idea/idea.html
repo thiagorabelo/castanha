@@ -46,6 +46,10 @@
     </ul>
   }
 
+  @if (curates()) {
+    <app-curation [idea]="idea" (refreshed)="show($event)" />
+  }
+
   @if (idea.status !== 'DRAFT') {
     <app-vote-panel [idea]="idea" (refreshed)="show($event)" />
   }

@@ -73,7 +73,29 @@ export interface IdeaDetail extends IdeaSummary {
   can_vote: boolean;
   /** About whoever asks: "AUTHOR" only reaches the author. */
   vote_block_reason: VoteBlockReason | null;
+  /** Only for the Laboratório; empty for everyone else and while the idea is hidden. */
+  allowed_transitions: IdeaStatus[];
+  can_revert: boolean;
 }
+
+export type ActorRole = 'AUTHOR' | 'LAB' | 'MANAGEMENT';
+
+/** One line of the status history, which only the Laboratório sees. */
+export interface StatusChange {
+  from_status: IdeaStatus;
+  to_status: IdeaStatus;
+  actor: Author;
+  actor_role: ActorRole;
+  actor_is_author: boolean;
+  is_revert: boolean;
+  justification: string | null;
+  created_at: string;
+}
+
+/** `UserOut`: a person as the roles screen sees them. */
+export type Person = Me;
+
+export type RoleName = 'lab' | 'management';
 
 export type VoteBlockReason = 'VOTING_CLOSED' | 'AUTHOR' | 'LAB' | 'EMERGENCY_ADMIN' | 'FORMER_LAB';
 

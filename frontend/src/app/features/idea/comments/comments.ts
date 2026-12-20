@@ -14,9 +14,11 @@ import {
 
 import { Announcer } from '../../../core/announcer';
 import { IdeaComment, IdeaDetail } from '../../../core/api.types';
+import { CurationApi } from '../../../core/curation-api';
 import { formatDate } from '../../../core/format';
 import { IdeasApi, errorMessage } from '../../../core/ideas-api';
 import { SessionService } from '../../../core/session';
+import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
 
 const MAX_LENGTH = 5000;
 const HIDDEN = 'um comentário ocultado';
@@ -53,10 +55,10 @@ export function layout(roots: IdeaComment[]): Row[] {
   }));
 }
 
-/** The discussion of an idea (FR-040 to FR-045, FR-063). */
+/** The discussion of an idea (FR-040 to FR-045, FR-063) and its moderation (FR-074, FR-075). */
 @Component({
   selector: 'app-comments',
-  imports: [NgTemplateOutlet],
+  imports: [ConfirmDialog, NgTemplateOutlet],
   template: `
     <h2>Discussão</h2>
 
@@ -149,6 +151,20 @@ export function layout(roots: IdeaComment[]): Row[] {
           <p class="my-0 text-gray-700">em resposta a {{ row.replyTo }}</p>
         }
 
+        @if (isLab()) {
+          <p>
+            <button
+              type="button"
+              class="link"
+              [attr.data-moderate]="row.comment.id"
+              (click)="moderate(row.comment)"
+            >
+              {{ row.comment.hidden ? 'Restaurar comentário' : 'Ocultar comentário'
+              }}<span class="sr-only"> de {{ nameOf(row.comment) }}</span>
+            </button>
+          </p>
+        }
+
         @if (canComment()) {
           @if (replyingTo() === row.comment.id) {
             <form class="space-y-2" novalidate (submit)="send($event, row.comment.id)">
@@ -199,10 +215,29 @@ export function layout(roots: IdeaComment[]): Row[] {
         }
       </li>
     </ng-template>
+
+    @if (moderating(); as target) {
+      <app-confirm-dialog
+        [heading]="target.hidden ? 'Restaurar o comentário?' : 'Ocultar o comentário?'"
+        [message]="
+          target.hidden
+            ? 'O comentário voltará a ser exibido a todos.'
+            : 'O comentário deixará de ser exibido aos demais servidores; as respostas continuam visíveis. Nada é apagado. O autor do comentário receberá um e-mail com a justificativa.'
+        "
+        [confirmLabel]="target.hidden ? 'Restaurar' : 'Ocultar'"
+        [justification]="target.hidden ? 'optional' : 'required'"
+        [reminder]="reminder()"
+        [busy]="busy()"
+        [error]="moderationError()"
+        (confirmed)="applyModeration(target, $event)"
+        (cancelled)="moderating.set(null)"
+      />
+    }
   `,
 })
 export class Comments implements OnInit {
   private readonly api = inject(IdeasApi);
+  private readonly curation = inject(CurationApi);
   private readonly announcer = inject(Announcer);
   private readonly session = inject(SessionService);
   private readonly injector = inject(Injector);
@@ -223,6 +258,11 @@ export class Comments implements OnInit {
   protected readonly errorAt = signal<string | null>(null);
   /** The text the server refused, kept on the screen when its form is gone. */
   protected readonly unsent = signal('');
+  /** The comment whose hiding or restoring waits for confirmation. */
+  protected readonly moderating = signal<IdeaComment | null>(null);
+  protected readonly moderationError = signal('');
+
+  protected readonly isLab = computed(() => !!this.session.me()?.is_lab);
 
   protected readonly rows = computed(() => layout(this.loaded() ?? []));
   /** The server decides; this only avoids a form that would be refused (FR-045). */
@@ -249,6 +289,38 @@ export class Comments implements OnInit {
     afterNextRender(() => document.getElementById(`resposta-${comment.id}`)?.focus(), {
       injector: this.injector,
     });
+  }
+
+  protected moderate(comment: IdeaComment): void {
+    this.moderationError.set('');
+    this.moderating.set(comment);
+  }
+
+  /** Hides or restores, then shows the discussion again with the focus on the same comment. */
+  protected async applyModeration(comment: IdeaComment, justification: string | null) {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.moderationError.set('');
+    try {
+      if (comment.hidden) {
+        await this.curation.restoreComment(comment.id, justification);
+      } else {
+        await this.curation.hideComment(comment.id, justification ?? '');
+      }
+      this.moderating.set(null);
+      this.announcer.announce(comment.hidden ? 'Comentário restaurado.' : 'Comentário ocultado.');
+      await this.load();
+      afterNextRender(
+        () => document.querySelector<HTMLElement>(`button[data-moderate="${comment.id}"]`)?.focus(),
+        { injector: this.injector },
+      );
+    } catch (error) {
+      this.moderationError.set(errorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected cancelReply(): void {
