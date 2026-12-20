@@ -21,14 +21,16 @@ class User(AbstractBaseUser):
     last_login = None  # not needed, so not collected
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    oidc_sub = models.CharField(max_length=255, unique=True)
-    username = models.CharField(max_length=254, unique=True)
-    full_name = models.CharField(max_length=255)
-    email = models.EmailField(max_length=254)
-    is_lab = models.BooleanField(default=False)
-    is_management = models.BooleanField(default=False)
-    is_active = models.BooleanField(default=True)
-    date_joined = models.DateTimeField(auto_now_add=True)
+    oidc_sub = models.CharField(
+        verbose_name="identificador no serviço de login", max_length=255, unique=True
+    )
+    username = models.CharField(verbose_name="login", max_length=254, unique=True)
+    full_name = models.CharField(verbose_name="nome", max_length=255)
+    email = models.EmailField(verbose_name="e-mail", max_length=254)
+    is_lab = models.BooleanField(verbose_name="Laboratório", default=False)
+    is_management = models.BooleanField(verbose_name="Gestão", default=False)
+    is_active = models.BooleanField(verbose_name="ativo", default=True)
+    date_joined = models.DateTimeField(verbose_name="cadastrado em", auto_now_add=True)
 
     objects = UserManager()
 
@@ -37,6 +39,8 @@ class User(AbstractBaseUser):
     REQUIRED_FIELDS = ["oidc_sub", "full_name", "email"]
 
     class Meta:
+        verbose_name = "usuário"
+        verbose_name_plural = "usuários"
         constraints = [models.UniqueConstraint(Lower("email"), name="user_email_unique")]
 
     def __str__(self):
@@ -68,14 +72,20 @@ class RoleGrant(models.Model):
         REVOKE = "REVOKE", "Revogação"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    subject = models.ForeignKey(User, models.PROTECT, related_name="role_grants")
-    role = models.CharField(max_length=10, choices=Role)
-    action = models.CharField(max_length=6, choices=Action)
+    subject = models.ForeignKey(
+        User, models.PROTECT, related_name="role_grants", verbose_name="pessoa"
+    )
+    role = models.CharField(verbose_name="perfil", max_length=10, choices=Role)
+    action = models.CharField(verbose_name="ação", max_length=6, choices=Action)
     # Null means the system (initial members of the Laboratório).
-    actor = models.ForeignKey(User, models.PROTECT, null=True, related_name="role_grants_made")
-    created_at = models.DateTimeField(auto_now_add=True)
+    actor = models.ForeignKey(
+        User, models.PROTECT, null=True, related_name="role_grants_made", verbose_name="feito por"
+    )
+    created_at = models.DateTimeField(verbose_name="data", auto_now_add=True)
 
     class Meta:
+        verbose_name = "registro de perfil"
+        verbose_name_plural = "registros de perfis"
         indexes = [
             models.Index(
                 fields=["subject", "role", "action", "-created_at"], name="rolegrant_latest"
@@ -90,8 +100,12 @@ class AccessRefusal(models.Model):
     """An account from outside the institutional domains tried to sign in (FR-107)."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    email = models.EmailField(max_length=254)
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    email = models.EmailField(verbose_name="e-mail recusado", max_length=254)
+    created_at = models.DateTimeField(verbose_name="data", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "recusa de acesso"
+        verbose_name_plural = "recusas de acesso"
 
     def __str__(self):
         return f"AccessRefusal {self.pk}"

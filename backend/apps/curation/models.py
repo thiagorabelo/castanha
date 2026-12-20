@@ -28,7 +28,12 @@ class ModerationAction(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     # Published ideas and comments are never deleted (FR-089), so neither is their record.
     target_idea = models.ForeignKey(
-        "ideas.Idea", models.PROTECT, null=True, blank=True, related_name="moderation_actions"
+        "ideas.Idea",
+        models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="moderation_actions",
+        verbose_name="ideia",
     )
     target_comment = models.ForeignKey(
         "community.Comment",
@@ -36,17 +41,24 @@ class ModerationAction(models.Model):
         null=True,
         blank=True,
         related_name="moderation_actions",
+        verbose_name="comentário",
     )
-    action = models.CharField(max_length=7, choices=Action)
-    justification = models.TextField(null=True, blank=True)  # noqa: DJ001 - null = not given
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, related_name="+")
+    action = models.CharField(verbose_name="ação", max_length=7, choices=Action)
+    justification = models.TextField(  # noqa: DJ001 - null = not given
+        verbose_name="justificativa", null=True, blank=True
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, related_name="+", verbose_name="feito por"
+    )
     # Author of the content or of the idea (FR-079).
-    actor_is_author = models.BooleanField()
-    created_at = models.DateTimeField(auto_now_add=True)
+    actor_is_author = models.BooleanField(verbose_name="feito pelo autor")
+    created_at = models.DateTimeField(verbose_name="data", auto_now_add=True)
 
     objects = ModerationActionQuerySet.as_manager()
 
     class Meta:
+        verbose_name = "ação de moderação"
+        verbose_name_plural = "ações de moderação"
         constraints = [
             models.CheckConstraint(
                 condition=Q(target_idea__isnull=False, target_comment__isnull=True)

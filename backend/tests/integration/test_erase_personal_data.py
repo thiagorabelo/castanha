@@ -1,0 +1,199 @@
+"""The "Eliminar dados pessoais" action of the emergency panel (T160; FR-102, research R14)."""
+
+import pytest
+from django.contrib.admin.models import LogEntry
+from django.test import Client
+
+from apps.accounts.models import RoleGrant, User
+from apps.attachments.models import Attachment
+from apps.community.models import Vote
+from apps.ideas.models import Idea, IdeaStatus
+from apps.notifications.models import Notification
+from tests.conftest import logged_in, stored_keys
+from tests.factories import CommentFactory, IdeaFactory, UserFactory, VoteFactory
+from tests.support.admin import bulk, change
+
+pytestmark = pytest.mark.django_db
+ACTION = "erase_personal_data"
+
+
+def neutral(user):
+    return {
+        "full_name": f"Usuário removido {user.pk.hex[:8]}",
+        "username": f"removido-{user.pk}",
+        "email": f"removido-{user.pk}@removido.invalid",
+    }
+
+
+def identity(user):
+    user.refresh_from_db()
+    return {"full_name": user.full_name, "username": user.username, "email": user.email}
+
+
+def notification(recipient, status=Notification.Status.PENDING):
+    return Notification.objects.create(
+        recipient=recipient,
+        reason=Notification.Reason.NEW_COMMENT,
+        idea=IdeaFactory(status=IdeaStatus.IN_REVIEW),
+        subject="Assunto",
+        body_text="Texto",
+        status=status,
+    )
+
+
+def erase(client, *users):
+    return bulk(client, User, ACTION, users, post="yes")
+
+
+def test_identity_becomes_neutral(emergency_client):
+    person = UserFactory(full_name="Maria da Silva", email="maria@tre-pi.example")
+    assert erase(emergency_client, person).status_code == 302
+    assert identity(person) == neutral(person)
+    assert not person.is_active
+
+
+def test_several_people_at_once(emergency_client):
+    people = UserFactory.create_batch(3)
+    erase(emergency_client, *people)
+    for person in people:
+        assert identity(person) == neutral(person)
+        assert not person.is_active
+
+
+def test_the_person_cannot_sign_in_again(emergency_client, keycloak):
+    client = Client()
+    keycloak.login(client)
+    person = User.objects.get(oidc_sub="sub-maria")
+    erase(emergency_client, person)
+
+    assert client.get("/api/v1/me").status_code == 401
+    response = keycloak.login(Client())
+    assert response["Location"] == "/acesso-recusado?motivo=desativado"
+    assert identity(person) == neutral(person)  # the login did not bring the data back
+    assert User.objects.count() == 2  # no new user either
+
+
+def test_only_her_e_mails_are_deleted(emergency_client):
+    person, other = UserFactory(), UserFactory()
+    notification(person, Notification.Status.SENT)
+    notification(person, Notification.Status.FAILED)
+    notification(person)
+    kept = notification(other)
+    erase(emergency_client, person)
+    assert list(Notification.objects.all()) == [kept]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_drafts_go_with_attachments_and_files(emergency_client, attach, storage):
+    person = UserFactory()
+    draft = IdeaFactory(author=person)
+    attach(draft)
+    published = IdeaFactory(author=person, status=IdeaStatus.IN_REVIEW)
+    kept_file = attach(published)
+    others_draft = IdeaFactory()
+
+    erase(emergency_client, person)
+
+    assert set(Idea.objects.values_list("pk", flat=True)) == {published.pk, others_draft.pk}
+    assert list(Attachment.objects.all()) == [kept_file]
+    assert stored_keys(storage) == {kept_file.storage_key}
+
+
+def test_sub_published_ideas_votes_and_comments_are_kept(emergency_client):
+    person = UserFactory(oidc_sub="sub-mantido")
+    idea = IdeaFactory(author=person, status=IdeaStatus.REVIEW_CLOSED)
+    VoteFactory(voter=person)
+    CommentFactory(author=person)
+    erase(emergency_client, person)
+    person.refresh_from_db()
+    assert person.oidc_sub == "sub-mantido"
+    assert Idea.objects.get(pk=idea.pk).author_id == person.pk
+    assert Vote.objects.filter(voter=person).count() == 1
+    assert person.comments.count() == 1
+
+
+def test_roles_are_removed_with_their_records(emergency_client):
+    UserFactory(lab=True)
+    person = UserFactory(lab=True, management=True)
+    erase(emergency_client, person)
+    person.refresh_from_db()
+    assert not person.is_lab and not person.is_management
+    revokes = RoleGrant.objects.filter(subject=person, action=RoleGrant.Action.REVOKE)
+    assert {r.role for r in revokes} == {RoleGrant.Role.LAB, RoleGrant.Role.MANAGEMENT}
+    assert {r.actor_id for r in revokes} == {emergency_client.user.pk}
+
+
+def test_also_from_the_last_active_lab_member(emergency_client):
+    last = UserFactory(lab=True)
+    erase(emergency_client, last)
+    last.refresh_from_db()
+    assert not last.is_lab
+    assert RoleGrant.objects.filter(subject=last, action=RoleGrant.Action.REVOKE).exists()
+
+
+def test_roles_do_not_come_back_on_reactivation(emergency_client):
+    UserFactory(lab=True)
+    person = UserFactory(lab=True, management=True)
+    erase(emergency_client, person)
+    change(emergency_client, User.objects.get(pk=person.pk), is_active=True)
+    person.refresh_from_db()
+    assert person.is_active
+    assert not person.is_lab and not person.is_management
+
+
+def test_nothing_changes_without_confirmation(emergency_client):
+    person = UserFactory(lab=True)
+    UserFactory(lab=True)
+    notification(person)
+    IdeaFactory(author=person)
+    before = identity(person)
+
+    response = bulk(emergency_client, User, ACTION, [person])
+
+    assert response.status_code == 200
+    assert identity(person) == before
+    assert person.is_active and person.is_lab
+    assert Notification.objects.count() == 1
+    assert Idea.objects.filter(author=person).exists()
+    assert not LogEntry.objects.exists()
+
+
+def test_the_confirmation_page_reminds_and_warns(emergency_client):
+    person = UserFactory(lab=True)
+    page = bulk(emergency_client, User, ACTION, [person]).content.decode()
+    assert "informada" in page
+    assert "LAB_INITIAL_MEMBERS" in page
+    assert "EMERGENCY_ADMIN_USERS" in page
+    assert "último membro ativo do Laboratório" in page
+
+    UserFactory(lab=True)
+    page = bulk(emergency_client, User, ACTION, [person]).content.decode()
+    assert "último membro ativo do Laboratório" not in page
+
+
+def test_the_warning_considers_everyone_selected(emergency_client):
+    members = UserFactory.create_batch(2, lab=True)
+    page = bulk(emergency_client, User, ACTION, members).content.decode()
+    assert "último membro ativo do Laboratório" in page
+
+
+def test_the_log_keeps_no_old_values(emergency_client):
+    person = UserFactory(full_name="Zenobia Quaresma", email="zq@tre-pi.example", username="zq")
+    erase(emergency_client, person)
+    [entry] = LogEntry.objects.filter(object_id=str(person.pk))
+    assert entry.user_id == emergency_client.user.pk
+    text = f"{entry.object_repr} {entry.change_message}".lower()
+    for secret in ("zenobia", "quaresma", "zq@", "zq "):
+        assert secret not in text
+    assert "eliminar dados pessoais" in text
+
+
+@pytest.mark.parametrize("role", ["server", "lab", "management"])
+def test_only_who_enters_the_panel(role):
+    person = UserFactory()
+    outsider = logged_in(UserFactory(is_lab=role == "lab", is_management=role == "management"))
+    before = identity(person)
+    response = erase(outsider, person)
+    assert response.status_code == 403
+    assert identity(person) == before
+    assert User.objects.get(pk=person.pk).is_active

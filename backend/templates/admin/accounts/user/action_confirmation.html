@@ -1,0 +1,40 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls %}
+
+{% block bodyclass %}{{ block.super }} app-accounts model-user delete-confirmation{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Início</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {{ action_label }}
+</div>
+{% endblock %}
+
+{% block content %}
+<h2>Cadastros selecionados</h2>
+<ul>
+  {% for user in users %}<li>{{ user.full_name }} — {{ user.email }}</li>{% endfor %}
+</ul>
+
+{% block reminders %}{% endblock %}
+
+{% if warnings %}
+<h2>Atenção</h2>
+<ul class="messagelist">
+  {% for warning in warnings %}<li class="warning">{{ warning }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+<form method="post">{% csrf_token %}
+  <div>
+    {% for user in users %}
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ user.pk }}">
+    {% endfor %}
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="post" value="yes">
+    <input type="submit" value="Confirmar: {{ action_label }}">
+    <a href="{% url opts|admin_urlname:'changelist' %}" class="button cancel-link">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

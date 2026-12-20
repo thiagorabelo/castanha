@@ -176,3 +176,11 @@ def _notify(commenter, idea, parent, text):
             idea=idea,
             context=context,
         )
+
+
+def refresh_vote_totals(idea_ids):
+    """Recalculates the totals of these ideas, locked. For the emergency panel (research R11)."""
+    with transaction.atomic():
+        for idea in Idea.objects.select_for_update().filter(pk__in=set(idea_ids)).order_by("pk"):
+            idea.vote_sum, idea.vote_count = recalculated_totals(idea)
+            idea.save(update_fields=["vote_sum", "vote_count", "updated_at"])

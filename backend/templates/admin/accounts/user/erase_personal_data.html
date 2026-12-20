@@ -1,0 +1,23 @@
+{% extends "admin/accounts/user/action_confirmation.html" %}
+
+{% block reminders %}
+<h2>Antes de confirmar</h2>
+<ul>
+  <li>A pessoa precisa ter sido informada de que perderá o acesso ao catálogo. O cadastro será
+    desativado, e ela não conseguirá entrar de novo até que a TI o reative.</li>
+  <li>Retire o e-mail dela de <code>LAB_INITIAL_MEMBERS</code> e de <code>EMERGENCY_ADMIN_USERS</code>
+    na configuração, se estiver em alguma dessas listas.</li>
+</ul>
+<h2>O que esta ação faz</h2>
+<ul>
+  <li>Troca nome, login e e-mail por valores neutros ("Usuário removido" com um código).</li>
+  <li>Desativa o cadastro.</li>
+  <li>Apaga os e-mails de notificação destinados à pessoa, enviados ou não.</li>
+  <li>Apaga os rascunhos dela, com anexos e arquivos.</li>
+  <li>Retira os perfis Laboratório e Gestão, com registro.</li>
+  <li>Mantém ideias publicadas, votos, comentários e registros de auditoria, agora ligados aos valores
+    neutros.</li>
+</ul>
+<p>Dados pessoais escritos em textos (ideias, comentários, justificativas, sugestões da IA), anexos de
+  ideias publicadas e recusas de acesso com o e-mail da pessoa são tratados à parte, neste painel.</p>
+{% endblock %}

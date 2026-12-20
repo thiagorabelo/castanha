@@ -97,3 +97,89 @@ def revoke_roles_for_erasure(actor, subject):
         if getattr(subject, flag):
             _record(subject, role, RoleGrant.Action.REVOKE, actor)
     return was_last
+
+
+# --- Emergency panel (FR-005, FR-007, research R11) -------------------------------------------
+
+
+class InactiveSubject(DomainError):
+    def __init__(self):
+        super().__init__(
+            409, "user_inactive", "Esta pessoa está desativada e não pode receber perfis."
+        )
+
+
+@transaction.atomic
+def set_roles_from_panel(actor, subject, wanted):
+    """Applies `wanted` ({role: bool}) for IT, who is not a Laboratório member.
+
+    The same rules of the Laboratório's screen hold: a record for each change, no role for an
+    inactive person and never the last active member out (FR-005).
+    """
+    members = _lock_lab_members()
+    subject = _lock(subject.pk)
+    changes = {role: on for role, on in wanted.items() if getattr(subject, FLAGS[role]) != on}
+    if any(changes.values()) and not subject.is_active:
+        raise InactiveSubject
+    if changes.get(Role.LAB) is False and _is_last_active_member(subject, members):
+        raise LastLabMember
+    for role, on in changes.items():
+        _record(subject, role, RoleGrant.Action.GRANT if on else RoleGrant.Action.REVOKE, actor)
+    return subject
+
+
+def leaves_lab_without_active_member(users):
+    """Whether deactivating or erasing all of `users` leaves the Laboratório without anyone."""
+    active = set(User.objects.filter(is_lab=True, is_active=True).values_list("pk", flat=True))
+    return bool(active) and active <= {user.pk for user in users}
+
+
+def neutral_identity(user):
+    """Values that identify nobody, unique because they come from the id (research R14)."""
+    return {
+        "full_name": f"Usuário removido {user.pk.hex[:8]}",
+        "username": f"removido-{user.pk}",
+        "email": f"removido-{user.pk}@removido.invalid",
+    }
+
+
+@transaction.atomic
+def erase_personal_data(actor, subject):
+    """FR-102: neutral identity, deactivated, e-mails and drafts gone, roles removed.
+
+    `oidc_sub` stays, so that the person is recognised and refused if she comes back. Published
+    ideas, votes, comments and audit records stay, now pointing to the neutral values.
+    """
+    from apps.ideas.models import Idea, IdeaStatus
+    from apps.notifications.models import Notification
+
+    revoke_roles_for_erasure(actor, subject)
+    subject = _lock(subject.pk)
+    identity = neutral_identity(subject)
+    for field, value in identity.items():
+        setattr(subject, field, value)
+    subject.is_active = False
+    subject.save(update_fields=[*identity, "is_active"])
+    Notification.objects.filter(recipient=subject).delete()
+    # One by one, so each attachment's file leaves the storage after the commit (FR-021).
+    for draft in Idea.objects.filter(author=subject, status=IdeaStatus.DRAFT):
+        draft.delete()
+    return subject
+
+
+@transaction.atomic
+def release_email(subject):
+    """FR-110: the e-mail and the login are freed for a new account; the rest stays.
+
+    The roles stay too, without effect, because the person is deactivated.
+    """
+    from apps.notifications.models import Notification
+
+    subject = _lock(subject.pk)
+    identity = neutral_identity(subject)
+    subject.username = identity["username"]
+    subject.email = identity["email"]
+    subject.is_active = False
+    subject.save(update_fields=["username", "email", "is_active"])
+    Notification.objects.filter(recipient=subject).exclude(status=Notification.Status.SENT).delete()
+    return subject

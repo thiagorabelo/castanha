@@ -43,17 +43,23 @@ class Idea(models.Model):
     """Never serialize `author` directly: see apps/ideas/policies.py."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    author = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, related_name="ideas")
-    title = models.CharField(max_length=150)
-    description = models.TextField(validators=[MaxLengthValidator(DESCRIPTION_MAX_LENGTH)])
-    status = models.CharField(max_length=20, choices=IdeaStatus, default=IdeaStatus.DRAFT)
-    content_version = models.PositiveIntegerField(default=1)
-    published_at = models.DateTimeField(null=True, blank=True)
-    author_revealed = models.BooleanField(default=False)
-    revealed_at = models.DateTimeField(null=True, blank=True)
-    is_hidden = models.BooleanField(default=False)
-    vote_count = models.IntegerField(default=0)
-    vote_sum = models.IntegerField(default=0)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, related_name="ideas", verbose_name="autor"
+    )
+    title = models.CharField(verbose_name="título", max_length=150)
+    description = models.TextField(
+        verbose_name="descrição", validators=[MaxLengthValidator(DESCRIPTION_MAX_LENGTH)]
+    )
+    status = models.CharField(
+        verbose_name="status", max_length=20, choices=IdeaStatus, default=IdeaStatus.DRAFT
+    )
+    content_version = models.PositiveIntegerField(verbose_name="versão do conteúdo", default=1)
+    published_at = models.DateTimeField(verbose_name="publicada em", null=True, blank=True)
+    author_revealed = models.BooleanField(verbose_name="autor revelado", default=False)
+    revealed_at = models.DateTimeField(verbose_name="revelado em", null=True, blank=True)
+    is_hidden = models.BooleanField(verbose_name="oculta", default=False)
+    vote_count = models.IntegerField(verbose_name="quantidade de votos", default=0)
+    vote_sum = models.IntegerField(verbose_name="soma das notas", default=0)
     # Title and description only: the author must never be findable (research R1).
     search_vector = models.GeneratedField(
         expression=(
@@ -62,11 +68,14 @@ class Idea(models.Model):
         ),
         output_field=SearchVectorField(),
         db_persist=True,
+        verbose_name="vetor de busca",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(verbose_name="criada em", auto_now_add=True)
+    updated_at = models.DateTimeField(verbose_name="atualizada em", auto_now=True)
 
     class Meta:
+        verbose_name = "ideia"
+        verbose_name_plural = "ideias"
         indexes = [
             GinIndex("search_vector", name="idea_search"),
             models.Index(fields=["status", "is_hidden", "-published_at"], name="idea_catalog"),
@@ -146,22 +155,35 @@ class StatusChange(models.Model):
     """Permanent record of a transition. Only `justification` can be corrected (FR-102)."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    idea = models.ForeignKey(Idea, models.CASCADE, related_name="status_changes")
-    from_status = models.CharField(max_length=20, choices=IdeaStatus)
-    to_status = models.CharField(max_length=20, choices=IdeaStatus)
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, models.PROTECT, related_name="+")
-    actor_role = models.CharField(max_length=10, choices=ActorRole)
-    actor_is_author = models.BooleanField()
-    is_revert = models.BooleanField(default=False)
-    reverts = models.OneToOneField(
-        "self", models.PROTECT, null=True, blank=True, related_name="reverted_by"
+    idea = models.ForeignKey(
+        Idea, models.CASCADE, related_name="status_changes", verbose_name="ideia"
     )
-    justification = models.TextField(null=True, blank=True)  # noqa: DJ001 - null = not asked
-    created_at = models.DateTimeField(auto_now_add=True)
+    from_status = models.CharField(verbose_name="de", max_length=20, choices=IdeaStatus)
+    to_status = models.CharField(verbose_name="para", max_length=20, choices=IdeaStatus)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, related_name="+", verbose_name="feito por"
+    )
+    actor_role = models.CharField(verbose_name="papel", max_length=10, choices=ActorRole)
+    actor_is_author = models.BooleanField(verbose_name="feito pelo autor")
+    is_revert = models.BooleanField(verbose_name="reversão", default=False)
+    reverts = models.OneToOneField(
+        "self",
+        models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reverted_by",
+        verbose_name="reverte",
+    )
+    justification = models.TextField(  # noqa: DJ001 - null = not asked
+        verbose_name="justificativa", null=True, blank=True
+    )
+    created_at = models.DateTimeField(verbose_name="data", auto_now_add=True)
 
     objects = StatusChangeQuerySet.as_manager()
 
     class Meta:
+        verbose_name = "mudança de status"
+        verbose_name_plural = "mudanças de status"
         constraints = [
             models.CheckConstraint(
                 condition=Q(is_revert=False)

@@ -35,7 +35,7 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 APP_BASE_URL = _required("APP_BASE_URL").rstrip("/")
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "config.apps.EmergencyAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -240,6 +240,10 @@ CELERY_BEAT_SCHEDULE = {
     "resume-ai-evaluations": {
         "task": "apps.ai_evaluation.tasks.resume_stalled_evaluations",
         "schedule": 60,
+    },
+    "apply-retention": {
+        "task": "apps.notifications.tasks.apply_retention",
+        "schedule": crontab(hour=3, minute=0),
     },
     "delete-orphan-files": {
         "task": "apps.attachments.tasks.delete_orphan_files",

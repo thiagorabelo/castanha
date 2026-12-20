@@ -17,25 +17,43 @@ class AIEvaluation(models.Model):
         FAILED = "FAILED", "Falhou"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    idea = models.ForeignKey("ideas.Idea", models.CASCADE, related_name="ai_evaluations")
-    status = models.CharField(max_length=7, choices=Status, default=Status.PENDING)
-    evaluated_version = models.PositiveIntegerField()
-    cost_score = models.PositiveSmallIntegerField(null=True, blank=True)
-    feasibility_score = models.PositiveSmallIntegerField(null=True, blank=True)
-    execution_score = models.PositiveSmallIntegerField(null=True, blank=True)
-    suggestions = models.TextField(blank=True, default="")
-    skipped_attachments = models.JSONField(default=list, blank=True)
-    model_name = models.CharField(max_length=255, blank=True, default="")
+    idea = models.ForeignKey(
+        "ideas.Idea", models.CASCADE, related_name="ai_evaluations", verbose_name="ideia"
+    )
+    status = models.CharField(
+        verbose_name="situação", max_length=7, choices=Status, default=Status.PENDING
+    )
+    evaluated_version = models.PositiveIntegerField(verbose_name="versão avaliada")
+    cost_score = models.PositiveSmallIntegerField(
+        verbose_name="nota de custo", null=True, blank=True
+    )
+    feasibility_score = models.PositiveSmallIntegerField(
+        verbose_name="nota de viabilidade", null=True, blank=True
+    )
+    execution_score = models.PositiveSmallIntegerField(
+        verbose_name="nota de execução", null=True, blank=True
+    )
+    suggestions = models.TextField(verbose_name="sugestões", blank=True, default="")
+    skipped_attachments = models.JSONField(
+        verbose_name="anexos não considerados", default=list, blank=True
+    )
+    model_name = models.CharField(verbose_name="modelo", max_length=255, blank=True, default="")
     # Internal code; the author only sees that it failed.
-    failure_reason = models.CharField(max_length=50, null=True, blank=True)  # noqa: DJ001
-    attempts = models.PositiveSmallIntegerField(default=0)
-    timeout_cycles = models.PositiveSmallIntegerField(default=0)
-    queued_at = models.DateTimeField(default=timezone.now)
-    requested_at = models.DateTimeField(default=timezone.now)
-    started_at = models.DateTimeField(null=True, blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
+    failure_reason = models.CharField(  # noqa: DJ001
+        verbose_name="motivo da falha", max_length=50, null=True, blank=True
+    )
+    attempts = models.PositiveSmallIntegerField(verbose_name="tentativas", default=0)
+    timeout_cycles = models.PositiveSmallIntegerField(
+        verbose_name="ciclos de tempo esgotado", default=0
+    )
+    queued_at = models.DateTimeField(verbose_name="na fila desde", default=timezone.now)
+    requested_at = models.DateTimeField(verbose_name="pedida em", default=timezone.now)
+    started_at = models.DateTimeField(verbose_name="iniciada em", null=True, blank=True)
+    completed_at = models.DateTimeField(verbose_name="concluída em", null=True, blank=True)
 
     class Meta:
+        verbose_name = "avaliação da IA"
+        verbose_name_plural = "avaliações da IA"
         constraints = [
             models.UniqueConstraint(
                 fields=["idea"],

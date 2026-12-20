@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %}
+{% comment %}Emergency panel (FR-007, research R11): the fixed warning band and no password links.{% endcomment %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .emergency-warning {
+    background: #fff4ce;
+    border-bottom: 2px solid #8a6d00;
+    color: #3d3000;
+    padding: 10px 40px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .emergency-warning strong { color: #3d3000; }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header }}</a></div>
+{% endblock %}
+
+{% block userlinks %}
+{% if site_url %}<a href="{{ site_url }}">Ir para o catálogo</a> /{% endif %}
+<form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+  {% csrf_token %}
+  <button type="submit">Sair</button>
+</form>
+{% include "admin/color_theme_toggle.html" %}
+{% endblock %}
+
+{% block messages %}
+<div class="emergency-warning" role="note" aria-label="Aviso do painel de emergência">
+  <strong>Painel de emergência.</strong>
+  Use somente para correções que as demais telas não permitem. As alterações feitas aqui não passam
+  pelas regras do sistema: só as restrições do banco de dados valem e nenhum e-mail é enviado.
+  As exceções são os votos, cujas médias são recalculadas, e os perfis Laboratório e Gestão, cujas
+  mudanças são registradas. Cada alteração fica registrada com quem fez, o quê e quando.
+  Siga o procedimento em <code>docs/incidentes.md</code>.
+</div>
+{{ block.super }}
+{% endblock %}
