@@ -45,6 +45,7 @@ def test_create_a_draft(user_client):
         "vote_block_reason": "VOTING_CLOSED",
         "allowed_transitions": [],
         "can_revert": False,
+        "can_prioritize": False,
     }
 
 

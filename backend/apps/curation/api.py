@@ -16,7 +16,6 @@ from apps.curation.schemas import (
     TransitionIn,
 )
 from apps.ideas import lifecycle
-from apps.ideas.models import ActorRole
 from apps.ideas.schemas import IdeaDetailOut
 from apps.ideas.services import get_visible_idea
 from config.errors import DomainError
@@ -46,9 +45,13 @@ def _lab_comment(request, comment_id):
 
 @router.post("/ideas/{uuid:idea_id}/transitions", response=IdeaDetailOut)
 def post_transition(request, idea_id: UUID, data: TransitionIn):
-    """The Laboratório only, for now; Management and `as_role` arrive with US6."""
-    idea = _lab_idea(request, idea_id)
-    lifecycle.transition(idea, data.to_status, request.user, ActorRole.LAB)
+    """The Laboratório, and Management for the prioritization (FR-071, FR-086, FR-087)."""
+    user = request.user
+    if not (user.is_lab or user.is_management):
+        raise DomainError(403, "forbidden", "Seu perfil não permite mudar o status de ideias.")
+    idea = get_visible_idea(user, idea_id)
+    role = lifecycle.resolve_role(user, idea, data.to_status, data.as_role)
+    lifecycle.transition(idea, data.to_status, user, role)
     return idea
 
 

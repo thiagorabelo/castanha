@@ -9,7 +9,7 @@ from pydantic import AfterValidator, StringConstraints
 
 from apps.attachments.schemas import AttachmentOut
 from apps.community.policies import VoteBlock, vote_block_reason
-from apps.ideas.lifecycle import allowed_transitions, can_revert
+from apps.ideas.lifecycle import allowed_transitions, can_prioritize, can_revert
 from apps.ideas.models import DESCRIPTION_MAX_LENGTH, IdeaStatus
 from apps.ideas.policies import can_see_author
 
@@ -67,8 +67,6 @@ class IdeaSummaryOut(Schema):
 
 
 class IdeaDetailOut(IdeaSummaryOut):
-    """`can_prioritize` arrives with US6."""
-
     description: str
     attachments: list[AttachmentOut]
     voting_open: bool
@@ -80,6 +78,7 @@ class IdeaDetailOut(IdeaSummaryOut):
     vote_block_reason: VoteBlock | None
     allowed_transitions: list[IdeaStatus]
     can_revert: bool
+    can_prioritize: bool
 
     @staticmethod
     def resolve_attachments(obj):
@@ -116,6 +115,11 @@ class IdeaDetailOut(IdeaSummaryOut):
     @staticmethod
     def resolve_can_revert(obj, context):
         return can_revert(context["request"].user, obj)
+
+    @staticmethod
+    def resolve_can_prioritize(obj, context):
+        """Management's action, from the dashboard or the page of the idea (FR-086)."""
+        return can_prioritize(context["request"].user, obj)
 
     @staticmethod
     def resolve_content_version(obj, context):

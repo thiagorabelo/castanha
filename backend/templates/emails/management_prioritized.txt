@@ -1,0 +1,7 @@
+A ideia "{{ idea_title }}" foi priorizada pela Gestão
+{{ actor_name }}, da Gestão, priorizou a ideia "{{ idea_title }}". Ela passou de "{{ from_status }}" para "Priorizada".
+
+O Laboratório de Inovação pode desfazer essa mudança na página da ideia, com justificativa.
+
+Veja a ideia:
+{{ idea_url }}

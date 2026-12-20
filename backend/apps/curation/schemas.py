@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from ninja import Schema
 from pydantic import AfterValidator, StringConstraints
@@ -24,9 +24,13 @@ Justification = Annotated[
 
 
 class TransitionIn(Schema):
-    """The confirmation is asked by the interface (FR-072)."""
+    """The confirmation is asked by the interface (FR-072).
+
+    `as_role` is for someone with both roles; without it, see `lifecycle.resolve_role`.
+    """
 
     to_status: IdeaStatus
+    as_role: Literal["LAB", "MANAGEMENT"] | None = None
 
 
 class JustificationIn(Schema):

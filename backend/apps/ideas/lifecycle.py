@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.ideas.models import ActorRole, Idea, IdeaStatus, StatusChange
 from apps.notifications.models import Notification
 from apps.notifications.services import notify
@@ -10,7 +11,7 @@ from config.errors import DomainError
 
 S = IdeaStatus
 
-# Allowed (from, to) pairs per role. The Management row comes with US6.
+# Allowed (from, to) pairs per role.
 TRANSITIONS = {
     ActorRole.AUTHOR: {(S.DRAFT, S.IN_REVIEW)},
     ActorRole.LAB: {  # FR-071
@@ -22,6 +23,11 @@ TRANSITIONS = {
         (S.IN_EXECUTION, S.IMPLEMENTED),
         (S.REVIEW_CLOSED, S.ARCHIVED),
         (S.SENT_TO_MANAGEMENT, S.ARCHIVED),
+    },
+    ActorRole.MANAGEMENT: {  # FR-086
+        (S.IN_REVIEW, S.PRIORITIZED),
+        (S.REVIEW_CLOSED, S.PRIORITIZED),
+        (S.SENT_TO_MANAGEMENT, S.PRIORITIZED),
     },
 }
 
@@ -63,6 +69,27 @@ def _holds_role(actor, role, idea):
         ActorRole.LAB: actor.is_lab,
         ActorRole.MANAGEMENT: actor.is_management,
     }[role]
+
+
+def resolve_role(actor, idea, to, as_role=None):
+    """The role a change is made in (data-model.md, "Máquina de estados").
+
+    The chosen `as_role` must be held. Without it, someone with both roles acts as the Laboratório,
+    unless only Management may make the change. Returns None for someone with neither role.
+    """
+    if as_role is not None:
+        if as_role not in (ActorRole.LAB, ActorRole.MANAGEMENT) or not _holds_role(
+            actor, as_role, idea
+        ):
+            raise RoleNotAllowed
+        return ActorRole(as_role)
+    held = [
+        role for role in (ActorRole.LAB, ActorRole.MANAGEMENT) if _holds_role(actor, role, idea)
+    ]
+    for role in held:
+        if (idea.status, to) in TRANSITIONS[role]:
+            return role
+    return held[0] if held else None
 
 
 def _check(idea, to, actor, role):
@@ -108,6 +135,29 @@ def _notify_author(idea, change):
     )
 
 
+def _notify_lab(idea, change):
+    """Management acted: every Laboratório member hears of it, except who did it (FR-073).
+
+    The author already gets STATUS_CHANGED, so a Laboratório member who wrote the idea is not told
+    twice. By now the author is revealed, so nothing is said that the recipients could not see.
+    """
+    if change.actor_role != ActorRole.MANAGEMENT:
+        return
+    members = User.objects.filter(is_lab=True, is_active=True).exclude(
+        pk__in=[change.actor_id, idea.author_id]
+    )
+    for member in members.order_by("pk"):
+        notify(
+            recipient=member,
+            reason=Notification.Reason.MANAGEMENT_PRIORITIZED,
+            idea=idea,
+            context={
+                "from_status": S(change.from_status).label,
+                "actor_name": change.actor.full_name,
+            },
+        )
+
+
 def _lock(idea):
     return Idea.objects.select_for_update().select_related("author").get(pk=idea.pk)
 
@@ -127,6 +177,7 @@ def transition(idea, to, actor, role):
         actor_is_author=actor.pk == locked.author_id,
     )
     _notify_author(locked, change)
+    _notify_lab(locked, change)
     idea.refresh_from_db()
     return change
 
@@ -179,7 +230,7 @@ def revert(idea, actor, justification):
 
 
 def allowed_transitions(user, idea):
-    """What the page may offer to this person. Management's prioritization arrives with US6."""
+    """The curation panel of the Laboratório; Management's action is `can_prioritize`."""
     if idea.is_hidden or not user.is_lab:
         return []
     return sorted(to for origin, to in TRANSITIONS[ActorRole.LAB] if origin == idea.status)
@@ -187,3 +238,12 @@ def allowed_transitions(user, idea):
 
 def can_revert(user, idea):
     return user.is_lab and not idea.is_hidden and _revertible_change(idea) is not None
+
+
+def can_prioritize(user, idea):
+    """Management's one action (FR-086), also for someone who is in the Laboratório too."""
+    return (
+        user.is_management
+        and not idea.is_hidden
+        and (idea.status, S.PRIORITIZED) in TRANSITIONS[ActorRole.MANAGEMENT]
+    )
