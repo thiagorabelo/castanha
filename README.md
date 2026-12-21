@@ -173,6 +173,7 @@ migrar o `oidc_sub` (FR-108, fora do MVP). Em qualquer provedor, o endereço de 
 2. Confirme que o realm **não** deixa a pessoa alterar o próprio e-mail: ele define quem entra no
    Laboratório e no painel de emergência.
 3. Configure:
+
    ```dotenv
    OIDC_PROVIDER=keycloak
    OIDC_ALLOWED_DOMAINS=tre-pi.jus.br
@@ -183,6 +184,7 @@ migrar o `oidc_sub` (FR-108, fora do MVP). Em qualquer provedor, o endereço de 
    OIDC_OP_TOKEN_ENDPOINT=https://<keycloak>/realms/<realm>/protocol/openid-connect/token
    OIDC_OP_JWKS_ENDPOINT=https://<keycloak>/realms/<realm>/protocol/openid-connect/certs
    ```
+
    O endereço de autorização é aberto pelo navegador; os de token e JWKS, pelo backend, e podem usar
    um nome interno. O `OIDC_ISSUER` precisa ser igual ao `iss` dos tokens.
 
@@ -196,12 +198,14 @@ fictício `tre-pi.example`.
 2. Crie um cliente OAuth do tipo "Aplicativo da Web", com o redirect URI
    `<APP_BASE_URL>/oidc/callback/`.
 3. Configure (os endereços do Google são fixos no código e não se configuram):
+
    ```dotenv
    OIDC_PROVIDER=google
    OIDC_ALLOWED_DOMAINS=tre-pi.jus.br
    OIDC_RP_CLIENT_ID=<id do cliente>.apps.googleusercontent.com
    OIDC_RP_CLIENT_SECRET=<segredo do cliente>
    ```
+
 4. O backend precisa de saída HTTPS para `oauth2.googleapis.com` e `www.googleapis.com`.
 
 O Castanha confere `hd`, o domínio do e-mail e `email_verified`. Com o consentimento "Interno",
