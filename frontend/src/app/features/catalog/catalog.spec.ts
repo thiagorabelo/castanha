@@ -29,7 +29,10 @@ describe('Catalog (US4)', () => {
     for (const key of pending.request.params.keys()) {
       query[key] = pending.request.params.get(key)!;
     }
-    return { query, answer: (items: IdeaSummary[], count = items.length) => pending.flush({ items, count }) };
+    return {
+      query,
+      answer: (items: IdeaSummary[], count = items.length) => pending.flush({ items, count }),
+    };
   }
 
   async function render(url: string, items: IdeaSummary[], count = items.length) {
@@ -39,7 +42,12 @@ describe('Catalog (US4)', () => {
     const component = await done;
     harness.detectChanges();
     await vi.waitFor(() => expect(textOf(harness.routeNativeElement!)).not.toContain('Carregando'));
-    return { harness, component, page: harness.routeNativeElement as HTMLElement, query: pending.query };
+    return {
+      harness,
+      component,
+      page: harness.routeNativeElement as HTMLElement,
+      query: pending.query,
+    };
   }
 
   const field = (page: HTMLElement, name: string) =>
@@ -57,7 +65,10 @@ describe('Catalog (US4)', () => {
   });
 
   it('reads the search, the status and the order from the URL', async () => {
-    const { query, page } = await render('/?q=inova%C3%A7%C3%A3o&status=PRIORITIZED&sort=rating', []);
+    const { query, page } = await render(
+      '/?q=inova%C3%A7%C3%A3o&status=PRIORITIZED&sort=rating',
+      [],
+    );
     expect(query).toMatchObject({ q: 'inovação', status: 'PRIORITIZED', sort: 'rating' });
     expect((field(page, 'Buscar') as HTMLInputElement).value).toBe('inovação');
     expect((field(page, 'Status') as HTMLSelectElement).value).toBe('PRIORITIZED');
@@ -117,7 +128,13 @@ describe('Catalog (US4)', () => {
   it('shows "sem avaliações" for an idea without votes, and the average of the others', async () => {
     const items = [
       ideaSummary({ id: 'a', title: 'Sem votos', status: 'IN_REVIEW', average: null }),
-      ideaSummary({ id: 'b', title: 'Com votos', status: 'IN_REVIEW', average: 4.3, vote_count: 3 }),
+      ideaSummary({
+        id: 'b',
+        title: 'Com votos',
+        status: 'IN_REVIEW',
+        average: 4.3,
+        vote_count: 3,
+      }),
     ];
     const { page } = await render('/', items);
     const [without, withVotes] = [...page.querySelectorAll<HTMLElement>('li')];
@@ -134,7 +151,9 @@ describe('Catalog (US4)', () => {
   });
 
   it('pages through the results and keeps the filters in the links', async () => {
-    const items = Array.from({ length: 20 }, (_, n) => ideaSummary({ id: `i${n}`, status: 'IN_REVIEW' }));
+    const items = Array.from({ length: 20 }, (_, n) =>
+      ideaSummary({ id: `i${n}`, status: 'IN_REVIEW' }),
+    );
     const { page, query } = await render('/?q=filas&pagina=2', items, 45);
     expect(query['offset']).toBe('20');
     expect(textOf(page)).toMatch(/21 a 40 de 45/);
@@ -161,9 +180,7 @@ describe('Catalog (US4)', () => {
   it('explains a failure', async () => {
     const { harness, done } = await open('/');
     const backend = TestBed.inject(HttpTestingController);
-    const pending = await vi.waitFor(() =>
-      backend.expectOne((req) => req.url === '/api/v1/ideas'),
-    );
+    const pending = await vi.waitFor(() => backend.expectOne((req) => req.url === '/api/v1/ideas'));
     pending.flush({}, { status: 500, statusText: '' });
     await done;
     await vi.waitFor(() => {
