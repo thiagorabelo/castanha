@@ -1,6 +1,7 @@
 # 0002 — Login OIDC no backend, com um provedor configurável por ambiente
 
-- **Situação**: aceita
+- **Situação**: substituída em parte pela [0007](0007-login-somente-keycloak.md) (provedor
+  configurável: o login passou a ser só pelo Keycloak)
 - **Data**: 2026-12-17, atualizada em 2026-12-18 (provedor configurável)
 - **Referências**: FR-001, FR-002, FR-009, FR-107 a FR-110; research R2
 

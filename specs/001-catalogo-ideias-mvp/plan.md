@@ -24,8 +24,8 @@ Abordagem técnica:
   novas tentativas.
 - **Anexos**: object storage S3 (Silo). O tipo é verificado pelo conteúdo, os metadados são
   removidos no recebimento e a entrega passa pelo backend com cabeçalhos seguros.
-- **Login**: OIDC com um único provedor por ambiente, Keycloak ou Google Workspace, escolhido na
-  configuração e restrito aos domínios institucionais. A sessão é do Django, de no máximo 8 horas
+- **Login**: OIDC com o Keycloak do TRE-PI (realm TRE-PI), o único provedor, restrito aos domínios
+  institucionais (ADR 0007). A sessão é do Django, de no máximo 8 horas
   (R2).
 - **Frontend**: Angular LTS + Tailwind, servido na mesma origem por nginx.
 - **Busca**: **PostgreSQL full-text search** com uma configuração `pt_unaccent` (unaccent +
@@ -76,8 +76,8 @@ atuais.
 - Anexos: tipo pelo conteúdo, metadados removidos (ou envio recusado, FR-028) e entrega como `attachment` + `nosniff` +
   CSP.
 - eMAG e uso completo só com o teclado (SC-010).
-- Configuração 100% por variáveis de ambiente. Sem `OIDC_PROVIDER` ou `OIDC_ALLOWED_DOMAINS`, a
-  aplicação não inicia.
+- Configuração 100% por variáveis de ambiente. Sem `OIDC_ALLOWED_DOMAINS` ou sem os endereços e
+  credenciais do Keycloak, a aplicação não inicia.
 
 **Scale/Scope**: cerca de 2 mil servidores (estimativa), até 5.000 ideias no horizonte do MVP,
 6 jornadas, cerca de 10 telas (catálogo, ideia, cadastro e edição, minhas ideias, curadoria,
@@ -99,12 +99,12 @@ Verificado contra a constituição **1.4.0**.
 | **III. Avaliação imparcial** | Política única `can_see_author`. `author_revealed` nunca volta a `false`. Há só duas exceções: o Laboratório e o painel de emergência da TI. O painel tem acesso por configuração, login OIDC e registro das alterações, e os perfis Laboratório e Gestão não dão acesso a ele (R11). Ex-membros do Laboratório não votam em ideias publicadas até a sua saída, e a TI com acesso ao painel não vota (R12). A Gestão não vê o autor. O índice de busca não contém o autor. Os e-mails a terceiros não recebem o autor no contexto. Há uma suíte `tests/anonymity` (R7, contracts/api.md, matriz de visibilidade). | ✅ |
 | **IV. Pouco atrito e acessibilidade** | Os campos são só título, descrição e anexos. O voto é dado em 1 clique, sem confirmação. As estrelas são um `radiogroup` nativo. Há axe nos E2E e um roteiro manual eMAG (R9, quickstart §8). Nenhum campo ou passo novo foi criado além dos justificados na spec; o aviso de dados pessoais é fixo e não exige clique (R14). | ✅ |
 | **V. Segurança e LGPD** | O usuário guarda só os identificadores da conta institucional (`sub` e login), nome e e-mail, sem último acesso (R2). Contas de fora dos domínios são recusadas, e só o e-mail, a data e a hora ficam registrados, visíveis apenas à TI e apagados após 90 dias (R2, FR-107). E-mails são apagados após 90 dias, arquivos excluídos saem do storage, logs não têm nome, e-mail nem conteúdo, e uma página de privacidade informa os servidores (R14). O LiteLLM repassa o conteúdo a um provedor externo: os servidores são avisados, o envio só ocorre a pedido do autor (FR-015), e a IA vem desligada até a confirmação das garantias (R4, FR-105). A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, com recusa se ela falhar (R13), nomes aleatórios e cabeçalhos seguros (R5). Não há tokens no navegador (R2). | ✅ |
-| **VI. Simplicidade** | Um só módulo e uma só biblioteca atendem aos dois provedores de login, e a migração entre eles fica fora do MVP (R2). Busca no PostgreSQL já existente, **sem Elasticsearch** (R1). Máquina de estados em Python puro, sem biblioteca (R6). Sem biblioteca de componentes de UI. O painel de emergência é o admin do próprio Django, com o `LogEntry` nativo, sem dependência nova (R11). O Agno é uma dependência maior que um cliente HTTP. Ele se justifica pela portabilidade de modelo e provedor (possível colaboração com outros tribunais) e é usado de forma mínima: só `Agent` + modelo, sem *tools*, memória, *teams* nem AgentOS. As novas tentativas ficam só no Celery (R4). As dependências novas estão justificadas uma a uma (research, tabela final). ADRs em `docs/adr/`. | ✅ |
+| **VI. Simplicidade** | Um só provedor de login (Keycloak), com um só módulo e uma só biblioteca, sem regras por provedor; a troca de provedor fica fora do MVP (R2, ADR 0007). Busca no PostgreSQL já existente, **sem Elasticsearch** (R1). Máquina de estados em Python puro, sem biblioteca (R6). Sem biblioteca de componentes de UI. O painel de emergência é o admin do próprio Django, com o `LogEntry` nativo, sem dependência nova (R11). O Agno é uma dependência maior que um cliente HTTP. Ele se justifica pela portabilidade de modelo e provedor (possível colaboração com outros tribunais) e é usado de forma mínima: só `Agent` + modelo, sem *tools*, memória, *teams* nem AgentOS. As novas tentativas ficam só no Celery (R4). As dependências novas estão justificadas uma a uma (research, tabela final). ADRs em `docs/adr/`. | ✅ |
 | Backend Python 3.14 / Django ≥ 5.2.8 / Ninja 1.8.0 / PG 18 / Psycopg 3 | Adotado. | ✅ |
 | Celery + Redis só para assincronia real | Só para a IA, os e-mails e as rotinas de reenvio, recuperação e limpeza. | ✅ |
 | Object storage Silo + `pgsty/mc` na tag fixada | Serviços `silo` e `mc` no Compose, com `RELEASE.2026-12-16T00-00-00Z`. | ✅ |
 | Angular LTS + Tailwind | Angular 21 (LTS; confirmado na implementação, o 22 ainda não é LTS) + Tailwind. | ✅ |
-| OIDC com um único provedor ativo (Keycloak 24.0.4, realm TRE-PI, ou Google Workspace restrito aos domínios), sem cadastro local | `mozilla-django-oidc`, sem senha local. `OIDC_PROVIDER` escolhe o provedor, e `OIDC_ALLOWED_DOMAINS` é obrigatório nos dois. No Google, `hd` e `email_verified` são conferidos. Keycloak 24.0.4 no Compose, para desenvolvimento e testes (R2). | ✅ |
+| OIDC com um único provedor ativo (Keycloak 24.0.4, realm TRE-PI), sem cadastro local | `mozilla-django-oidc`, sem senha local. Só o Keycloak é aceito (ADR 0007), e `OIDC_ALLOWED_DOMAINS` é obrigatório. Keycloak 24.0.4 no Compose, para desenvolvimento e testes (R2). | ✅ |
 | IA só via LiteLLM interno; modelo configurável | Agno com `LiteLLMOpenAI` (`base_url` = LiteLLM, `id` = `AI_MODEL`), sempre passado explicitamente, para que o modelo padrão da OpenAI do Agno nunca seja usado. `OPENAI_API_KEY` não é definida nos contêineres. Testes verificam a classe do modelo e o `base_url`. Usar provedores fora do LiteLLM exigiria uma emenda à constituição (R4). | ✅ |
 | Docker Compose para dev e testes | Todos os serviços em contêineres; os testes rodam via `docker compose run`. | ✅ |
 | Deploy OpenShift não detalhado | Só contêineres e variáveis de ambiente. Nada específico do Compose dentro das imagens. | ✅ |
@@ -172,7 +172,7 @@ backend/
 ├── config/                  # settings (django-environ), urls, celery.py, wsgi.py,
 │                            # admin_site.py (painel de emergência: acesso e login OIDC)
 ├── apps/
-│   ├── accounts/            # User, RoleGrant, AccessRefusal, oidc.py (dois provedores), views.py (login e saída),
+│   ├── accounts/            # User, RoleGrant, AccessRefusal, oidc.py (regras do Keycloak), views.py (login e saída),
 │   │                        # retention.py (recusas), bootstrap do Laboratório, API de perfis
 │   ├── ideas/               # Idea, StatusChange, lifecycle.py (máquina de estados),
 │   │                        # search.py (FTS pt_unaccent), policies.py (can_see_author), API

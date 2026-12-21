@@ -31,7 +31,7 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 |-------|------|--------|
 | id | UUID PK | |
 | oidc_sub | varchar(255) | único, obrigatório; claim `sub` do provedor ativo; única chave usada para reconhecer a pessoa no login (research R2) |
-| username | varchar(254) | único; `preferred_username` (Keycloak) ou o e-mail (Google); atualizado a cada login |
+| username | varchar(254) | único; `preferred_username` do Keycloak; atualizado a cada login |
 | full_name | varchar(255) | obrigatório; atualizado a cada login |
 | email | email (254) | obrigatório; institucional; em minúsculas; único (`UNIQUE` em `lower(email)`); atualizado a cada login; usado em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS` |
 | is_lab | bool | padrão `false`; perfil Laboratório |
@@ -92,8 +92,6 @@ Recusa de conta de fora dos domínios institucionais (FR-001, FR-107, research R
 - Visível só no painel de emergência, sem inclusão nem alteração.
 - **Retenção**: um *job* diário apaga o registro quando
   `created_at < agora - ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90).
-- Contas barradas pelo próprio Google (aplicativo "Interno") não chegam ao sistema e não aparecem
-  aqui.
 
 ---
 

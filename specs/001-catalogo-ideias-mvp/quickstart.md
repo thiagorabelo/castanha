@@ -14,8 +14,9 @@ Os detalhes de API e dados estão em [contracts/api.md](./contracts/api.md) e
   Compose e para o `ai-stub`. Para usar o LiteLLM real, ajuste `LITELLM_BASE_URL`,
   `LITELLM_API_KEY` e `AI_MODEL`. `AGNO_TELEMETRY=false` já vem no `.env.example` e não deve ser removida.
   Não defina `OPENAI_API_KEY`: a IA só é acessada pelo LiteLLM (research R4).
-- O login já vem com `OIDC_PROVIDER=keycloak` e `OIDC_ALLOWED_DOMAINS=tre-pi.example`, um domínio
-  fictício, só para desenvolvimento e testes (research R2).
+- O login usa o Keycloak do Compose (o único provedor aceito, ADR 0007), com
+  `OIDC_ALLOWED_DOMAINS=tre-pi.example`, um domínio fictício, só para desenvolvimento e testes
+  (research R2).
 
 ## Subir o ambiente
 
@@ -187,7 +188,7 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 
 ### 9. Painel de emergência (FR-007)
 
-1. Sem sessão, abra `/admin/`: vai para o login do provedor ativo (aqui, o Keycloak), sem formulário de senha.
+1. Sem sessão, abra `/admin/`: vai para o login do Keycloak, sem formulário de senha.
 2. Como `servidor1`, `lab1` e `gestor1`, abra `/admin/`: 403.
 3. Como `ti1`, abra uma ideia "Em avaliação": o autor aparece. Na página da mesma ideia no
    catálogo, `ti1` **não** vê o autor.
@@ -252,16 +253,18 @@ Com o Keycloak do Compose:
 4. Clique em "Sair": a tela avisa que a conta institucional continua aberta. Ao clicar em "Entrar", o
    acesso volta sem pedir senha, como avisado.
 5. Deixe `OIDC_ALLOWED_DOMAINS` vazio e recrie o `backend`: ele não inicia, e o log diz qual variável
-   falta. Repita com `OIDC_PROVIDER` vazio. Ao final, restaure os valores e recrie o `backend`.
-6. `docker compose run --rm backend pytest -k oidc` passa, com as regras dos dois provedores.
+   falta. Repita com `OIDC_ISSUER` vazio. Ao final, restaure os valores e recrie o `backend`.
+6. `docker compose run --rm backend pytest -k oidc` passa, com as regras de login.
+7. Abra `/privacidade`, a tela de saída e o botão "Entrar": todos citam o login único do TRE-PI, e
+   nenhum cita o Google.
 
-**Google real (manual, em homologação)**: use `OIDC_PROVIDER=google`, o domínio real em
-`OIDC_ALLOWED_DOMAINS` e as credenciais do cliente OAuth "Interno" do TRE. Comece com o banco sem
-usuários, porque os cadastrados pelo Keycloak seriam recusados (FR-108).
+**Keycloak de produção (manual, em homologação)**: aponte `OIDC_ISSUER` e `OIDC_OP_*` para o realm
+TRE-PI real, use o domínio real em `OIDC_ALLOWED_DOMAINS` e as credenciais do cliente do catálogo
+nesse realm.
 
-1. Uma conta institucional entra, com nome e e-mail corretos.
-2. Um Gmail pessoal é barrado pelo próprio Google. A tentativa **não** aparece em `/admin/`, como
-   esperado (research R2).
+1. Uma conta institucional entra, com nome, login e e-mail corretos.
+2. Uma conta do realm com e-mail de fora dos domínios, se houver, é recusada e aparece em `/admin/`.
 3. As pessoas em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`, citadas por e-mail, recebem seus
    acessos.
-4. Sair encerra só o catálogo; o Gmail continua aberto.
+4. A TI confirma que a pessoa não consegue alterar o próprio e-mail na conta do realm (spec,
+   Assumptions).
