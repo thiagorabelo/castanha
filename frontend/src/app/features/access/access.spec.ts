@@ -4,14 +4,14 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { CONFIG, httpProviders } from '../../../testing/session';
 import { routes } from '../../app.routes';
-import { LoginProvider } from '../../core/api.types';
+import { PublicConfig } from '../../core/api.types';
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { SessionService } from '../../core/session';
 
 describe('access pages', () => {
   const open = vi.fn();
 
-  async function visit(url: string, login_provider: LoginProvider = 'KEYCLOAK') {
+  async function visit(url: string, config: PublicConfig | null = CONFIG) {
     TestBed.configureTestingModule({
       providers: [
         ...httpProviders,
@@ -19,7 +19,7 @@ describe('access pages', () => {
         { provide: BrowserNavigation, useValue: { open } },
       ],
     });
-    TestBed.inject(SessionService).config.set({ ...CONFIG, login_provider });
+    TestBed.inject(SessionService).config.set(config);
     const harness = await RouterTestingHarness.create(url);
     return harness.routeNativeElement!;
   }
@@ -59,15 +59,17 @@ describe('access pages', () => {
   });
 
   it.each([
-    ['KEYCLOAK', 'login único do TRE-PI', 'Google'],
-    ['GOOGLE', 'conta Google institucional', 'login único'],
-  ] as const)('/saida with %s', async (provider, present, absent) => {
-    const page = await visit('/saida', provider);
+    ['with the configuration', CONFIG],
+    ['before the configuration arrives', null],
+  ])('/saida names the single sign-on %s', async (_, config) => {
+    const page = await visit('/saida', config);
     expect(page.textContent).toContain('Você saiu do catálogo');
     expect(page.textContent).toContain('continua aberta neste navegador');
     expect(page.textContent).toContain('computador compartilhado');
-    expect(page.textContent).toContain(present);
-    expect(page.textContent).not.toContain(absent);
-    expect(page.querySelector('a[href="/oidc/authenticate/"]')?.textContent).toContain('Entrar');
+    expect(page.textContent).toContain('A sua conta institucional (login único do TRE-PI)');
+    expect(page.textContent).not.toContain('Google');
+    expect(page.querySelector('a[href="/oidc/authenticate/"]')?.textContent).toContain(
+      'Entrar com o login único do TRE-PI',
+    );
   });
 });

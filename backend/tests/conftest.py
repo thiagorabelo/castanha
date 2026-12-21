@@ -63,12 +63,7 @@ def attach(storage):
 
 @pytest.fixture
 def keycloak(settings, monkeypatch):
-    return FakeProvider(settings, monkeypatch, "keycloak")
-
-
-@pytest.fixture
-def google(settings, monkeypatch):
-    return FakeProvider(settings, monkeypatch, "google")
+    return FakeProvider(settings, monkeypatch)
 
 
 def logged_in(user):

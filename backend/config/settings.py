@@ -96,34 +96,20 @@ if not DEBUG and not PRIVACY_CONTACT:
     raise ImproperlyConfigured("Defina a variável de ambiente PRIVACY_CONTACT.")
 ACCESS_REFUSAL_RETENTION_DAYS = env.int("ACCESS_REFUSAL_RETENTION_DAYS", default=90)
 
-# --- Login (OIDC, research R2) --------------------------------------------------------------
+# --- Login (OIDC with the TRE-PI Keycloak, research R2 and ADR 0007) -------------------------
 
 AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = ["apps.accounts.oidc.InstitutionalAccountBackend"]
 
-OIDC_PROVIDER = env.str("OIDC_PROVIDER", default="").strip().lower()
 OIDC_ALLOWED_DOMAINS = _lowercase_list("OIDC_ALLOWED_DOMAINS")
 if not OIDC_ALLOWED_DOMAINS:
     raise ImproperlyConfigured("Defina a variável de ambiente OIDC_ALLOWED_DOMAINS.")
 OIDC_RP_CLIENT_ID = _required("OIDC_RP_CLIENT_ID")
 OIDC_RP_CLIENT_SECRET = _required("OIDC_RP_CLIENT_SECRET")
-
-if OIDC_PROVIDER == "keycloak":
-    OIDC_ISSUERS = [_required("OIDC_ISSUER")]
-    OIDC_OP_AUTHORIZATION_ENDPOINT = _required("OIDC_OP_AUTHORIZATION_ENDPOINT")
-    OIDC_OP_TOKEN_ENDPOINT = _required("OIDC_OP_TOKEN_ENDPOINT")
-    OIDC_OP_JWKS_ENDPOINT = _required("OIDC_OP_JWKS_ENDPOINT")
-elif OIDC_PROVIDER == "google":
-    # Fixed on purpose: Google addresses must never be combined with the Keycloak rules.
-    OIDC_ISSUERS = ["https://accounts.google.com", "accounts.google.com"]
-    OIDC_OP_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
-    OIDC_OP_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"  # noqa: S105 - an address
-    OIDC_OP_JWKS_ENDPOINT = "https://www.googleapis.com/oauth2/v3/certs"
-else:
-    raise ImproperlyConfigured(
-        "Defina a variável de ambiente OIDC_PROVIDER como 'keycloak' ou 'google'."
-    )
-
+OIDC_ISSUER = _required("OIDC_ISSUER")
+OIDC_OP_AUTHORIZATION_ENDPOINT = _required("OIDC_OP_AUTHORIZATION_ENDPOINT")
+OIDC_OP_TOKEN_ENDPOINT = _required("OIDC_OP_TOKEN_ENDPOINT")
+OIDC_OP_JWKS_ENDPOINT = _required("OIDC_OP_JWKS_ENDPOINT")
 OIDC_OP_USER_ENDPOINT = ""  # demanded by the library; claims come from the ID token only
 OIDC_RP_SIGN_ALGO = "RS256"
 OIDC_RP_SCOPES = "openid email profile"

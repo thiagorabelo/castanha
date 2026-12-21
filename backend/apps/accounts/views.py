@@ -14,7 +14,7 @@ from mozilla_django_oidc.views import (
     OIDCLogoutView,
 )
 
-from apps.accounts.oidc import SWITCH_ACCOUNT_PROMPT, LoginRefused, Reason, callback_url
+from apps.accounts.oidc import LoginRefused, Reason, callback_url
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ class LoginView(OIDCAuthenticationRequestView):
     def get_extra_params(self, request):
         params = {"redirect_uri": callback_url()}
         if request.GET.get("trocar_conta") == "1":
-            params["prompt"] = SWITCH_ACCOUNT_PROMPT[settings.OIDC_PROVIDER]
+            params["prompt"] = "login"
         return params
 
 

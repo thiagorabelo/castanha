@@ -76,7 +76,6 @@ CONFIG = {
     "email_retention_days",
     "access_refusal_retention_days",
     "ai_provider_notice",
-    "login_provider",
 }
 VOTE_RESULT = {"average", "vote_count", "my_vote"}
 RANKING_ITEM = IDEA_SUMMARY | {"ai", "ai_disclaimer"}
@@ -202,7 +201,6 @@ ENUMS = {
         "EMERGENCY_ADMIN",
         "FORMER_LAB",
     },
-    ("ConfigOut", "login_provider"): {"KEYCLOAK", "GOOGLE"},
     ("AttachmentCreatedOut", "warnings"): {"SIGNATURE_REMOVED", "VIDEO_METADATA_KEPT"},
     ("TransitionIn", "as_role"): {"LAB", "MANAGEMENT"},
     ("CatalogFilters", "sort"): {"rating", "published"},

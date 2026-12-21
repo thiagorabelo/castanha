@@ -7,10 +7,12 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
 from config.celery import app
-from tests.support.oidc import GOOGLE_ENV
 from tests.support.settings import load_settings
 
-KEYCLOAK_ONLY = (
+REQUIRED_FOR_LOGIN = (
+    "OIDC_ALLOWED_DOMAINS",
+    "OIDC_RP_CLIENT_ID",
+    "OIDC_RP_CLIENT_SECRET",
     "OIDC_ISSUER",
     "OIDC_OP_AUTHORIZATION_ENDPOINT",
     "OIDC_OP_TOKEN_ENDPOINT",
@@ -49,35 +51,26 @@ def test_session_cookie_is_protected():
     assert settings["SESSION_COOKIE_SAMESITE"] == "Lax"
 
 
-@pytest.mark.parametrize("value", [None, "", "okta"])
-def test_provider_must_be_one_of_the_two(value):
-    with pytest.raises(ImproperlyConfigured, match="OIDC_PROVIDER"):
-        load_settings(OIDC_PROVIDER=value)
-
-
-@pytest.mark.parametrize("provider", ["keycloak", "google"])
-@pytest.mark.parametrize(
-    "name", ["OIDC_ALLOWED_DOMAINS", "OIDC_RP_CLIENT_ID", "OIDC_RP_CLIENT_SECRET"]
-)
+@pytest.mark.parametrize("name", REQUIRED_FOR_LOGIN)
 @pytest.mark.parametrize("value", [None, "", " "])
-def test_both_providers_require_domains_and_credentials(provider, name, value):
+def test_login_requires_domains_credentials_and_every_address(name, value):
     with pytest.raises(ImproperlyConfigured, match=name):
-        load_settings(**{"OIDC_PROVIDER": provider, name: value})
+        load_settings(**{name: value})
 
 
-@pytest.mark.parametrize("name", KEYCLOAK_ONLY)
-def test_keycloak_requires_every_address(name):
+@pytest.mark.parametrize("name", REQUIRED_FOR_LOGIN)
+def test_a_leftover_provider_variable_does_not_replace_the_addresses(name):
+    """OIDC_PROVIDER no longer exists; an old environment may still define it (ADR 0007)."""
     with pytest.raises(ImproperlyConfigured, match=name):
-        load_settings(**{name: None})
+        load_settings(**{"OIDC_PROVIDER": "google", name: None})
 
 
-def test_google_addresses_are_fixed():
-    evil = dict.fromkeys(KEYCLOAK_ONLY, "https://evil.test")
-    settings = load_settings(**GOOGLE_ENV, **evil)
-    assert settings["OIDC_OP_AUTHORIZATION_ENDPOINT"].startswith("https://accounts.google.com/")
-    assert settings["OIDC_OP_TOKEN_ENDPOINT"] == "https://oauth2.googleapis.com/token"
-    assert settings["OIDC_OP_JWKS_ENDPOINT"] == "https://www.googleapis.com/oauth2/v3/certs"
-    assert "https://evil.test" not in settings["OIDC_ISSUERS"]
+def test_a_leftover_provider_variable_is_ignored():
+    settings = load_settings(OIDC_PROVIDER="google")
+    assert settings["OIDC_ISSUER"] == "https://sso.test/realms/TRE-PI"
+    assert settings["OIDC_OP_AUTHORIZATION_ENDPOINT"] == "https://sso.test/auth"
+    assert settings["OIDC_OP_TOKEN_ENDPOINT"] == "https://sso.test/token"
+    assert settings["OIDC_OP_JWKS_ENDPOINT"] == "https://sso.test/certs"
 
 
 def test_emails_and_domains_are_lowercased():

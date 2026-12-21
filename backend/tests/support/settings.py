@@ -12,7 +12,6 @@ BASE_ENV = {
     "DJANGO_SECRET_KEY": "test",
     "APP_BASE_URL": "http://localhost:8080",
     "DATABASE_URL": "postgres://u:p@db/castanha",
-    "OIDC_PROVIDER": "keycloak",
     "OIDC_ALLOWED_DOMAINS": "tre-pi.example",
     "OIDC_RP_CLIENT_ID": "castanha",
     "OIDC_RP_CLIENT_SECRET": "secret",

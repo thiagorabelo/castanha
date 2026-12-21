@@ -115,13 +115,9 @@ def test_logout_requires_csrf():
 # --- login request --------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("provider", "prompt"), [("keycloak", "login"), ("google", "select_account")]
-)
-def test_switch_account_prompt(client, request, provider, prompt):
-    fake = request.getfixturevalue(provider)
-    assert "prompt" not in fake.begin(client)
-    assert fake.begin(client, "/oidc/authenticate/?trocar_conta=1")["prompt"] == prompt
+def test_switch_account_asks_for_a_new_login(client, keycloak):
+    assert "prompt" not in keycloak.begin(client)
+    assert keycloak.begin(client, "/oidc/authenticate/?trocar_conta=1")["prompt"] == "login"
 
 
 def test_login_request_uses_the_public_address_and_pkce(client, keycloak):

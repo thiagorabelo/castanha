@@ -20,7 +20,7 @@ ideias.
 | Banco e busca | PostgreSQL 18, com full-text search nativo ([ADR 0001](docs/adr/0001-busca-postgresql-fts.md)) | serviço `db` |
 | Tarefas assíncronas | Celery + Redis: IA (fila `ai`), e-mails e limpezas (fila `celery`) | `worker`, `worker-ai`, `beat` |
 | Anexos | object storage S3 (Silo), entregues só pelo backend ([ADR 0003](docs/adr/0003-entrega-de-anexos-pelo-backend.md)) | `silo`, `mc` |
-| Login | OIDC, Keycloak ou Google Workspace ([ADR 0002](docs/adr/0002-sessao-oidc-backend.md)) | `keycloak` no desenvolvimento |
+| Login | OIDC, só com o Keycloak do TRE-PI ([ADR 0002](docs/adr/0002-sessao-oidc-backend.md), [ADR 0007](docs/adr/0007-login-somente-keycloak.md)) | `keycloak` no desenvolvimento |
 | IA | Agno, ligado só ao LiteLLM do TRE ([ADR 0005](docs/adr/0005-agno-litellm.md)) | `ai-stub` no desenvolvimento |
 | Painel de emergência da TI | Django admin em `/admin/` ([ADR 0006](docs/adr/0006-painel-de-emergencia.md)) | `backend/config/admin_site.py` |
 
@@ -84,7 +84,7 @@ Só a verificação de acessibilidade: troque o último comando por
 `docker compose --profile test run --rm e2e sh -c "npm ci && npx playwright test --config e2e/playwright.config.ts --grep @a11y"`.
 
 Uma mudança só pode ser integrada com todos os testes passando. O roteiro manual de validação
-(leitor de tela, roteiro eMAG, IA real e Google real) está em
+(leitor de tela, roteiro eMAG, IA real e Keycloak de produção) está em
 [quickstart.md](specs/001-catalogo-ideias-mvp/quickstart.md).
 
 ## Variáveis de ambiente
@@ -118,14 +118,15 @@ Toda a configuração vem de variáveis de ambiente; nada nas imagens depende do
 
 ### Login (OIDC)
 
+Todas são obrigatórias, menos as duas últimas: **sem elas a aplicação não inicia**.
+
 | Variável | Padrão | Para que serve |
 |----------|--------|----------------|
-| `OIDC_PROVIDER` | — | `keycloak` ou `google`; **sem ela a aplicação não inicia** |
-| `OIDC_ALLOWED_DOMAINS` | — | domínios aceitos, separados por vírgula; **sem ela a aplicação não inicia** |
-| `OIDC_RP_CLIENT_ID`, `OIDC_RP_CLIENT_SECRET` | — | credenciais do cliente no provedor |
-| `OIDC_ISSUER` | — | só Keycloak: emissor dos tokens (endereço público do realm) |
-| `OIDC_OP_AUTHORIZATION_ENDPOINT` | — | só Keycloak: endereço de login, acessado pelo navegador |
-| `OIDC_OP_TOKEN_ENDPOINT`, `OIDC_OP_JWKS_ENDPOINT` | — | só Keycloak: endereços acessados pelo backend |
+| `OIDC_ALLOWED_DOMAINS` | — | domínios aceitos, separados por vírgula |
+| `OIDC_RP_CLIENT_ID`, `OIDC_RP_CLIENT_SECRET` | — | credenciais do cliente no Keycloak |
+| `OIDC_ISSUER` | — | emissor dos tokens (endereço público do realm) |
+| `OIDC_OP_AUTHORIZATION_ENDPOINT` | — | endereço de login, acessado pelo navegador |
+| `OIDC_OP_TOKEN_ENDPOINT`, `OIDC_OP_JWKS_ENDPOINT` | — | endereços acessados pelo backend |
 | `LAB_INITIAL_MEMBERS` | vazio | e-mails que entram no Laboratório no primeiro login (FR-006) |
 | `EMERGENCY_ADMIN_USERS` | vazio | e-mails com acesso ao painel de emergência; vazio = ninguém (FR-007) |
 
@@ -159,13 +160,10 @@ Toda a configuração vem de variáveis de ambiente; nada nas imagens depende do
 
 Não defina `OPENAI_API_KEY`: a IA só é acessada pelo LiteLLM.
 
-## Como configurar cada provedor de login
+## Como configurar o login
 
-Use um único provedor por ambiente. A troca é livre enquanto não há usuários reais; depois, exige
-migrar o `oidc_sub` (FR-108, fora do MVP). Em qualquer provedor, o endereço de retorno é
-`<APP_BASE_URL>/oidc/callback/`.
-
-### Keycloak
+O Keycloak do TRE-PI é o único provedor aceito (FR-108,
+[ADR 0007](docs/adr/0007-login-somente-keycloak.md)).
 
 1. No realm do TRE-PI, crie um cliente OpenID Connect *confidential* (Client authentication ligado,
    Standard flow ligado), com o redirect URI `<APP_BASE_URL>/oidc/callback/` e web origin
@@ -175,7 +173,6 @@ migrar o `oidc_sub` (FR-108, fora do MVP). Em qualquer provedor, o endereço de 
 3. Configure:
 
    ```dotenv
-   OIDC_PROVIDER=keycloak
    OIDC_ALLOWED_DOMAINS=tre-pi.jus.br
    OIDC_RP_CLIENT_ID=<id do cliente>
    OIDC_RP_CLIENT_SECRET=<segredo do cliente>
@@ -191,32 +188,13 @@ migrar o `oidc_sub` (FR-108, fora do MVP). Em qualquer provedor, o endereço de 
 O Keycloak do Compose já vem com o realm `TRE-PI` importado de `infra/keycloak/` e com o domínio
 fictício `tre-pi.example`.
 
-### Google Workspace
-
-1. No Google Cloud, num projeto da organização do TRE, configure a tela de consentimento como
-   **"Interno"**, só com os escopos `openid`, `email` e `profile`.
-2. Crie um cliente OAuth do tipo "Aplicativo da Web", com o redirect URI
-   `<APP_BASE_URL>/oidc/callback/`.
-3. Configure (os endereços do Google são fixos no código e não se configuram):
-
-   ```dotenv
-   OIDC_PROVIDER=google
-   OIDC_ALLOWED_DOMAINS=tre-pi.jus.br
-   OIDC_RP_CLIENT_ID=<id do cliente>.apps.googleusercontent.com
-   OIDC_RP_CLIENT_SECRET=<segredo do cliente>
-   ```
-
-4. O backend precisa de saída HTTPS para `oauth2.googleapis.com` e `www.googleapis.com`.
-
-O Castanha confere `hd`, o domínio do e-mail e `email_verified`. Com o consentimento "Interno",
-contas de fora da organização são barradas pelo próprio Google e não aparecem nas recusas do painel
-de emergência. Antes de usar em produção, siga o cenário 11, "Google real", do
+Antes de usar em produção, siga o cenário 11, "Keycloak de produção", do
 [quickstart](specs/001-catalogo-ideias-mvp/quickstart.md).
 
 ## Antes de ir para produção
 
 Os portões de implantação (IA real aprovada pelo Laboratório, garantias do provedor externo,
-canal do encarregado de dados, provedor de login definido, aceite da TI) estão em
+canal do encarregado de dados, cliente no Keycloak do TRE-PI, aceite da TI) estão em
 [tasks.md](specs/001-catalogo-ideias-mvp/tasks.md), "Portões de implantação".
 
 ## Documentação

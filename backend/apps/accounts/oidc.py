@@ -1,6 +1,6 @@
-"""OIDC login with the single active provider (research R2).
+"""OIDC login with the TRE-PI Keycloak, the only provider (research R2, ADR 0007).
 
-The differences between Keycloak and Google live here. Nothing in this module logs claims.
+Nothing in this module logs claims.
 """
 
 import jwt
@@ -11,8 +11,6 @@ from django.db import IntegrityError, models, transaction
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
 from apps.accounts.models import AccessRefusal, RoleGrant, User
-
-SWITCH_ACCOUNT_PROMPT = {"keycloak": "login", "google": "select_account"}
 
 
 class Reason(models.TextChoices):
@@ -52,17 +50,10 @@ def _institutional_email(claims):
     except ValidationError:
         raise LoginRefused(Reason.FAILURE) from None
 
-    allowed = settings.OIDC_ALLOWED_DOMAINS
-    is_google = settings.OIDC_PROVIDER == "google"
-    belongs = email.rpartition("@")[2] in allowed
-    if is_google:
-        # A personal Google account may use an address of any domain: only `hd` proves membership.
-        belongs = belongs and str(claims.get("hd", "")).lower() in allowed
-    if not belongs:
+    # `email_verified` is not demanded: the accounts come from the TRE-PI's own records (FR-001).
+    if email.rpartition("@")[2] not in settings.OIDC_ALLOWED_DOMAINS:
         AccessRefusal.objects.create(email=email)
         raise LoginRefused(Reason.DOMAIN)
-    if is_google and claims.get("email_verified") is not True:
-        raise LoginRefused(Reason.FAILURE)
     return email
 
 
@@ -122,7 +113,7 @@ class InstitutionalAccountBackend(OIDCAuthenticationBackend):
             "redirect_uri": callback_url(),
             "code_verifier": code_verifier,
         }
-        # Claims come only from the validated ID token: Google documents `hd` there.
+        # Claims come only from the validated ID token.
         return sign_in(self.verify_token(self.get_token(payload)["id_token"], nonce=nonce))
 
     def get_payload_data(self, token, key):
@@ -132,7 +123,7 @@ class InstitutionalAccountBackend(OIDCAuthenticationBackend):
             key,
             algorithms=[self.OIDC_RP_SIGN_ALGO],
             audience=self.OIDC_RP_CLIENT_ID,
-            issuer=settings.OIDC_ISSUERS,
+            issuer=settings.OIDC_ISSUER,
             leeway=30,
             options={"require": ["iss", "aud", "exp", "iat", "sub"]},
         )

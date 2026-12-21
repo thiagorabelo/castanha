@@ -22,13 +22,12 @@ describe('Privacy', () => {
     expect(page).toContain('Provedor X, que não guarda o conteúdo.');
   });
 
-  it('tells about Google as a third party only when it is the login service', async () => {
-    expect(await text({ login_provider: 'GOOGLE' })).toContain('empresa externa ao TRE-PI');
-  });
-
-  it('names the single sign-on otherwise', async () => {
-    const page = await text();
-    expect(page).toContain('login único do TRE-PI');
+  it.each([
+    ['with the configuration', {}],
+    ['without the configuration', null],
+  ])('names the single sign-on %s', async (_, config) => {
+    const page = await text(config);
+    expect(page).toContain('A entrada usa o login único do TRE-PI');
     expect(page).not.toContain('Google');
   });
 
@@ -39,6 +38,8 @@ describe('Privacy', () => {
   });
 
   it('still opens without the configuration', async () => {
-    expect(await text(null)).toContain('Não foi possível carregar');
+    const page = await text(null);
+    expect(page).toContain('Não foi possível carregar');
+    expect(page).not.toContain('serviço de login desta instalação');
   });
 });

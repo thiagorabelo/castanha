@@ -1,4 +1,3 @@
-from typing import Literal
 from uuid import UUID
 
 from ninja import Field, Schema
@@ -22,7 +21,6 @@ class ConfigOut(Schema):
     email_retention_days: int
     access_refusal_retention_days: int
     ai_provider_notice: str
-    login_provider: Literal["KEYCLOAK", "GOOGLE"]
 
 
 class RoleGrantIn(Schema):

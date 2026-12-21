@@ -5,9 +5,7 @@ import pytest
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.parametrize("provider", ["keycloak", "google"])
-def test_config_is_public(client, request, settings, provider):
-    request.getfixturevalue(provider)
+def test_config_is_public(client, settings):
     settings.ATTACHMENT_MAX_COUNT = 5
     settings.ATTACHMENT_MAX_MB = 20
     settings.ATTACHMENT_MAX_VIDEO_MB = 200
@@ -34,7 +32,6 @@ def test_config_is_public(client, request, settings, provider):
         "email_retention_days": 90,
         "access_refusal_retention_days": 45,
         "ai_provider_notice": "Provedor X",
-        "login_provider": provider.upper(),
     }
     assert "csrftoken" in response.cookies
 

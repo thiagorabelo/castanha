@@ -1,4 +1,4 @@
-"""A fake OpenID provider: real RS256 signatures, simulated HTTP (research R10)."""
+"""A fake Keycloak: real RS256 signatures, simulated HTTP (research R10)."""
 
 import json
 import time
@@ -11,15 +11,10 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from tests.support.settings import load_settings
 
-GOOGLE_ENV = {
-    "OIDC_PROVIDER": "google",
+KEYCLOAK_ENV = {
     "OIDC_ALLOWED_DOMAINS": "tre-pi.example",
     "OIDC_RP_CLIENT_ID": "castanha",
     "OIDC_RP_CLIENT_SECRET": "test-secret",
-}
-KEYCLOAK_ENV = {
-    **GOOGLE_ENV,
-    "OIDC_PROVIDER": "keycloak",
     "OIDC_ISSUER": "https://sso.test/realms/TRE-PI",
     "OIDC_OP_AUTHORIZATION_ENDPOINT": "https://sso.test/auth",
     "OIDC_OP_TOKEN_ENDPOINT": "https://sso.test/token",
@@ -39,14 +34,12 @@ def _response(status, body):
 class FakeProvider:
     """Answers the token and JWKS endpoints; `login()` walks through the whole flow."""
 
-    def __init__(self, settings, monkeypatch, provider):
-        self.provider = provider
-        env = GOOGLE_ENV if provider == "google" else KEYCLOAK_ENV
-        for name, value in load_settings(**env).items():
+    def __init__(self, settings, monkeypatch):
+        for name, value in load_settings(**KEYCLOAK_ENV).items():
             if name.startswith("OIDC_"):
                 setattr(settings, name, value)
-        self.client_id = env["OIDC_RP_CLIENT_ID"]
-        self.issuer = env.get("OIDC_ISSUER", "https://accounts.google.com")
+        self.client_id = KEYCLOAK_ENV["OIDC_RP_CLIENT_ID"]
+        self.issuer = KEYCLOAK_ENV["OIDC_ISSUER"]
         self.token_error = None
         self.jwks_error = None
         self.tokens = {}
@@ -80,11 +73,8 @@ class FakeProvider:
             "sub": "sub-maria",
             "email": "maria.silva@tre-pi.example",
             "name": "Maria da Silva",
+            "preferred_username": "maria.silva",
         }
-        if self.provider == "google":
-            claims |= {"hd": "tre-pi.example", "email_verified": True}
-        else:
-            claims |= {"preferred_username": "maria.silva"}
         claims |= overrides
         return {key: value for key, value in claims.items() if value is not None}
 
