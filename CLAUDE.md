@@ -2,8 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Catálogo de Ideias de Inovação do TRE-PI: servidores cadastram ideias, a IA orienta (opcional), a
-comunidade vota e comenta com o autor anônimo, o Laboratório faz a curadoria e a Gestão prioriza.
+Castanha, sistema do Cajuína LAB (o Laboratório de Inovação do TRE-PI). Toda ideia nasce de uma
+semente: servidores cadastram ideias, a IA orienta (opcional), a comunidade vota e comenta com o
+autor anônimo, o Laboratório faz a curadoria e a Gestão prioriza. Use o nome Castanha, não
+"catálogo", em textos e mensagens novas.
 O [README.md](README.md) tem a visão geral, as variáveis de ambiente e a configuração do OIDC.
 
 ## Regras do projeto

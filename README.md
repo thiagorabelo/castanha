@@ -1,9 +1,10 @@
-# Catálogo de Ideias de Inovação do TRE-PI
+# Castanha
 
-Sistema interno onde servidores do TRE-PI cadastram ideias de inovação, recebem, se pedirem, uma
-orientação da IA, e a comunidade vota e comenta. Durante a votação, ninguém além do Laboratório de
-Inovação vê o autor. O Laboratório faz a curadoria e a moderação, e a Gestão acompanha um painel e
-prioriza ideias.
+Sistema interno do Cajuína LAB, o Laboratório de Inovação do TRE-PI. Toda ideia nasce de uma
+semente: nele, servidores do TRE-PI cadastram suas ideias de inovação, recebem, se pedirem, uma
+orientação da IA, e a comunidade vota e comenta. Durante a votação, ninguém além do Laboratório vê
+o autor. O Laboratório faz a curadoria e a moderação, e a Gestão acompanha um painel e prioriza
+ideias.
 
 - Especificação, plano e decisões: [specs/001-catalogo-ideias-mvp/](specs/001-catalogo-ideias-mvp/)
 - Registros de arquitetura: [docs/adr/](docs/adr/)
@@ -64,7 +65,7 @@ Usuários do realm de desenvolvimento (a senha é o próprio nome do usuário; e
 | `ti1` | acesso ao painel de emergência (`EMERGENCY_ADMIN_USERS`) |
 | `externo1` | e-mail de outro domínio, para ver a recusa de acesso |
 
-Para popular o catálogo com ideias de teste:
+Para popular o Castanha com ideias de teste:
 `docker compose run --rm backend python manage.py seed_ideas --count 5000`.
 
 ## Como testar
@@ -203,7 +204,7 @@ fictício `tre-pi.example`.
    ```
 4. O backend precisa de saída HTTPS para `oauth2.googleapis.com` e `www.googleapis.com`.
 
-O catálogo confere `hd`, o domínio do e-mail e `email_verified`. Com o consentimento "Interno",
+O Castanha confere `hd`, o domínio do e-mail e `email_verified`. Com o consentimento "Interno",
 contas de fora da organização são barradas pelo próprio Google e não aparecem nas recusas do painel
 de emergência. Antes de usar em produção, siga o cenário 11, "Google real", do
 [quickstart](specs/001-catalogo-ideias-mvp/quickstart.md).
