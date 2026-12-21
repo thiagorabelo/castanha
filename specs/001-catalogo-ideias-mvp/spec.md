@@ -103,6 +103,8 @@ Uma ideia chega à gestão por dois caminhos, que coexistem:
 - Q: E se a sessão do catálogo já tiver expirado quando a pessoa confirma a saída? → A: O serviço de login pode mostrar a sua própria tela de confirmação. É aceito.
 - Q: Para onde a pessoa vai depois de sair? → A: Para a nova página inicial pública, que apresenta o sistema, tem o botão "Entrar" e, nesse caso, mostra "Você saiu". Ela substitui a tela de saída. O catálogo passa a ter endereço próprio, e abrir a página inicial sem sessão não inicia o login.
 - Q: O "Sair" do painel de emergência é diferente? → A: Não. Segue o mesmo fluxo.
+- Q: O Laboratório tem como encontrar as ideias ocultadas para restaurá-las? → A: Sim. No catálogo, só o Laboratório vê a opção "Mostrar também as ocultadas", desmarcada por padrão. (Análise de consistência.)
+- Q: Que nome o sistema mostra às pessoas? → A: Castanha, no cabeçalho, no título das páginas, na página inicial, na de privacidade e no painel de emergência. "Catálogo" continua sendo o nome da tela com a lista de ideias. (Análise de consistência.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -178,7 +180,7 @@ O servidor navega pelas ideias publicadas: busca por texto no título e na descr
 2. **Given** a lista de ideias, **When** o servidor ordena por avaliação, **Then** as ideias aparecem da maior para a menor média; empates são desfeitos pelo maior número de votos.
 3. **Given** a lista de ideias, **When** o servidor ordena por data de publicação, **Then** as mais recentes aparecem primeiro.
 4. **Given** a lista de ideias, **When** o servidor filtra por um status, **Then** só aparecem ideias nesse status.
-5. **Given** qualquer listagem ou busca, **When** o resultado é exibido, **Then** rascunhos e ideias ocultadas pela moderação nunca aparecem, e ideias "Em avaliação" cujo autor ainda não foi revelado não o mostram, conforme FR-060.
+5. **Given** o catálogo, com ou sem busca, **When** o resultado é exibido, **Then** rascunhos nunca aparecem, ideias ocultadas pela moderação só aparecem a um membro do Laboratório que tenha pedido para vê-las (FR-050), e ideias "Em avaliação" cujo autor ainda não foi revelado não o mostram, conforme FR-060.
 6. **Given** uma ideia com avaliação encerrada ou levada à gestão, **When** um servidor abre a página, **Then** o nome do autor é exibido.
 
 ---
@@ -293,7 +295,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 
 - **FR-009**: Uma sessão DEVE durar no máximo 8 horas a partir da entrada, mesmo com uso contínuo, com prazo ajustável na configuração. Depois disso, é preciso entrar de novo com a conta institucional. Uma pessoa desativada pela TI no painel de emergência (FR-007) DEVE perder o acesso no pedido seguinte e não conseguir entrar de novo. Se a sessão terminar enquanto alguém escreve, a tela DEVE avisar e manter o texto digitado, para que possa ser enviado depois de entrar de novo. O fim do prazo encerra só a sessão do catálogo: o aviso dado na tela DEVE informar que a conta institucional pode continuar aberta no navegador e que, em computador compartilhado, é preciso usar "Sair" para encerrá-la. No painel de emergência, o fim do prazo leva direto ao serviço de login, sem esse aviso. Nos dois casos, se a conta institucional ainda estiver aberta, a nova entrada pode não pedir senha.
   - **Saída**: "Sair" DEVE levar a uma tela do catálogo que avise que sair encerra também a conta institucional e as sessões em outros sistemas, com as opções "Confirmar" e "Cancelar". Nenhuma sessão é encerrada antes da confirmação. "Cancelar" DEVE voltar à página anterior. Ao confirmar, o sistema DEVE encerrar a sessão do catálogo e a da conta institucional no serviço de login, sem outra confirmação, e levar à página inicial. A única exceção é quando o serviço de login não consegue ligar o pedido à conta aberta, como na sessão do catálogo já expirada: ele pode então pedir a confirmação na tela dele. O "Sair" do painel de emergência DEVE seguir o mesmo fluxo.
-  - **Página inicial**: o sistema DEVE ter uma página inicial pública, que apresente o sistema e tenha o botão "Entrar", que leva ao serviço de login. Abri-la sem sessão NÃO DEVE iniciar o login. Quem chega a ela pela saída DEVE ver "Você saiu". Para quem já está com a sessão aberta, o botão leva ao catálogo, que tem endereço próprio e exige sessão.
+  - **Página inicial**: o sistema DEVE ter uma página inicial pública, com o nome Castanha, que diga o que é o sistema, quem pode usá-lo (servidores do TRE-PI, com a conta institucional) e o que se faz nele (cadastrar, avaliar e comentar ideias), e tenha o botão "Entrar", que leva ao serviço de login. Ela NÃO DEVE mostrar ideias, números nem nomes de pessoas. Abri-la sem sessão NÃO DEVE iniciar o login. Quem chega a ela pela saída DEVE ver "Você saiu". Para quem já está com a sessão aberta, o botão leva ao catálogo, que tem endereço próprio e exige sessão.
 
 **Cadastro de ideias e avaliação da IA**
 
@@ -340,7 +342,7 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 
 **Catálogo**
 
-- **FR-050**: O catálogo DEVE listar as ideias publicadas (todos os status exceto Rascunho), excluindo as ocultadas pela moderação.
+- **FR-050**: O catálogo DEVE listar as ideias publicadas (todos os status exceto Rascunho), excluindo as ocultadas pela moderação. Só para membros do Laboratório, o catálogo DEVE oferecer a opção "Mostrar também as ocultadas", desmarcada por padrão, que as inclui no resultado com a indicação de que estão ocultadas, para que possam ser encontradas e restauradas (FR-075).
 - **FR-051**: O catálogo DEVE oferecer busca por texto no título e na descrição, sem diferenciar maiúsculas, minúsculas e acentos.
 - **FR-052**: O catálogo DEVE permitir ordenar por avaliação (maior média primeiro; empate desfeito pelo maior número de votos; ideias sem votos por último) e por data de publicação (mais recentes primeiro).
 - **FR-053**: O catálogo DEVE permitir filtrar por status.
@@ -418,6 +420,9 @@ A alta gestão e a presidência acessam um painel com o ranking das ideias, a qu
 - **Anexos** (opcionais): permitem demonstrar a ideia ou um protótipo; não são exigidos para não criar atrito.
 - **Opção de envio à IA** (caixa já marcada no formulário, botão fora da edição): o conteúdo vai a um provedor externo, então o autor precisa poder recusar. Quem quer a avaliação não dá nenhum clique a mais ao cadastrar.
 - **Passo de publicação** separado do cadastro: dá ao autor a chance de melhorar a proposta com a orientação da IA antes de expô-la, já que a ideia publicada não pode ser editada.
+- **Página inicial** antes do login: acrescenta um clique em "Entrar" para quem abre o endereço principal sem sessão. Sem ela, quem acabou de sair seria levado de volta ao login. Links diretos para as demais telas continuam indo direto ao login, sem esse clique.
+- **Confirmação de saída**: sair encerra também a conta institucional e as sessões em outros sistemas, e a pessoa precisa saber disso antes. É um clique a mais, só para quem sai.
+- **Opção "Mostrar também as ocultadas"** (só Laboratório): permite encontrar uma ideia ocultada para restaurá-la. Não afeta servidores comuns.
 - **Confirmação de mudança de status** (só Laboratório e Gestão): evita erros de clique em ações que afetam a votação e o anonimato. Não afeta servidores comuns.
 - **Justificativa de ocultação** (só Laboratório): exigida pela transparência da moderação.
 - **Confirmação de "Eliminar dados pessoais" e de "Liberar e-mail"** (só TI): as duas ações desativam um cadastro e apagam dados sem volta. Não afeta servidores comuns.

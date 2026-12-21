@@ -1,11 +1,11 @@
 # Implementation Plan: Catálogo de Ideias de Inovação do TRE-PI — MVP
 
-**Branch**: `001-catalogo-ideias-mvp` | **Date**: 2026-12-17 (atualizado em 2026-12-18) | **Spec**: [spec.md](./spec.md)
+**Branch**: `001-catalogo-ideias-mvp` | **Date**: 2026-12-17 (atualizado em 2026-12-21) | **Spec**: [spec.md](./spec.md)
 
 **Input**: Feature specification from `specs/001-catalogo-ideias-mvp/spec.md`, mais a diretriz do
 solicitante para o plano: *"as buscas de texto devem usar o full-text search nativo do
-PostgreSQL, sem Elasticsearch por enquanto"*. Atualizado com as clarificações de 2026-12-18 e a
-constituição 1.4.0 (research R2, R11–R14).
+PostgreSQL, sem Elasticsearch por enquanto"*. Atualizado com as clarificações de 2026-12-18 e 2026-12-21 e a
+constituição 1.5.0 (research R2, R11–R14).
 
 ## Summary
 
@@ -26,7 +26,7 @@ Abordagem técnica:
   removidos no recebimento e a entrega passa pelo backend com cabeçalhos seguros.
 - **Login**: OIDC com o Keycloak do TRE-PI (realm TRE-PI), o único provedor, restrito aos domínios
   institucionais (ADR 0007). A sessão é do Django, de no máximo 8 horas
-  (R2).
+  (R2). "Sair" passa por uma tela de confirmação e encerra também a sessão do Keycloak (R2).
 - **Frontend**: Angular LTS + Tailwind, servido na mesma origem por nginx.
 - **Busca**: **PostgreSQL full-text search** com uma configuração `pt_unaccent` (unaccent +
   stemmer português), uma coluna `tsvector` gerada com índice GIN e consulta por prefixo. Não
@@ -81,7 +81,7 @@ atuais.
 
 **Scale/Scope**: cerca de 2 mil servidores (estimativa), até 5.000 ideias no horizonte do MVP,
 6 jornadas, cerca de 10 telas (catálogo, ideia, cadastro e edição, minhas ideias, curadoria,
-perfis, painel).
+perfis, painel, página inicial, saída).
 
 Não restou nenhum `NEEDS CLARIFICATION`: todas as incógnitas foram resolvidas em
 [research.md](./research.md) (R1–R14).
@@ -90,15 +90,15 @@ Não restou nenhum `NEEDS CLARIFICATION`: todas as incógnitas foram resolvidas 
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Verificado contra a constituição **1.4.0**.
+Verificado contra a constituição **1.5.0**, de novo em 2026-12-21, com a nova saída e a página inicial.
 
 | Princípio / Restrição | Como o plano atende | Situação |
 |-----------------------|---------------------|----------|
 | **I. TDD** | As tarefas terão testes antes da implementação. Há camadas definidas (unit, integration, contract, anonymity, E2E) e um stub da IA para testes determinísticos (R10). | ✅ |
 | **II. A IA apenas orienta** | A avaliação é assíncrona (Celery), com a ideia salva antes. `FAILED` e `PENDING` não afetam status, visibilidade nem ordem. A ordenação nunca usa as notas da IA. Há um aviso em toda exibição (R4, contracts/ai-evaluation.md). | ✅ |
 | **III. Avaliação imparcial** | Política única `can_see_author`. `author_revealed` nunca volta a `false`. Há só duas exceções: o Laboratório e o painel de emergência da TI. O painel tem acesso por configuração, login OIDC e registro das alterações, e os perfis Laboratório e Gestão não dão acesso a ele (R11). Ex-membros do Laboratório não votam em ideias publicadas até a sua saída, e a TI com acesso ao painel não vota (R12). A Gestão não vê o autor. O índice de busca não contém o autor. Os e-mails a terceiros não recebem o autor no contexto. Há uma suíte `tests/anonymity` (R7, contracts/api.md, matriz de visibilidade). | ✅ |
-| **IV. Pouco atrito e acessibilidade** | Os campos são só título, descrição e anexos. O voto é dado em 1 clique, sem confirmação. As estrelas são um `radiogroup` nativo. Há axe nos E2E e um roteiro manual eMAG (R9, quickstart §8). Nenhum campo ou passo novo foi criado além dos justificados na spec; o aviso de dados pessoais é fixo e não exige clique (R14). | ✅ |
-| **V. Segurança e LGPD** | O usuário guarda só os identificadores da conta institucional (`sub` e login), nome e e-mail, sem último acesso (R2). Contas de fora dos domínios são recusadas, e só o e-mail, a data e a hora ficam registrados, visíveis apenas à TI e apagados após 90 dias (R2, FR-107). E-mails são apagados após 90 dias, arquivos excluídos saem do storage, logs não têm nome, e-mail nem conteúdo, e uma página de privacidade informa os servidores (R14). O LiteLLM repassa o conteúdo a um provedor externo: os servidores são avisados, o envio só ocorre a pedido do autor (FR-015), e a IA vem desligada até a confirmação das garantias (R4, FR-105). A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, com recusa se ela falhar (R13), nomes aleatórios e cabeçalhos seguros (R5). Não há tokens no navegador (R2). | ✅ |
+| **IV. Pouco atrito e acessibilidade** | Os campos são só título, descrição e anexos. O voto é dado em 1 clique, sem confirmação. As estrelas são um `radiogroup` nativo. Há axe nos E2E e um roteiro manual eMAG (R9, quickstart §8). Todo campo ou passo está justificado na spec ("Justificativa dos campos e passos"), inclusive a página inicial e a confirmação de saída; o aviso de dados pessoais é fixo e não exige clique (R14). | ✅ |
+| **V. Segurança e LGPD** | O usuário guarda só os identificadores da conta institucional (`sub` e login), nome e e-mail, sem último acesso (R2). Contas de fora dos domínios são recusadas, e só o e-mail, a data e a hora ficam registrados, visíveis apenas à TI e apagados após 90 dias (R2, FR-107). E-mails são apagados após 90 dias, arquivos excluídos saem do storage, logs não têm nome, e-mail nem conteúdo, e uma página de privacidade informa os servidores (R14). O LiteLLM repassa o conteúdo a um provedor externo: os servidores são avisados, o envio só ocorre a pedido do autor (FR-015), e a IA vem desligada até a confirmação das garantias (R4, FR-105). A IA recebe só título, descrição e anexos, montados por uma função única com teste de contrato. O Agno roda sem memória, sessões, base de conhecimento e telemetria (`AGNO_TELEMETRY=false` + `telemetry=False`). Anexos: lista de tipos permitidos por libmagic, recusa de HTML e SVG, limites, remoção de metadados antes de gravar, com recusa se ela falhar (R13), nomes aleatórios e cabeçalhos seguros (R5). O JavaScript nunca recebe tokens. O ID token, com nome e e-mail, fica na sessão do servidor só para encerrar a sessão do Keycloak, passa pelo navegador apenas no redirecionamento da saída e é apagado ao sair ou pela limpeza diária das sessões expiradas (R2). | ✅ |
 | **VI. Simplicidade** | Um só provedor de login (Keycloak), com um só módulo e uma só biblioteca, sem regras por provedor; a troca de provedor fica fora do MVP (R2, ADR 0007). Busca no PostgreSQL já existente, **sem Elasticsearch** (R1). Máquina de estados em Python puro, sem biblioteca (R6). Sem biblioteca de componentes de UI. O painel de emergência é o admin do próprio Django, com o `LogEntry` nativo, sem dependência nova (R11). O Agno é uma dependência maior que um cliente HTTP. Ele se justifica pela portabilidade de modelo e provedor (possível colaboração com outros tribunais) e é usado de forma mínima: só `Agent` + modelo, sem *tools*, memória, *teams* nem AgentOS. As novas tentativas ficam só no Celery (R4). As dependências novas estão justificadas uma a uma (research, tabela final). ADRs em `docs/adr/`. | ✅ |
 | Backend Python 3.14 / Django ≥ 5.2.8 / Ninja 1.8.0 / PG 18 / Psycopg 3 | Adotado. | ✅ |
 | Celery + Redis só para assincronia real | Só para a IA, os e-mails e as rotinas de reenvio, recuperação e limpeza. | ✅ |

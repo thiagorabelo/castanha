@@ -362,7 +362,8 @@ A aplicação nunca o altera. No painel de emergência vale a mesma regra de `St
 - É criada na mesma transação da ação que a origina.
 - **Retenção** (FR-094): um *job* diário apaga o registro inteiro quando
   `coalesce(sent_at, created_at) < agora - EMAIL_RETENTION_DAYS` (padrão 90). Além deste, só
-  `AccessRefusal` tem exclusão automática (FR-103, FR-107).
+  `AccessRefusal` (FR-103, FR-107) e as sessões expiradas do Django, que guardam o ID token (research R2),
+  têm exclusão automática.
 - Não se cria notificação para o próprio autor da ação (cenário 5 da US3, FR-043, FR-044) nem para usuário
   com `is_active=false` (FR-090).
 - As ações "Eliminar dados pessoais" e "Liberar e-mail" também apagam registros daqui (ver `User`).

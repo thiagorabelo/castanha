@@ -140,6 +140,8 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 
 7. Oculte uma ideia e tente mudar o status: a mudança é recusada até restaurá-la (FR-071). O link
    direto de um anexo dela devolve 404 a `servidor2` e funciona para o autor e `lab1` (FR-014).
+8. Como `lab1`, marque "Mostrar também as ocultadas" no catálogo: a ideia oculta aparece, com a indicação.
+   Abra-a e restaure-a. `servidor2` não vê a opção (FR-050, FR-075).
 
 ### 6. Painel da Gestão (US6)
 

@@ -98,7 +98,7 @@ nem na API.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `GET /ideas` | autenticado | Catálogo (FR-050–053). Query: `q` (texto, máx. 200), `status` (um `IdeaStatus` ≠ DRAFT), `sort` = `rating` \| `published` (padrão `published`), `include_hidden` (só o Laboratório). Retorna `IdeaSummaryOut` paginado. Nunca inclui DRAFT. |
+| `GET /ideas` | autenticado | Catálogo (FR-050–053). Query: `q` (texto, máx. 200), `status` (um `IdeaStatus` ≠ DRAFT), `sort` = `rating` \| `published` (padrão `published`), `include_hidden` (só o Laboratório, `403` para os demais; inclui as ocultadas junto com as outras). Retorna `IdeaSummaryOut` paginado. Nunca inclui DRAFT. |
 | `POST /ideas` | autenticado | Cria um rascunho `{title, description}` → `201 IdeaDetailOut`. Não envia nada à IA (FR-011, FR-015). |
 | `GET /ideas/mine` | autenticado | Ideias do usuário em qualquer status, incluindo DRAFT e ocultas (FR-062). |
 | `GET /ideas/{id}` | conforme visibilidade | `IdeaDetailOut`. Rascunho: só o autor. Oculta: o autor e o Laboratório. |

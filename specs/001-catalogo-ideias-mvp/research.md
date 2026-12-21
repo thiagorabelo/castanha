@@ -247,7 +247,8 @@ continua até o fim do prazo.
 - **Troca de provedor**: exige nova decisão. Havendo usuários reais, exige antes uma migração do
   `oidc_sub` feita pela TI, fora do MVP (FR-108).
 
-**Justificativa**: não há tokens no navegador (menos superfície para XSS roubar credenciais),
+**Justificativa**: o JavaScript nunca recebe tokens (menos superfície para XSS roubar credenciais; o
+ID token só passa pelo navegador no redirecionamento da saída),
 o fluxo é o padrão do Django e não há validação de JWT a cada chamada. Um único provedor mantém
 `accounts/oidc.py` pequeno, sem regras condicionais, e permite encerrar a sessão do provedor ao sair.
 
@@ -782,7 +783,8 @@ e o arquivo temporário é descartado.
 - **Retenção** (FR-094): um *job* diário do Celery beat apaga as `Notification` com
   `sent_at` ou, quando nunca foram entregues, com `created_at` mais antigo que
   `EMAIL_RETENTION_DAYS` (padrão 90). O mesmo *job* apaga os `AccessRefusal` com mais de
-  `ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90) (FR-107).
+  `ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90) (FR-107) e as sessões expiradas do Django, que guardam o
+  ID token (R2).
 - **Página de privacidade** (FR-100): rota estática `/privacidade` na SPA, acessível sem login. Os
   prazos, o canal do encarregado e o texto sobre o provedor de IA vêm de `GET /config`
   (`EMAIL_RETENTION_DAYS`, `ACCESS_REFUSAL_RETENTION_DAYS`, `PRIVACY_CONTACT`, `AI_PROVIDER_NOTICE`). `AI_PROVIDER_NOTICE` é
