@@ -31,7 +31,7 @@ test('searching, ordering and filtering the catalog with the keyboard only @a11y
   await publish(page, `INOVAÇÕES digitais ${tag}`, 'Outras ideias.');
   await publish(page, `Gestão de filas ${tag}`, 'Organiza a fila.');
 
-  await page.goto('/');
+  await page.goto('/ideias');
   const main = page.getByRole('main');
   await expectNoA11yViolations(page);
 
@@ -93,9 +93,9 @@ test('the author of an idea under evaluation is not found by name @a11y', async 
 
   const context = await browser.newContext();
   const other = await context.newPage();
-  await signIn(other, 'servidor2', '/?q=Servidor+Um');
+  await signIn(other, 'servidor2', '/ideias?q=Servidor+Um');
   await expect(other.getByRole('main')).toContainText('Nenhuma ideia encontrada');
-  await other.goto(`/?q=${encodeURIComponent(title)}`);
+  await other.goto(`/ideias?q=${encodeURIComponent(title)}`);
   await expect(other.getByRole('main')).toContainText(title);
   await expect(other.getByRole('main')).not.toContainText('Autor');
   await expectNoA11yViolations(other);

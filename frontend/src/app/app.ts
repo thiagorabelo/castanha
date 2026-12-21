@@ -1,4 +1,3 @@
-import { HttpXsrfTokenExtractor } from '@angular/common/http';
 import { Component, ElementRef, computed, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -22,7 +21,6 @@ import { SessionExpired } from './shared/session-expired';
   styleUrl: './app.css',
 })
 export class App {
-  private readonly csrfToken = inject(HttpXsrfTokenExtractor);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   protected readonly session = inject(SessionService);
   protected readonly announcer = inject(Announcer);
@@ -34,7 +32,7 @@ export class App {
       return [];
     }
     return [
-      { path: '/', label: 'Catálogo' },
+      { path: '/ideias', label: 'Catálogo' },
       { path: '/minhas-ideias', label: 'Minhas ideias' },
       ...(me.is_management || me.is_lab ? [{ path: '/painel', label: 'Painel da Gestão' }] : []),
       ...(me.is_lab ? [{ path: '/perfis', label: 'Perfis' }] : []),
@@ -61,11 +59,6 @@ export class App {
   protected skipToContent(event: Event): void {
     event.preventDefault(); // with <base href="/">, "#conteudo" would leave the page
     this.focusContent();
-  }
-
-  /** The token changes at each login, perhaps in another tab, so it is read when leaving. */
-  protected addCsrfToken(field: HTMLInputElement): void {
-    field.value = this.csrfToken.getToken() ?? '';
   }
 
   private focusContent(): void {

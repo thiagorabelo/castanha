@@ -110,12 +110,14 @@ OIDC_ISSUER = _required("OIDC_ISSUER")
 OIDC_OP_AUTHORIZATION_ENDPOINT = _required("OIDC_OP_AUTHORIZATION_ENDPOINT")
 OIDC_OP_TOKEN_ENDPOINT = _required("OIDC_OP_TOKEN_ENDPOINT")
 OIDC_OP_JWKS_ENDPOINT = _required("OIDC_OP_JWKS_ENDPOINT")
+OIDC_OP_END_SESSION_ENDPOINT = _required("OIDC_OP_END_SESSION_ENDPOINT")  # ADR 0008
 OIDC_OP_USER_ENDPOINT = ""  # demanded by the library; claims come from the ID token only
 OIDC_RP_SIGN_ALGO = "RS256"
 OIDC_RP_SCOPES = "openid email profile"
 OIDC_USE_PKCE = True
 OIDC_TIMEOUT = 10
-LOGIN_REDIRECT_URL = "/"
+OIDC_STORE_ID_TOKEN = True  # in the session, only to close the one of the Keycloak (FR-009)
+LOGIN_REDIRECT_URL = "/ideias"
 LOGIN_URL = "/oidc/authenticate/"
 
 LAB_INITIAL_MEMBERS = _lowercase_list("LAB_INITIAL_MEMBERS")

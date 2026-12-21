@@ -99,6 +99,16 @@ def sign_in(claims):
     return user
 
 
+def keep_id_token(request):
+    """Stores the ID token of this login in the session, for the logout (FR-009).
+
+    Call it after `auth.login()`, which empties the session when someone else was signed in.
+    """
+    backend = InstitutionalAccountBackend()
+    backend.request = request
+    backend.store_tokens(None, request.oidc_id_token)
+
+
 class InstitutionalAccountBackend(OIDCAuthenticationBackend):
     """Uses the library for the protocol and replaces how people are recognised."""
 
@@ -114,7 +124,10 @@ class InstitutionalAccountBackend(OIDCAuthenticationBackend):
             "code_verifier": code_verifier,
         }
         # Claims come only from the validated ID token.
-        return sign_in(self.verify_token(self.get_token(payload)["id_token"], nonce=nonce))
+        id_token = self.get_token(payload)["id_token"]
+        user = sign_in(self.verify_token(id_token, nonce=nonce))
+        request.oidc_id_token = id_token  # for `keep_id_token`, once the session is the person's
+        return user
 
     def get_payload_data(self, token, key):
         """The library checks only the signature; `iss`, `aud` and the mandatory claims go here."""

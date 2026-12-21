@@ -17,7 +17,7 @@
   "clients": [
     {
       "clientId": "castanha",
-      "name": "Catálogo de Inovação",
+      "name": "Castanha",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,

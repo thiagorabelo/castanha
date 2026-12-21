@@ -17,6 +17,7 @@ REQUIRED_FOR_LOGIN = (
     "OIDC_OP_AUTHORIZATION_ENDPOINT",
     "OIDC_OP_TOKEN_ENDPOINT",
     "OIDC_OP_JWKS_ENDPOINT",
+    "OIDC_OP_END_SESSION_ENDPOINT",
 )
 
 
@@ -71,6 +72,7 @@ def test_a_leftover_provider_variable_is_ignored():
     assert settings["OIDC_OP_AUTHORIZATION_ENDPOINT"] == "https://sso.test/auth"
     assert settings["OIDC_OP_TOKEN_ENDPOINT"] == "https://sso.test/token"
     assert settings["OIDC_OP_JWKS_ENDPOINT"] == "https://sso.test/certs"
+    assert settings["OIDC_OP_END_SESSION_ENDPOINT"] == "https://sso.test/logout"
 
 
 def test_emails_and_domains_are_lowercased():

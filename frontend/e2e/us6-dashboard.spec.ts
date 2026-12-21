@@ -60,15 +60,15 @@ test('Management reads the dashboard and prioritizes, anonymously @a11y', async 
   browser,
 }) => {
   // gestor1 must have signed in once to be found (research R2).
-  const manager = await as(browser, 'gestor1', '/');
-  const lab = await as(browser, 'lab1', '/');
+  const manager = await as(browser, 'gestor1', '/ideias');
+  const lab = await as(browser, 'lab1', '/ideias');
   await setManagement(lab, true);
 
   await signIn(page, 'servidor1');
   const title = `Ideia para o painel ${Date.now()}`;
   const id = await publishedIdea(page, title);
   // Two 5-star votes put it near the top: ties go to more votes, then to the newest.
-  const voter = await as(browser, 'servidor2', '/');
+  const voter = await as(browser, 'servidor2', '/ideias');
   await api(voter, 'PUT', `/ideas/${id}/vote`, { stars: 5 });
   await api(manager, 'PUT', `/ideas/${id}/vote`, { stars: 5 });
 

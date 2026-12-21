@@ -1,6 +1,7 @@
 # 0006 — Painel de emergência da TI com o Django admin
 
-- **Situação**: aceita
+- **Situação**: substituída em parte pela [0008](0008-saida-encerra-sessao-keycloak.md) (o destino do
+  "Sair")
 - **Data**: 2026-12-18
 - **Referências**: Princípio III da constituição; FR-005, FR-007, FR-089, FR-102, FR-103, FR-107,
   FR-110; research R11, R14

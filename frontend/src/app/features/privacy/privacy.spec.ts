@@ -31,6 +31,12 @@ describe('Privacy', () => {
     expect(page).not.toContain('Google');
   });
 
+  it('calls the system Castanha', async () => {
+    const page = await text();
+    expect(page).toContain('o Castanha trata');
+    expect(page).not.toContain('Catálogo de Ideias de Inovação');
+  });
+
   it('says so when a value is not configured or not loaded', async () => {
     expect(await text({ privacy_contact: '', ai_provider_notice: '' })).toContain(
       'ainda não foi informado',

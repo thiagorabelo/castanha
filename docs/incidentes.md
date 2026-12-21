@@ -176,5 +176,5 @@ não é impedida para o último membro ativo do Laboratório; nesse caso, inclua
 - Para dar ou retirar o acesso de alguém da TI, altere `EMERGENCY_ADMIN_USERS` e recrie o contêiner
   `backend`. Não há como fazer isso pelo próprio painel.
 - Quem tem acesso ao painel não vota nem muda voto no catálogo enquanto tiver esse acesso (FR-037).
-- "Sair", no alto do painel, encerra só a sessão do catálogo. A conta institucional continua aberta
-  no navegador; em computador compartilhado, saia dela também.
+- "Sair", no alto do painel, pede confirmação e encerra também a conta institucional e as sessões em
+  outros sistemas. Em computador compartilhado, sempre saia por ele.

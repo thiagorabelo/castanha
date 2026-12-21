@@ -19,6 +19,7 @@ KEYCLOAK_ENV = {
     "OIDC_OP_AUTHORIZATION_ENDPOINT": "https://sso.test/auth",
     "OIDC_OP_TOKEN_ENDPOINT": "https://sso.test/token",
     "OIDC_OP_JWKS_ENDPOINT": "https://sso.test/certs",
+    "OIDC_OP_END_SESSION_ENDPOINT": "https://sso.test/logout",
 }
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -92,3 +93,7 @@ class FakeProvider:
 
     def login(self, client, *, key=KEY, **overrides):
         return self.callback(client, self.begin(client), key=key, **overrides)
+
+    @property
+    def last_id_token(self):
+        return list(self.tokens.values())[-1]

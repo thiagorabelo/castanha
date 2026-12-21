@@ -20,7 +20,7 @@ ideias.
 | Banco e busca | PostgreSQL 18, com full-text search nativo ([ADR 0001](docs/adr/0001-busca-postgresql-fts.md)) | serviço `db` |
 | Tarefas assíncronas | Celery + Redis: IA (fila `ai`), e-mails e limpezas (fila `celery`) | `worker`, `worker-ai`, `beat` |
 | Anexos | object storage S3 (Silo), entregues só pelo backend ([ADR 0003](docs/adr/0003-entrega-de-anexos-pelo-backend.md)) | `silo`, `mc` |
-| Login | OIDC, só com o Keycloak do TRE-PI ([ADR 0002](docs/adr/0002-sessao-oidc-backend.md), [ADR 0007](docs/adr/0007-login-somente-keycloak.md)) | `keycloak` no desenvolvimento |
+| Login | OIDC, só com o Keycloak do TRE-PI ([ADR 0002](docs/adr/0002-sessao-oidc-backend.md), [ADR 0007](docs/adr/0007-login-somente-keycloak.md), [ADR 0008](docs/adr/0008-saida-encerra-sessao-keycloak.md)) | `keycloak` no desenvolvimento |
 | IA | Agno, ligado só ao LiteLLM do TRE ([ADR 0005](docs/adr/0005-agno-litellm.md)) | `ai-stub` no desenvolvimento |
 | Painel de emergência da TI | Django admin em `/admin/` ([ADR 0006](docs/adr/0006-painel-de-emergencia.md)) | `backend/config/admin_site.py` |
 
@@ -127,8 +127,13 @@ Todas são obrigatórias, menos as duas últimas: **sem elas a aplicação não 
 | `OIDC_ISSUER` | — | emissor dos tokens (endereço público do realm) |
 | `OIDC_OP_AUTHORIZATION_ENDPOINT` | — | endereço de login, acessado pelo navegador |
 | `OIDC_OP_TOKEN_ENDPOINT`, `OIDC_OP_JWKS_ENDPOINT` | — | endereços acessados pelo backend |
+| `OIDC_OP_END_SESSION_ENDPOINT` | — | endereço de saída do Keycloak, aberto pelo navegador; "Sair" encerra também a sessão dele ([ADR 0008](docs/adr/0008-saida-encerra-sessao-keycloak.md)) |
 | `LAB_INITIAL_MEMBERS` | vazio | e-mails que entram no Laboratório no primeiro login (FR-006) |
 | `EMERGENCY_ADMIN_USERS` | vazio | e-mails com acesso ao painel de emergência; vazio = ninguém (FR-007) |
+
+No cliente do Keycloak, cadastre os dois endereços de volta, exatamente assim: o do login,
+`{APP_BASE_URL}/oidc/callback/` (*Valid redirect URIs*), e o da saída, `{APP_BASE_URL}/?saiu=1`
+(*Valid post logout redirect URIs*). Sem o segundo, a saída termina num erro do Keycloak.
 
 ### E-mail e retenção
 

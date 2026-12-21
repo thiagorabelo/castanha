@@ -13,7 +13,7 @@ import { api, signIn, type Username } from './support/session';
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
 
-async function as(browser: Browser, username: Username, path = '/'): Promise<Page> {
+async function as(browser: Browser, username: Username, path = '/ideias'): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await signIn(page, username, path);
   return page;
@@ -43,8 +43,12 @@ test.describe('every screen passes axe @a11y', () => {
     await page.goto('/privacidade');
     await check(page, 'encarregado');
 
-    await page.goto('/saida');
-    await check(page, 'continua aberta neste navegador');
+    await page.goto('/');
+    await check(page, 'ideias de inovação');
+    await page.goto('/?saiu=1');
+    await check(page, 'Você saiu');
+    await page.goto('/sair');
+    await check(page, 'outros sistemas');
 
     for (const reason of ['dominio', 'cadastro', 'desativado', 'falha']) {
       await page.goto(`/acesso-recusado?motivo=${reason}`);
@@ -62,9 +66,9 @@ test.describe('every screen passes axe @a11y', () => {
     const draft = await idea(page, `Rascunho ${tag}`, true);
 
     // Catalog: with results and with nothing found.
-    await page.goto(`/?q=${tag}`);
+    await page.goto(`/ideias?q=${tag}`);
     await check(page, `Ideia publicada ${tag}`);
-    await page.goto('/?q=zzzznadaencontrado');
+    await page.goto('/ideias?q=zzzznadaencontrado');
     await check(page, 'Nenhuma ideia encontrada');
 
     await page.goto('/minhas-ideias');
@@ -196,7 +200,8 @@ test.describe('every screen passes axe @a11y', () => {
     await expect(lab.getByRole('dialog')).toHaveCount(0);
 
     // Catalog with the hidden ideas, the roles and the dashboard.
-    await lab.goto('/?include_hidden=true');
+    await lab.goto('/ideias?ocultadas=1');
+    await expect(lab.getByLabel('Mostrar também as ocultadas')).toBeChecked();
     await expectNoA11yViolations(lab);
 
     await lab.goto('/perfis');

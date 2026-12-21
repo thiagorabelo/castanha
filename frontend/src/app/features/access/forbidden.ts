@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
   template: `
     <h1>Página restrita</h1>
     <p>Seu perfil não dá acesso a esta página.</p>
-    <p><a routerLink="/">Voltar ao catálogo</a></p>
+    <p><a routerLink="/ideias">Voltar ao catálogo</a></p>
   `,
 })
 export class Forbidden {}

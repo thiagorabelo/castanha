@@ -20,12 +20,12 @@ def assert_refused(client, response, reason):
 
 @pytest.mark.parametrize("verified", [True, False, None])
 def test_verified_email_is_not_required(client, keycloak, verified):
-    assert keycloak.login(client, email_verified=verified)["Location"] == "/"
+    assert keycloak.login(client, email_verified=verified)["Location"] == "/ideias"
 
 
 @pytest.mark.parametrize("hd", [None, "", "fora.example", "tre-pi.example"])
 def test_hd_claim_does_not_keep_an_institutional_account_out(client, keycloak, hd):
-    assert keycloak.login(client, hd=hd)["Location"] == "/"
+    assert keycloak.login(client, hd=hd)["Location"] == "/ideias"
 
 
 def test_hd_claim_does_not_let_an_outside_account_in(client, keycloak):

@@ -10,6 +10,7 @@ from datetime import timedelta
 from celery import shared_task
 from django.conf import settings
 from django.core.mail import EmailMessage
+from django.core.management import call_command
 from django.db import transaction
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -80,8 +81,9 @@ def resend_pending_notifications():
 
 @shared_task
 def apply_retention():
-    """Daily: e-mails and access refusals past their periods (FR-094, FR-107).
+    """Daily: e-mails and access refusals past their periods (FR-094, FR-107) and expired sessions.
 
+    The sessions keep the ID token, with the name and the e-mail of the person (research R2).
     Nothing else is deleted automatically (FR-103).
     """
     limit = timezone.now() - timedelta(days=settings.EMAIL_RETENTION_DAYS)
@@ -91,4 +93,5 @@ def apply_retention():
         .delete()
     )
     refusals = delete_expired_access_refusals()
+    call_command("clearsessions")
     logger.info("retention: %s e-mails and %s access refusals deleted", emails, refusals)

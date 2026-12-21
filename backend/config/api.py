@@ -59,7 +59,7 @@ class CatalogAPI(NinjaAPI):
 
 def create_api(**kwargs):
     api = CatalogAPI(
-        title="Catálogo de Ideias de Inovação",
+        title="Castanha",
         version="1",
         auth=CatalogSessionAuth(),
         docs_url=None,

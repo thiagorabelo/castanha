@@ -2,13 +2,10 @@
 
 <header class="bg-blue-900 text-white">
   <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-    <p class="mr-auto text-lg font-bold">Catálogo de Ideias de Inovação</p>
+    <p class="mr-auto text-lg font-bold">Castanha</p>
     @if (session.me(); as me) {
       <span>{{ me.name }}</span>
-      <form method="post" action="/oidc/logout/" (submit)="addCsrfToken(token)">
-        <input #token type="hidden" name="csrfmiddlewaretoken" />
-        <button type="submit" class="cursor-pointer underline">Sair</button>
-      </form>
+      <a class="underline" routerLink="/sair">Sair</a>
     } @else {
       <a class="underline" [href]="loginUrl">Entrar</a>
     }
@@ -23,7 +20,7 @@
               [routerLink]="item.path"
               routerLinkActive="!border-white font-bold"
               ariaCurrentWhenActive="page"
-              [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+              [routerLinkActiveOptions]="{ exact: item.path === '/ideias' }"
               >{{ item.label }}</a
             >
           </li>

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoA11yViolations } from './a11y';
 
 test('the footer leads to the privacy page, without login @a11y', async ({ page }) => {
-  await page.goto('/saida');
+  await page.goto('/');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Privacidade' }).click();
   await expect(page).toHaveURL('/privacidade');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacidade');

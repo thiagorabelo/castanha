@@ -1,18 +1,18 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
 
 import { IdeaStatus, IdeaSummary, Paged } from '../../core/api.types';
 import { STATUS_LABELS, formatAverage, formatDate } from '../../core/format';
 import { CatalogQuery, IdeasApi, errorMessage } from '../../core/ideas-api';
+import { SessionService } from '../../core/session';
 
 const PAGE_SIZE = 20;
 const STATUSES = Object.keys(STATUS_LABELS).filter((status) => status !== 'DRAFT') as IdeaStatus[];
 const SORTS = { published: 'Mais recentes', rating: 'Melhor avaliadas' } as const;
 
 /** What the URL asks for; whatever is not valid is as if it were not there. */
-function queryOf(params: Params): CatalogQuery {
+function queryOf(params: Params, isLab: boolean): CatalogQuery {
   const page = Number.parseInt(params['pagina'] ?? '1', 10);
   const status = STATUSES.includes(params['status']) ? (params['status'] as IdeaStatus) : '';
   return {
@@ -21,6 +21,7 @@ function queryOf(params: Params): CatalogQuery {
       .slice(0, 200),
     status,
     sort: params['sort'] === 'rating' ? 'rating' : 'published',
+    include_hidden: isLab && params['ocultadas'] === '1',
     limit: PAGE_SIZE,
     offset: (Number.isInteger(page) && page > 1 ? page - 1 : 0) * PAGE_SIZE,
   };
@@ -28,7 +29,8 @@ function queryOf(params: Params): CatalogQuery {
 
 /**
  * The catalog (FR-050 to FR-053). The search, the filter, the order and the page live in the
- * address, so a link or a reload brings back the same list.
+ * address, so a link or a reload brings back the same list. Only the Laboratório may include the
+ * hidden ideas, to find and restore them (FR-075).
  */
 @Component({
   selector: 'app-catalog',
@@ -80,6 +82,18 @@ function queryOf(params: Params): CatalogQuery {
           }
         </select>
       </div>
+      @if (isLab()) {
+        <div class="flex items-center gap-2 py-2">
+          <input
+            id="ocultadas"
+            type="checkbox"
+            class="size-5"
+            [checked]="query().include_hidden"
+            (change)="go({ ocultadas: $any($event.target).checked ? 1 : '' })"
+          />
+          <label for="ocultadas" class="font-bold">Mostrar também as ocultadas</label>
+        </div>
+      }
     </form>
 
     <p role="status" class="font-bold">{{ summary() }}</p>
@@ -124,15 +138,16 @@ export class Catalog {
   private readonly api = inject(IdeasApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly session = inject(SessionService);
 
   protected readonly statuses = STATUSES;
   protected readonly sorts = Object.entries(SORTS);
   protected readonly labels = STATUS_LABELS;
   protected readonly date = formatDate;
 
-  protected readonly query = toSignal(this.route.queryParams.pipe(map(queryOf)), {
-    initialValue: queryOf({}),
-  });
+  protected readonly isLab = computed(() => !!this.session.me()?.is_lab);
+  private readonly address = toSignal(this.route.queryParams, { initialValue: {} as Params });
+  protected readonly query = computed(() => queryOf(this.address(), this.isLab()));
   protected readonly result = signal<Paged<IdeaSummary> | null>(null);
   protected readonly error = signal('');
 
@@ -196,6 +211,7 @@ export class Catalog {
       q: query.q,
       status: query.status,
       sort: query.sort === 'published' ? '' : query.sort,
+      ocultadas: query.include_hidden ? 1 : '',
       pagina: this.page() > 1 ? this.page() : '',
       ...changes,
     };

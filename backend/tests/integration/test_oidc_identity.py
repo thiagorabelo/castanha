@@ -79,11 +79,11 @@ def _race(monkeypatch, keycloak, subs):
 
 @pytest.mark.django_db(transaction=True)
 def test_simultaneous_first_logins_with_the_same_email(monkeypatch, keycloak):
-    assert _race(monkeypatch, keycloak, ["sub-a", "sub-b"]) == ["/", REFUSED]
+    assert _race(monkeypatch, keycloak, ["sub-a", "sub-b"]) == [REFUSED, "/ideias"]
     assert User.objects.count() == 1
 
 
 @pytest.mark.django_db(transaction=True)
 def test_simultaneous_first_logins_of_the_same_person(monkeypatch, keycloak):
-    assert _race(monkeypatch, keycloak, ["sub-a", "sub-a"]) == ["/", "/"]
+    assert _race(monkeypatch, keycloak, ["sub-a", "sub-a"]) == ["/ideias", "/ideias"]
     assert User.objects.count() == 1

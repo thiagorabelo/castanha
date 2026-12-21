@@ -105,12 +105,19 @@ def test_no_password_change(emergency_client):
     assert b"password_change" not in emergency_client.get("/admin/").content
 
 
-def test_sign_out_leads_to_the_signed_out_page(emergency_client):
+def test_sign_out_leads_to_the_confirmation_of_the_catalog(emergency_client):
+    """The session ends only when the person confirms there, as in the rest of the system."""
     response = emergency_client.post("/admin/logout/")
     assert response.status_code == 302
-    assert response["Location"] == "/saida"
-    assert emergency_client.get("/api/v1/me").status_code == 401
-    assert emergency_client.get("/admin/").status_code == 302
+    assert response["Location"] == "/sair"
+    assert emergency_client.get("/api/v1/me").status_code == 200
+    assert emergency_client.get("/admin/").status_code == 200
+
+
+def test_the_panel_links_to_the_catalog_and_shows_the_name_of_the_system(emergency_client):
+    page = emergency_client.get("/admin/").content.decode()
+    assert '<a href="/ideias">Ir para o catálogo</a>' in page
+    assert "Painel de emergência — Castanha</title>" in page
 
 
 def test_sign_out_only_by_post(emergency_client):

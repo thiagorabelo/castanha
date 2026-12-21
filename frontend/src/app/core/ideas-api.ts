@@ -23,6 +23,8 @@ export interface CatalogQuery {
   q: string;
   status: IdeaStatus | '';
   sort: 'published' | 'rating';
+  /** Only the Laboratório may ask for it (FR-050). */
+  include_hidden: boolean;
   limit: number;
   offset: number;
 }
@@ -47,6 +49,9 @@ export class IdeasApi {
     }
     if (query.status) {
       params = params.set('status', query.status);
+    }
+    if (query.include_hidden) {
+      params = params.set('include_hidden', true);
     }
     return firstValueFrom(this.http.get<Paged<IdeaSummary>>(IDEAS, { params }));
   }

@@ -1,7 +1,7 @@
 @if (loadError()) {
   <h1>Ideia</h1>
   <p role="alert" class="error">{{ loadError() }}</p>
-  <p><a routerLink="/">Voltar ao catálogo</a></p>
+  <p><a routerLink="/ideias">Voltar ao catálogo</a></p>
 } @else if (idea(); as idea) {
   <h1 #title class="break-words" tabindex="-1">{{ idea.title }}</h1>
   @for (notice of notices; track $index) {

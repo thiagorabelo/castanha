@@ -19,6 +19,7 @@ BASE_ENV = {
     "OIDC_OP_AUTHORIZATION_ENDPOINT": "https://sso.test/auth",
     "OIDC_OP_TOKEN_ENDPOINT": "https://sso.test/token",
     "OIDC_OP_JWKS_ENDPOINT": "https://sso.test/certs",
+    "OIDC_OP_END_SESSION_ENDPOINT": "https://sso.test/logout",
 }
 
 
