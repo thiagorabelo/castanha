@@ -398,9 +398,9 @@ Acrescentar uma história por vez, na ordem US2 → US3 → US4 → US5 → US6,
 - Confirmação sobre o provedor externo de IA, com avaliação do encarregado de dados.
 - Aceite da TI quanto à ausência de antivírus.
 - Canal do encarregado de dados definido em `PRIVACY_CONTACT`.
-- Provedor de login definido antes de haver usuários reais (FR-108). Com o Google: cliente OAuth "Interno", saída de rede para o Google e quickstart, cenário 11, "Google real", aprovado em homologação.
-- Confirmação da TI de que ninguém altera o próprio e-mail no provedor escolhido (no Keycloak, a configuração do realm; research R2).
-- Aceite da TI quanto às contas de setor ainda não identificadas e, com o Google, quanto às tentativas barradas por ele, que não aparecem no catálogo.
+- Cliente do catálogo cadastrado no realm TRE-PI do Keycloak, com o backend alcançando os endereços de token e JWKS, e quickstart, cenário 11, "Keycloak de produção", aprovado em homologação (FR-108, ADR 0007).
+- Confirmação da TI de que ninguém altera o próprio e-mail no Keycloak (configuração do realm TRE-PI; research R2).
+- Aceite da TI quanto às contas de setor ainda não identificadas.
 - Em homologação, 95% de pelo menos 20 avaliações da IA (`requested_at` a `completed_at`) e de 20 e-mails (`created_at` a `sent_at`) em até 5 minutos (SC-004, SC-005). Conferir a chegada por amostra, pois `sent_at` marca o envio, não o recebimento.
 
 ---
@@ -410,3 +410,19 @@ Acrescentar uma história por vez, na ordem US2 → US3 → US4 → US5 → US6,
 - Fazer commit a cada tarefa ou grupo lógico, com todos os testes passando.
 - Revisar em cada mudança os itens obrigatórios da constituição: anonimato, dados enviados à IA, anexos e acessibilidade.
 - Não marcar itens de `checklists/`; eles pertencem a quem revisa.
+
+## Phase 11: Convergence
+
+Login somente pelo Keycloak (ADR 0007, research R2). Testes antes da implementação: T165 a T167 e T171 falham até T168 a T170 e T172.
+
+- [ ] T165 [P] Ajustar `backend/tests/unit/test_settings.py`: remover `test_google_addresses_are_fixed` e os testes de `OIDC_PROVIDER`; testar que a aplicação não inicia sem `OIDC_ISSUER` ou algum `OIDC_OP_*`, mesmo com um `OIDC_PROVIDER=google` que tenha sobrado no ambiente, per FR-108 (contradicts)
+- [ ] T166 [P] Ajustar `backend/tests/integration/test_oidc_providers.py` e `backend/tests/integration/test_session.py`: remover os casos do Google, manter os do Keycloak, garantir que a claim `hd` não muda o resultado e que "Entrar com outra conta" sempre usa `prompt=login`; remover a fixture `google` de `backend/tests/conftest.py`, `GOOGLE_ENV` de `backend/tests/support/oidc.py` e `OIDC_PROVIDER` de `backend/tests/support/settings.py`, per FR-001, FR-109 (contradicts)
+- [ ] T167 [P] Ajustar `backend/tests/contract/test_openapi.py` e `backend/tests/contract/test_session_api.py`: `ConfigOut` sem `login_provider` e sem parametrização por provedor, per contracts/api.md `GET /config` (contradicts)
+- [ ] T168 Remover `OIDC_PROVIDER` e o ramo do Google de `backend/config/settings.py`, exigindo sempre `OIDC_ISSUER` e `OIDC_OP_*` (depende de T165), per FR-108 (contradicts)
+- [ ] T169 Remover as regras do Google de `backend/apps/accounts/oidc.py` (`hd`, `email_verified`, `SWITCH_ACCOUNT_PROMPT`, docstring e comentários) e usar `prompt=login` fixo em `backend/apps/accounts/views.py` (depende de T166, T168), per FR-001, FR-109 (contradicts)
+- [ ] T170 Remover `login_provider` de `backend/apps/accounts/schemas.py` e `backend/apps/accounts/api.py` (depende de T167, T168), per contracts/api.md `GET /config` (contradicts)
+- [ ] T171 [P] Ajustar os testes Vitest `frontend/src/app/features/access/access.spec.ts` e `frontend/src/app/features/privacy/privacy.spec.ts`: textos fixos do login único do TRE-PI no botão "Entrar", no aviso de saída e em "Como você entra", também antes de `GET /config` responder, e nenhum texto citando o Google, per FR-100, FR-108 (contradicts)
+- [ ] T172 Remover `LoginProvider` e `login_provider` de `frontend/src/app/core/api.types.ts` e `frontend/src/testing/session.ts`, e trocar os `switch` de `frontend/src/app/shared/login-link.ts`, `frontend/src/app/shared/account-notice.ts` e `frontend/src/app/features/privacy/privacy.html` por textos fixos (depende de T170, T171), per FR-100, FR-108 (contradicts)
+- [ ] T173 [P] Remover `OIDC_PROVIDER` e as menções ao Google de `.env.example`, per quickstart (pré-requisitos) (partial)
+- [ ] T174 [P] Atualizar `README.md` (tabela de componentes, variável `OIDC_PROVIDER`, seção "Google Workspace", texto sobre o cenário "Google real") e `CLAUDE.md` (fixture `google`), per plan: login, ADR 0007 (partial)
+- [ ] T175 Validar: `pytest` completo, inclusive a pasta `tests/anonymity` inteira, `ruff check` e `ruff format --check`, `ng test`, `npm run lint`, `npm run format:check`, E2E `@a11y` e o cenário 11 do quickstart, passos 1 a 7 (depende de T165 a T174), per quickstart §11 (partial)

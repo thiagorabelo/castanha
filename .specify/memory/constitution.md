@@ -104,10 +104,10 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
   `pgsty/silo` como substituto do MinIO (https://silo.pgsty.com/) e `pgsty/mc` como cliente,
   ambas as imagens na tag `RELEASE.2026-12-16T00-00-00Z`.
 - **Frontend**: Angular (última versão LTS) e Tailwind CSS.
-- **Autenticação**: exclusivamente via OIDC com a conta institucional. Cada ambiente DEVE ter um
-  único provedor ativo, definido na configuração: Keycloak 24.0.4 (realm TRE-PI) ou Google
-  Workspace do TRE-PI, restrito aos domínios institucionais configurados. NÃO há cadastro local de
-  usuários.
+- **Autenticação**: exclusivamente via OIDC com a conta institucional, pelo Keycloak 24.0.4
+  (realm TRE-PI), o único provedor de login, restrito aos domínios institucionais configurados.
+  NÃO há cadastro local de usuários. Usar outro provedor exige emenda a esta constituição
+  (ADR 0007).
 - **IA**: acesso a modelos somente pela API interna do LiteLLM do TRE. NUNCA chamar provedores
   externos diretamente. O modelo usado DEVE ser configurável.
 - **Desenvolvimento e testes**: o ambiente local e a execução dos testes DEVEM usar Docker
@@ -147,4 +147,4 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
 - Planos e revisões DEVEM verificar a conformidade com estes princípios.
 - Qualquer complexidade extra DEVE ser justificada.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-18
+**Version**: 1.5.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-21
