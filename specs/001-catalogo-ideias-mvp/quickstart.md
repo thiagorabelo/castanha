@@ -1,6 +1,6 @@
 # Quickstart e Roteiro de Validação — MVP
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-21
 
 Este guia mostra como subir o ambiente e verificar, de ponta a ponta, que o MVP atende à spec.
 Os detalhes de API e dados estão em [contracts/api.md](./contracts/api.md) e
@@ -204,8 +204,9 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 7. Retire `ti1@tre-pi.example` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
    403. Ao final, recoloque `ti1@tre-pi.example`, recrie o `backend` e, como `ti1`, reative `servidor2`:
    o §11 usa os dois.
-8. Como `ti1`, clique em "Sair" no painel: a tela `/saida` aparece, com o mesmo aviso do catálogo
-   (FR-009).
+8. Como `ti1`, clique em "Sair" no painel: a tela `/sair` aparece, com o mesmo aviso do catálogo.
+   "Cancelar" volta ao painel, ainda com a sessão aberta. "Confirmar" leva à página inicial, com
+   "Você saiu" (FR-009).
 
 ### 10. IA real, antes de ligá-la em produção (manual)
 
@@ -250,13 +251,25 @@ Com o Keycloak do Compose:
    o mesmo e-mail. Ao entrar, ele é orientado a procurar a TI. O cadastro original continua igual, e
    não há um segundo usuário. Depois, como `ti1`, use "Liberar e-mail" no cadastro antigo: `servidor2`
    entra como usuário novo, e o cadastro antigo continua com nome, ideias e votos, mas desativado (FR-110).
-4. Clique em "Sair": a tela avisa que a conta institucional continua aberta. Ao clicar em "Entrar", o
-   acesso volta sem pedir senha, como avisado.
+4. Saída e página inicial:
+   - Sem sessão, abra `/`: a página inicial aparece, sem iniciar o login. "Entrar" leva ao Keycloak e,
+     depois, a `/ideias`.
+   - Em `/minhas-ideias`, clique em "Sair": a tela `/sair` avisa que a saída encerra também a conta
+     institucional e as sessões em outros sistemas. "Cancelar" volta a `/minhas-ideias`, ainda com a
+     sessão aberta.
+   - Clique em "Sair" e em "Confirmar": a página inicial mostra "Você saiu", sem nenhuma tela do
+     Keycloak no caminho. "Entrar" agora **pede a senha**.
+   - Entre de novo, espere mais de 5 minutos (o ID token vence) e saia: o resultado é o mesmo.
+   - Entre de novo, apague só o cookie `sessionid` de `localhost:8080`, para simular a sessão expirada,
+     abra `/sair` e confirme: o Keycloak mostra a confirmação dele e, depois dela, volta à página
+     inicial, com "Você saiu".
+   - Repita a saída em `/sair` já sem nenhuma sessão: volta direto à página inicial.
 5. Deixe `OIDC_ALLOWED_DOMAINS` vazio e recrie o `backend`: ele não inicia, e o log diz qual variável
-   falta. Repita com `OIDC_ISSUER` vazio. Ao final, restaure os valores e recrie o `backend`.
+   falta. Repita com `OIDC_ISSUER` e com
+   `OIDC_OP_END_SESSION_ENDPOINT` vazios. Ao final, restaure os valores e recrie o `backend`.
 6. `docker compose run --rm backend pytest -k oidc` passa, com as regras de login.
-7. Abra `/privacidade`, a tela de saída e o botão "Entrar": todos citam o login único do TRE-PI, e
-   nenhum cita o Google.
+7. Abra `/privacidade`, a página inicial e a tela `/sair`: todas citam o login único do TRE-PI, e
+   nenhuma cita o Google.
 
 **Keycloak de produção (manual, em homologação)**: aponte `OIDC_ISSUER` e `OIDC_OP_*` para o realm
 TRE-PI real, use o domínio real em `OIDC_ALLOWED_DOMAINS` e as credenciais do cliente do catálogo
@@ -268,3 +281,5 @@ nesse realm.
    acessos.
 4. A TI confirma que a pessoa não consegue alterar o próprio e-mail na conta do realm (spec,
    Assumptions).
+5. O cliente tem `{APP_BASE_URL}/?saiu=1` como endereço de volta da saída, exatamente assim. "Sair" e
+   "Confirmar" levam à página inicial, sem tela do Keycloak, e a entrada seguinte pede senha.

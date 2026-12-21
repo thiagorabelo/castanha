@@ -94,6 +94,10 @@ acha o singular.
 > deixou de ser configurável. A versão anterior aceitava também o Google Workspace, escolhido por
 > `OIDC_PROVIDER=keycloak|google`; o Google saiu porque não permite encerrar a sessão da conta ao
 > sair do catálogo, o que a nova saída exige.
+>
+> Revisado de novo em 2026-12-21: "Sair" passa a encerrar também a sessão do Keycloak. Antes,
+> encerrava só a do Django, e a entrada seguinte não pedia senha, um problema em computador
+> compartilhado.
 
 **Decisão**: o backend é um cliente OIDC *confidential* do **Keycloak 24.0.4 (realm TRE-PI)**, o
 único provedor de login, com **`mozilla-django-oidc`** (Authorization Code Flow com PKCE). Depois do
@@ -106,6 +110,8 @@ sessão com CSRF.
 | Item | Valor |
 |---|---|
 | Endereços | `OIDC_ISSUER` e `OIDC_OP_*` (autorização, token, JWKS) |
+| Endereço de saída (novo) | `OIDC_OP_END_SESSION_ENDPOINT`, o endereço público do Keycloak, porque é o navegador que o abre |
+| ID token na sessão (novo) | `OIDC_STORE_ID_TOKEN = True`, fixo no código |
 | Credenciais | `OIDC_RP_CLIENT_ID`, `OIDC_RP_CLIENT_SECRET` |
 | Conta aceita | domínio do `email` em `OIDC_ALLOWED_DOMAINS` |
 | `username` | `preferred_username` |
@@ -169,18 +175,74 @@ sozinha. O endereço nunca leva o e-mail.
   (`SESSION_MAX_HOURS`, padrão 8), que o uso não prolonga. Se a sessão no Keycloak ainda valer, o
   novo login não pede senha; para uma conta desligada, ele falha. `is_active` é conferido em cada
   pedido e também no login, porque a TI pode desativar a pessoa pelo painel.
-- **Sair** (FR-009): `POST /oidc/logout/` encerra só a sessão do Django e leva à tela pública
-  `/saida`, que avisa que a conta institucional continua aberta e que, em computador compartilhado, é
-  preciso sair dela também. A saída no provedor (`OIDC_OP_LOGOUT_URL_METHOD`) ainda não é usada; o
-  trabalho seguinte passa a encerrar também a sessão do Keycloak (*RP-Initiated Logout*), o que só
-  ficou viável com um único provedor que o suporta (ADR 0007).
 - **Sessão encerrada durante a escrita**: ao receber `401`, a SPA mantém o formulário em memória,
-  avisa, com a mesma orientação de `/saida` sobre a conta institucional, e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador.
+  avisa e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador. O aviso
+  diz que a conta institucional pode continuar aberta e leva a `/sair` quem usa um computador
+  compartilhado.
+
+**Sair** (FR-009, *RP-Initiated Logout*):
+
+1. "Sair" abre `/sair`, uma tela pública da SPA, que avisa que a saída encerra também a conta
+   institucional e as sessões em outros sistemas. Abrir a tela não encerra nada.
+2. "Cancelar" volta à página anterior pelo histórico do navegador, o que serve também ao painel de
+   emergência. Sem página anterior, vai para `/ideias` ou, sem sessão, para `/`.
+3. "Confirmar" envia `POST /oidc/logout/`, com CSRF. O Django lê o ID token da sessão, encerra a
+   sessão e só então redireciona ao `OIDC_OP_END_SESSION_ENDPOINT`. Assim, a sessão do catálogo
+   termina mesmo com o Keycloak fora do ar.
+4. Os parâmetros são `client_id`, `post_logout_redirect_uri={APP_BASE_URL}/?saiu=1` e, se houver ID
+   token, `id_token_hint`.
+5. O Keycloak encerra a sessão dele e volta à página inicial, que mostra "Você saiu" quando há
+   `saiu=1` e ninguém está com a sessão aberta. O parâmetro só escolhe o texto.
+
+Comportamento conferido num Keycloak 24.0.4 com o realm de desenvolvimento, sempre com `client_id` e
+o endereço de volta:
+
+| Situação | Resposta do Keycloak |
+|---|---|
+| `id_token_hint` da sessão aberta | encerra e volta direto; a entrada seguinte pede senha |
+| O mesmo, com o ID token já vencido | igual: o vencimento não impede a saída |
+| Sem `id_token_hint`, com sessão aberta no Keycloak | pede confirmação na tela dele (aceito) |
+| `id_token_hint` de outra sessão ou de outra conta | pede confirmação na tela dele (aceito) |
+| Sem sessão no Keycloak, com ou sem `id_token_hint` | volta direto |
+| Endereço de volta diferente do cadastrado, inclusive sem o `?saiu=1` | erro 400, sem sair |
+
+O ID token vencido importa porque ele dura minutos, e a sessão do catálogo, até 8 horas. Não é preciso
+renová-lo.
+
+Cuidados na implementação:
+
+- **`OIDC_STORE_ID_TOKEN` não basta**: o `authenticate()` de `accounts/oidc.py` substitui o da
+  biblioteca e não chama `store_tokens`. É preciso guardar o ID token explicitamente.
+- **Guardar depois de `auth.login()`**: ele esvazia a sessão quando havia outro usuário nela, e o
+  ID token guardado antes se perderia.
+- **A view da biblioteca não serve como está**: ela só chama o provedor se `request.user` estiver
+  autenticado. Uma pessoa desativada ou com a sessão expirada sairia só do catálogo. A nossa
+  redireciona ao Keycloak em todos os casos.
+- **Dados pessoais no ID token**: ele traz nome e e-mail. Fica só na sessão do servidor, nunca é
+  entregue à SPA nem escrito nos logs (FR-104), e passa pelo navegador apenas no endereço do
+  redirecionamento da saída. Os registros de acesso do Keycloak e do seu proxy ficam com a TI.
+- **Limpeza das sessões**: sair apaga a linha da sessão, mas quem deixa a sessão expirar deixa a linha,
+  agora com o ID token, no banco. O *job* diário de retenção (R14) passa a executar também o
+  `clearsessions` do Django.
+
+**Limites**: um sistema que não recebe o aviso de saída do Keycloak pode manter a própria sessão até
+ela expirar. O inverso também vale: sair por outro sistema não encerra a sessão do catálogo, que
+continua até o fim do prazo.
+
+### Página inicial e endereços
+
+- `/` passa a ser a página inicial pública: apresentação do sistema e "Entrar", que leva a
+  `/oidc/authenticate/`. Não inicia o login sozinha. Com a sessão aberta, o botão leva a `/ideias`.
+- O catálogo passa de `/` para `/ideias`, com o *guard* de sessão. `LOGIN_REDIRECT_URL` passa a
+  `/ideias`, assim como o "Ir para o catálogo" do painel de emergência.
+- `/saida` deixa de existir, sem redirecionamento, porque ainda não há usuários reais.
 
 ### Uso em produção
 
 - Cliente *confidential* do catálogo cadastrado no realm TRE-PI, com o endereço de *callback* do
   catálogo e só os escopos `openid`, `email` e `profile`.
+- Endereço de volta da saída cadastrado no mesmo cliente (*Valid post logout redirect URIs*), exato e
+  com o parâmetro: `{APP_BASE_URL}/?saiu=1`. Sem ele, a saída termina num erro do Keycloak.
 - O backend precisa alcançar os endereços de token e JWKS do Keycloak.
 - **Troca de provedor**: exige nova decisão. Havendo usuários reais, exige antes uma migração do
   `oidc_sub` feita pela TI, fora do MVP (FR-108).
@@ -199,6 +261,12 @@ o fluxo é o padrão do Django e não há validação de JWT a cada chamada. Um 
 - *Google Workspace, sozinho ou como opção configurável* (adotado até 2026-12-21): o Google não
   oferece a um aplicativo como encerrar a sessão da conta Google da pessoa, e a nova saída depende
   disso. Mantê-lo como opção deixaria a saída diferente conforme a instalação (ADR 0007).
+- *Encerrar só a sessão do catálogo e orientar a sair da conta* (adotado até 2026-12-21): depende de
+  a pessoa seguir a orientação e deixa a conta aberta em computador compartilhado.
+- *Sair sem a tela de confirmação do catálogo*: a pessoa perderia as sessões em outros sistemas sem
+  aviso.
+- *Usar só a confirmação do Keycloak, sem `id_token_hint`*: a tela dele não explica o efeito nos
+  outros sistemas nem permite cancelar e voltar.
 - *Os dois provedores ativos juntos*: a mesma pessoa poderia ter dois usuários e votar duas vezes.
 - *Links mágicos por e-mail*: não comprovam o nome, exigem um e-mail a cada sessão e dependem da
   entrega do e-mail para entrar.
@@ -597,8 +665,8 @@ modificações não previstas nas demais telas.
 - **Login**: só pelo OIDC. A tela de login com senha do admin é substituída por um
   redirecionamento ao provedor de login (R2), e a troca de senha é desativada. Quem está autenticado sem
   autorização recebe 403.
-- **Saída**: o "Sair" do admin (`/admin/logout/`, só `POST`) encerra a sessão e leva a `/saida`, como no
-  resto do sistema (R2, FR-009). A tela de saída própria do admin não é usada.
+- **Saída**: o "Sair" do admin (`/admin/logout/`, só `POST`) redireciona a `/sair`, sem encerrar a sessão. A partir
+  daí, o fluxo é o do resto do sistema (R2, FR-009), e "Cancelar" volta ao painel. A tela de saída própria do admin não é usada.
 - **O que mostra**: todos os modelos, inclusive autor e notas individuais (exceção de FR-007).
   O conteúdo dos anexos não é servido pelo painel. A SPA não tem link para ele.
 - **Registro das alterações**: o `LogEntry` do Django já grava quem, qual objeto, quais campos e

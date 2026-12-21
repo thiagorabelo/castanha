@@ -198,11 +198,12 @@ frontend/
 │   ├── core/                # auth (sessão/me), http (CSRF, erros), guards por perfil
 │   ├── shared/              # star-rating, confirm-dialog, file-upload, ai-disclaimer, privacy-notice
 │   └── features/
-│       ├── catalog/         # lista, busca, ordenação, filtro
+│       ├── catalog/         # /ideias: lista, busca, ordenação, filtro
 │       ├── idea/            # página da ideia, votos, comentários
 │       ├── idea-editor/     # cadastro/edição de rascunho, anexos, avaliação da IA
 │       ├── my-ideas/
-│       ├── access/          # telas públicas /acesso-recusado e /saida (FR-001, FR-009)
+│       ├── home/            # página inicial pública em / (FR-009)
+│       ├── access/          # telas públicas /acesso-recusado e /sair (FR-001, FR-009)
 │       ├── privacy/         # página de privacidade (FR-100)
 │       ├── curation/        # transições, reversão, moderação, histórico
 │       ├── roles/           # Laboratório e Gestão

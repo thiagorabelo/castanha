@@ -32,7 +32,7 @@
       ],
       "webOrigins": [],
       "attributes": {
-        "post.logout.redirect.uris": "http://localhost:8080/saida",
+        "post.logout.redirect.uris": "http://localhost:8080/?saiu=1",
         "pkce.code.challenge.method": "S256"
       },
       "defaultClientScopes": [

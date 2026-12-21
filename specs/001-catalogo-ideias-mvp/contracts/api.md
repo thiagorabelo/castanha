@@ -1,6 +1,6 @@
 # Contrato da API HTTP — v1
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-21
 
 A API é implementada com Django Ninja em `/api/v1`, com JSON em UTF-8. O OpenAPI gerado pelo
 Ninja (`/api/v1/openapi.json`) é a fonte executável deste contrato, e os testes de contrato
@@ -79,11 +79,19 @@ Rotas do Django, fora do OpenAPI (FR-001, FR-009, FR-107 a FR-110, research R2).
 | Método e rota | Comportamento |
 |---------------|---------------|
 | `GET /oidc/authenticate/` | Redireciona ao Keycloak do TRE-PI. Com `?trocar_conta=1`, pede para entrar de novo (`prompt=login`). |
-| `GET /oidc/callback/` | Sucesso: abre a sessão e redireciona à aplicação. Recusa: nenhuma sessão é aberta, e redireciona a `/acesso-recusado?motivo=dominio\|cadastro\|desativado\|falha`. |
-| `POST /oidc/logout/` | Exige CSRF. Encerra só a sessão do catálogo e redireciona a `/saida`. `GET` responde `405`. |
+| `GET /oidc/callback/` | Sucesso: abre a sessão e redireciona ao endereço pedido em `next` ou, sem ele, a `/ideias`. Recusa: nenhuma sessão é aberta, e redireciona a `/acesso-recusado?motivo=dominio\|cadastro\|desativado\|falha`. |
+| `POST /oidc/logout/` | Exige CSRF. Encerra a sessão do catálogo e redireciona (`302`) ao `end_session_endpoint` do Keycloak, com `client_id`, `post_logout_redirect_uri={APP_BASE_URL}/?saiu=1` e, se a sessão ainda o tiver, `id_token_hint`. Sem sessão, redireciona do mesmo jeito, sem `id_token_hint`, e o Keycloak pode pedir confirmação. `GET` responde `405`. |
 
-`/acesso-recusado`, `/saida` e `/privacidade` são telas públicas da SPA e não iniciam o login
-sozinhas. Só `motivo=dominio` grava um `AccessRefusal`. O e-mail recusado nunca aparece no endereço
+Telas públicas da SPA, que não iniciam o login sozinhas:
+
+| Tela | Conteúdo |
+|------|----------|
+| `/` | Página inicial: apresentação e "Entrar" (com sessão, o botão leva a `/ideias`). Com `?saiu=1` e sem sessão, mostra "Você saiu". |
+| `/sair` | Aviso de que a saída encerra também a conta institucional e as sessões em outros sistemas. "Confirmar" envia `POST /oidc/logout/`; "Cancelar" volta à página anterior. |
+| `/acesso-recusado` | Motivo da recusa, conforme `motivo`. |
+| `/privacidade` | Página de privacidade (FR-100). |
+
+O catálogo fica em `/ideias` e exige sessão. O ID token nunca é entregue à SPA nem aparece na API. Só `motivo=dominio` grava um `AccessRefusal`. O e-mail recusado nunca aparece no endereço
 nem na API.
 
 ### Ideias (US1, US4)
@@ -173,7 +181,7 @@ Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais re
 |-------------|----------|
 | Sem sessão | redireciona ao login OIDC; não há formulário de senha |
 | Autenticado fora de `EMERGENCY_ADMIN_USERS`, inclusive Laboratório e Gestão | `403` |
-| "Sair" do painel (`POST /admin/logout/`) | encerra a sessão do catálogo e redireciona a `/saida` (FR-009) |
+| "Sair" do painel (`POST /admin/logout/`) | redireciona a `/sair`, sem encerrar a sessão; a saída segue o fluxo de "Login e saída" (FR-009) |
 | Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados, inclusive as recusas de acesso (`AccessRefusal`), que só aparecem aqui; cada alteração gera um `LogEntry` |
 
 ## Matriz de visibilidade do autor (🔒)
