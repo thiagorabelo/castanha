@@ -20,7 +20,7 @@ ideias.
 | Banco e busca | PostgreSQL 18, com full-text search nativo ([ADR 0001](docs/adr/0001-busca-postgresql-fts.md)) | serviço `db` |
 | Tarefas assíncronas | Celery + Redis: IA (fila `ai`), e-mails e limpezas (fila `celery`) | `worker`, `worker-ai`, `beat` |
 | Anexos | object storage S3 (Silo), entregues só pelo backend ([ADR 0003](docs/adr/0003-entrega-de-anexos-pelo-backend.md)) | `silo`, `mc` |
-| Login | OIDC, só com o Keycloak do TRE-PI ([ADR 0002](docs/adr/0002-sessao-oidc-backend.md), [ADR 0007](docs/adr/0007-login-somente-keycloak.md), [ADR 0008](docs/adr/0008-saida-encerra-sessao-keycloak.md)) | `keycloak` no desenvolvimento |
+| Login | OIDC, só com o Keycloak do TRE-PI ([ADR 0002](docs/adr/0002-sessao-oidc-backend.md), [ADR 0007](docs/adr/0007-login-somente-keycloak.md), [ADR 0008](docs/adr/0008-saida-encerra-sessao-keycloak.md), [ADR 0009](docs/adr/0009-padrao-keycloak-tre-pi.md)) | `keycloak` no desenvolvimento |
 | IA | Agno, ligado só ao LiteLLM do TRE ([ADR 0005](docs/adr/0005-agno-litellm.md)) | `ai-stub` no desenvolvimento |
 | Painel de emergência da TI | Django admin em `/admin/` ([ADR 0006](docs/adr/0006-painel-de-emergencia.md)) | `backend/config/admin_site.py` |
 
@@ -168,30 +168,63 @@ Não defina `OPENAI_API_KEY`: a IA só é acessada pelo LiteLLM.
 ## Como configurar o login
 
 O Keycloak do TRE-PI é o único provedor aceito (FR-108,
-[ADR 0007](docs/adr/0007-login-somente-keycloak.md)).
+[ADR 0007](docs/adr/0007-login-somente-keycloak.md)). O cliente do Castanha segue o padrão dos
+demais clientes web do realm ([ADR 0009](docs/adr/0009-padrao-keycloak-tre-pi.md)).
 
-1. No realm do TRE-PI, crie um cliente OpenID Connect *confidential* (Client authentication ligado,
-   Standard flow ligado), com o redirect URI `<APP_BASE_URL>/oidc/callback/` e web origin
-   `<APP_BASE_URL>`.
-2. Confirme que o realm **não** deixa a pessoa alterar o próprio e-mail: ele define quem entra no
-   Laboratório e no painel de emergência.
-3. Configure:
+1. No realm `TRE-PI`, a TI cria o cliente OpenID Connect `castanha`: *confidential* (*Client Id and
+   Secret*), só *Standard flow*, PKCE `S256`, *Front channel logout* ligado e os escopos padrão do
+   realm, como os outros clientes. Endereços de volta, exatamente assim:
+   - *Valid redirect URIs*: `<APP_BASE_URL>/oidc/callback/`;
+   - *Valid post logout redirect URIs*: `<APP_BASE_URL>/?saiu=1`.
+2. Configure. Em produção:
 
    ```dotenv
+   APP_BASE_URL=https://castanha.tre-pi.jus.br
    OIDC_ALLOWED_DOMAINS=tre-pi.jus.br
-   OIDC_RP_CLIENT_ID=<id do cliente>
+   OIDC_RP_CLIENT_ID=castanha
    OIDC_RP_CLIENT_SECRET=<segredo do cliente>
-   OIDC_ISSUER=https://<keycloak>/realms/<realm>
-   OIDC_OP_AUTHORIZATION_ENDPOINT=https://<keycloak>/realms/<realm>/protocol/openid-connect/auth
-   OIDC_OP_TOKEN_ENDPOINT=https://<keycloak>/realms/<realm>/protocol/openid-connect/token
-   OIDC_OP_JWKS_ENDPOINT=https://<keycloak>/realms/<realm>/protocol/openid-connect/certs
+   OIDC_ISSUER=https://keycloak.tre-pi.jus.br/realms/TRE-PI
+   OIDC_OP_AUTHORIZATION_ENDPOINT=https://keycloak.tre-pi.jus.br/realms/TRE-PI/protocol/openid-connect/auth
+   OIDC_OP_TOKEN_ENDPOINT=https://keycloak.tre-pi.jus.br/realms/TRE-PI/protocol/openid-connect/token
+   OIDC_OP_JWKS_ENDPOINT=https://keycloak.tre-pi.jus.br/realms/TRE-PI/protocol/openid-connect/certs
+   OIDC_OP_END_SESSION_ENDPOINT=https://keycloak.tre-pi.jus.br/realms/TRE-PI/protocol/openid-connect/logout
    ```
 
-   O endereço de autorização é aberto pelo navegador; os de token e JWKS, pelo backend, e podem usar
-   um nome interno. O `OIDC_ISSUER` precisa ser igual ao `iss` dos tokens.
+   Os endereços de autorização e de saída são abertos pelo navegador; os de token e JWKS, pelo
+   backend, que precisa alcançá-los. O `OIDC_ISSUER` precisa ser igual ao `iss` dos tokens.
 
-O Keycloak do Compose já vem com o realm `TRE-PI` importado de `infra/keycloak/` e com o domínio
-fictício `tre-pi.example`.
+O que o Keycloak do TRE-PI envia e como o Castanha trata:
+
+- **CPF, vínculo com o TRE e outros dados do perfil** vêm no ID token, porque o escopo `profile` do
+  realm tem os mapeadores `cpf` e `vinculoTre`. O Castanha não os copia para o cadastro, não os
+  mostra, não os envia a outro serviço nem os escreve em logs. Eles ficam só no ID token guardado na
+  sessão, para a saída, e somem com ela (FR-111).
+- **O e-mail pode ser alterado pela própria pessoa** no Keycloak. É risco aceito: no acesso seguinte,
+  o cadastro passa a usar o novo e-mail, e cada troca fica registrada, só com a pessoa e a data e
+  hora, em "Trocas de e-mail" no painel de emergência (FR-102).
+
+### Keycloak local
+
+O Keycloak do Compose importa o realm `TRE-PI` de
+[infra/keycloak/tre-pi-realm.json](infra/keycloak/tre-pi-realm.json), que imita o de produção no que
+afeta o Castanha (research R2, "Keycloak local imitando a produção"):
+
+- os mesmos escopos padrão e opcionais do cliente, com `cpf` e `vinculoTre` no `profile`;
+- os seis usuários de desenvolvimento com `cpf` e `vinculoTre` fictícios (CPFs com dígito
+  verificador inválido, que nunca são de uma pessoa real);
+- e-mail editável pelo usuário, "Esqueci minha senha" ligado, com os e-mails no Mailpit;
+- sessões e tokens com os valores de produção (*SSO Session Idle* 30 min, *SSO Session Max* 10 h,
+  tokens de 10 min, RS256);
+- domínio fictício `tre-pi.example`.
+
+Não reproduz o LDAP, o segundo fator (DUO) nem os escopos de papéis de outros sistemas.
+`tests/unit/test_keycloak_realm.py` confere o arquivo contra esses valores.
+
+Para testar uma troca de e-mail: entre em http://localhost:8180/realms/TRE-PI/account como
+`servidor1`, altere o e-mail para outro `@tre-pi.example` livre e entre de novo no Castanha.
+
+O Keycloak só importa o realm quando ele ainda não existe. Depois de mudar o arquivo, recrie o
+contêiner: `docker compose up -d --force-recreate keycloak`.
 
 Antes de usar em produção, siga o cenário 11, "Keycloak de produção", do
 [quickstart](specs/001-catalogo-ideias-mvp/quickstart.md).
@@ -200,7 +233,9 @@ Antes de usar em produção, siga o cenário 11, "Keycloak de produção", do
 
 Os portões de implantação (IA real aprovada pelo Laboratório, garantias do provedor externo,
 canal do encarregado de dados, cliente no Keycloak do TRE-PI, aceite da TI) estão em
-[tasks.md](specs/001-catalogo-ideias-mvp/tasks.md), "Portões de implantação".
+[tasks.md](specs/001-catalogo-ideias-mvp/tasks.md), "Portões de implantação". Não é preciso
+confirmar que ninguém altera o próprio e-mail no Keycloak: isso é risco aceito
+([ADR 0009](docs/adr/0009-padrao-keycloak-tre-pi.md)).
 
 ## Documentação
 

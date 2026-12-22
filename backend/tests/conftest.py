@@ -1,6 +1,7 @@
 import contextlib
 
 import pytest
+from django.contrib.sessions.models import Session
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.test import Client
@@ -71,6 +72,15 @@ def logged_in(user):
     client.force_login(user)
     client.user = user
     return client
+
+
+def sessions_of(user):
+    """Keys of the stored sessions signed in as `user`."""
+    return {
+        session.session_key
+        for session in Session.objects.all()
+        if session.get_decoded().get("_auth_user_id") == str(user.pk)
+    }
 
 
 @pytest.fixture

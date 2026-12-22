@@ -21,6 +21,9 @@ KEYCLOAK_ENV = {
     "OIDC_OP_JWKS_ENDPOINT": "https://sso.test/certs",
     "OIDC_OP_END_SESSION_ENDPOINT": "https://sso.test/logout",
 }
+# Fictitious: wrong check digit, unlike every CPF in infra/keycloak (research R2).
+FAKE_CPF = "98765432101"
+FAKE_VINCULO = "Vínculo fictício de teste"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -75,6 +78,9 @@ class FakeProvider:
             "email": "maria.silva@tre-pi.example",
             "name": "Maria da Silva",
             "preferred_username": "maria.silva",
+            # Sent by the production realm in the `profile` scope; never used (FR-111).
+            "cpf": FAKE_CPF,
+            "vinculoTre": FAKE_VINCULO,
         }
         claims |= overrides
         return {key: value for key, value in claims.items() if value is not None}

@@ -109,3 +109,23 @@ class AccessRefusal(models.Model):
 
     def __str__(self):
         return f"AccessRefusal {self.pk}"
+
+
+class EmailChange(models.Model):
+    """A user signed in with an e-mail other than the stored one (FR-102, FR-103).
+
+    Neither e-mail is kept: who and when are enough for IT to check it in Keycloak.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User, verbose_name="pessoa", on_delete=models.PROTECT, related_name="email_changes"
+    )
+    created_at = models.DateTimeField(verbose_name="data", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "troca de e-mail"
+        verbose_name_plural = "trocas de e-mail"
+
+    def __str__(self):
+        return f"EmailChange {self.pk}"

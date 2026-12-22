@@ -7,11 +7,14 @@ nothing, nobody can grant it from the panel, and the API stays the same for thos
 from urllib.parse import urlsplit
 
 import pytest
+from django.contrib import admin
+from django.contrib.sessions.models import Session
 from django.test import Client
 
 from apps.accounts.models import User
 from tests.conftest import logged_in
 from tests.factories import IdeaFactory, UserFactory
+from tests.support.oidc import FAKE_CPF, FAKE_VINCULO
 
 pytestmark = pytest.mark.django_db
 
@@ -105,18 +108,26 @@ def test_no_password_change(emergency_client):
     assert b"password_change" not in emergency_client.get("/admin/").content
 
 
-def test_sign_out_leads_to_the_confirmation_of_the_catalog(emergency_client):
-    """The session ends only when the person confirms there, as in the rest of the system."""
+def test_sign_out_leads_to_the_confirmation_of_the_catalog(emergency_client, settings):
+    """The session ends only when the person confirms there, as in the rest of the system.
+
+    The address is the public one: the panel may be open straight on the backend (T208).
+    """
+    settings.APP_BASE_URL = "https://castanha.test"
     response = emergency_client.post("/admin/logout/")
     assert response.status_code == 302
-    assert response["Location"] == "/sair"
+    assert response["Location"] == "https://castanha.test/sair"
     assert emergency_client.get("/api/v1/me").status_code == 200
     assert emergency_client.get("/admin/").status_code == 200
 
 
-def test_the_panel_links_to_the_catalog_and_shows_the_name_of_the_system(emergency_client):
+def test_the_panel_links_to_the_catalog_and_shows_the_name_of_the_system(
+    emergency_client, settings
+):
+    """The link is absolute: the panel may be open straight on the backend (T208)."""
+    settings.APP_BASE_URL = "https://castanha.test"
     page = emergency_client.get("/admin/").content.decode()
-    assert '<a href="/ideias">Ir para o catálogo</a>' in page
+    assert '<a href="https://castanha.test/ideias">Ir para o catálogo</a>' in page
     assert "Painel de emergência — Castanha</title>" in page
 
 
@@ -156,3 +167,24 @@ def test_the_api_does_not_change_for_who_has_access(settings, secret_author, ass
     # In the panel, the author is shown.
     page = client.get(f"/admin/ideas/idea/{idea.pk}/change/").content.decode()
     assert str(secret_author.pk) in page or secret_author.full_name in page
+
+
+def test_the_panel_never_shows_cpf_or_vinculo(emergency_client, keycloak):
+    """FR-007, FR-111: the session keeps the ID token with them, but no page shows it."""
+    keycloak.login(Client())
+    person = User.objects.get(oidc_sub="sub-maria")
+    pages = [
+        f"/admin/accounts/user/{person.pk}/change/",
+        "/admin/accounts/user/",
+        "/admin/",
+    ]
+    for url in pages:
+        response = emergency_client.get(url)
+        assert response.status_code == 200, url
+        body = response.content.decode()
+        assert FAKE_CPF not in body and FAKE_VINCULO not in body, url
+
+
+def test_sessions_are_not_in_the_panel(emergency_client):
+    assert Session not in admin.site._registry
+    assert emergency_client.get("/admin/sessions/session/").status_code == 404

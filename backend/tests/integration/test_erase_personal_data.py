@@ -9,7 +9,7 @@ from apps.attachments.models import Attachment
 from apps.community.models import Vote
 from apps.ideas.models import Idea, IdeaStatus
 from apps.notifications.models import Notification
-from tests.conftest import logged_in, stored_keys
+from tests.conftest import logged_in, sessions_of, stored_keys
 from tests.factories import CommentFactory, IdeaFactory, UserFactory, VoteFactory
 from tests.support.admin import bulk, change
 
@@ -197,3 +197,13 @@ def test_only_who_enters_the_panel(role):
     assert response.status_code == 403
     assert identity(person) == before
     assert User.objects.get(pk=person.pk).is_active
+
+
+def test_ends_the_sessions_of_the_person_only(emergency_client):
+    """T200, FR-111: the sessions, with the ID token they keep, go at once."""
+    person, other = UserFactory(), UserFactory()
+    logged_in(person), logged_in(other)
+    assert erase(emergency_client, person).status_code == 302
+    assert sessions_of(person) == set()
+    assert len(sessions_of(other)) == 1
+    assert len(sessions_of(emergency_client.user)) == 1

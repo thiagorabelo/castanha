@@ -8,7 +8,7 @@ import json
 import pytest
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 
-from apps.accounts.models import AccessRefusal, RoleGrant, User
+from apps.accounts.models import AccessRefusal, EmailChange, RoleGrant, User
 from apps.ai_evaluation.models import AIEvaluation
 from apps.attachments.models import Attachment
 from apps.community.models import Comment, Vote
@@ -17,7 +17,7 @@ from apps.curation.models import ModerationAction
 from apps.curation.services import hide_comment
 from apps.ideas.models import Idea, IdeaStatus, StatusChange
 from apps.notifications.models import Notification
-from tests.conftest import stored_keys
+from tests.conftest import logged_in, sessions_of, stored_keys
 from tests.factories import (
     AccessRefusalFactory,
     AIEvaluationFactory,
@@ -402,5 +402,57 @@ def test_every_model_is_in_the_panel(it):
         ModerationAction,
         Notification,
         LogEntry,
+        EmailChange,
     ):
         assert admin_url(model, "changelist") in page, model.__name__
+
+
+# --- E-mail changes (T199, FR-102, FR-103) ---------------------------------------------------
+
+
+def test_email_changes_are_read_only(it):
+    record = EmailChange.objects.create(user=UserFactory())
+    assert it.get(admin_url(EmailChange, "changelist")).status_code == 200
+    assert_cannot_add(it, EmailChange)
+    assert editable_fields(it, record) == set()
+    assert it.post(admin_url(record, "change"), {"user": str(record.user_id)}).status_code == 403
+    assert_cannot_delete(it, record)
+
+
+@pytest.mark.parametrize("roles", [{}, {"lab": True}, {"management": True}])
+def test_email_changes_only_for_it(roles):
+    EmailChange.objects.create(user=UserFactory())
+    client = logged_in(UserFactory(**roles))
+    assert client.get(admin_url(EmailChange, "changelist")).status_code == 403
+
+
+def test_email_changes_stay_after_erasure(it):
+    person = UserFactory()
+    record = EmailChange.objects.create(user=person)
+    assert bulk(it, User, "erase_personal_data", [person], post="yes").status_code == 302
+    assert EmailChange.objects.filter(pk=record.pk, user=person).exists()
+
+
+# --- Sessions end at once (T200, FR-111) -----------------------------------------------------
+
+
+def test_deactivating_ends_the_sessions_of_the_person_only(it):
+    person, other = UserFactory(), UserFactory()
+    logged_in(person), logged_in(person), logged_in(other)
+    assert len(sessions_of(person)) == 2
+    assert change(it, person, is_active=False).status_code == 302
+    assert sessions_of(person) == set()
+    assert len(sessions_of(other)) == 1
+    assert len(sessions_of(it.user)) == 1
+
+
+def test_saving_without_deactivating_keeps_the_sessions(it):
+    person = UserFactory()
+    logged_in(person)
+    assert change(it, person, is_management=True).status_code == 302
+    assert len(sessions_of(person)) == 1
+    inactive = UserFactory()
+    logged_in(inactive)
+    User.objects.filter(pk=inactive.pk).update(is_active=False)
+    assert change(it, inactive, is_active=False).status_code == 302
+    assert len(sessions_of(inactive)) == 1

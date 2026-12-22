@@ -1,4 +1,4 @@
-"""Users, role records and access refusals in the emergency panel (FR-007, FR-102, FR-107, FR-110).
+"""Users and their audit records in the emergency panel (FR-007, FR-102, FR-107, FR-110).
 
 The fields that identify a person are read-only: if the e-mail could be edited, whoever is in the
 panel could grant it to someone else. They change only through the two actions below.
@@ -11,7 +11,7 @@ from django.contrib.admin import helpers
 from django.template.response import TemplateResponse
 
 from apps.accounts import services
-from apps.accounts.models import AccessRefusal, RoleGrant, User
+from apps.accounts.models import AccessRefusal, EmailChange, RoleGrant, User
 
 Role = RoleGrant.Role
 ERASE = "Eliminar dados pessoais"
@@ -72,11 +72,16 @@ class UserAdmin(admin.ModelAdmin):
         return False  # it would delete their records in cascade (research R11)
 
     def save_model(self, request, obj, form, change):
-        """`is_active` goes straight; the roles go through the roles service, with a record."""
+        """`is_active` goes straight; the roles go through the roles service, with a record.
+
+        Deactivating also ends the person's sessions at once (FR-111).
+        """
         stored = User.objects.get(pk=obj.pk)
         wanted = {Role.LAB: obj.is_lab, Role.MANAGEMENT: obj.is_management}
         obj.is_lab, obj.is_management = stored.is_lab, stored.is_management
         obj.save(update_fields=["is_active"])
+        if stored.is_active and not obj.is_active:
+            services.end_sessions(obj)
         services.set_roles_from_panel(request.user, obj, wanted)
         obj.refresh_from_db()
 
@@ -202,4 +207,31 @@ class AccessRefusalAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(EmailChange)
+class EmailChangeAdmin(admin.ModelAdmin):
+    """Read-only audit record (FR-102, FR-103): who signed in with another e-mail, and when.
+
+    It keeps neither e-mail; IT checks the account in Keycloak.
+    """
+
+    list_display = ["created_at", "user_name"]
+    list_select_related = ["user"]
+    date_hierarchy = "created_at"
+    fields = ["user", "created_at"]
+    readonly_fields = fields
+
+    @admin.display(description="pessoa")
+    def user_name(self, obj):
+        return obj.user.full_name
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

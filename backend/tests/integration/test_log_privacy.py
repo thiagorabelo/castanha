@@ -7,9 +7,11 @@ import pytest
 import requests
 from celery import shared_task
 from celery.signals import setup_logging
+from django.db import connection
 
 from apps.accounts.models import User
 from tests.factories import UserFactory
+from tests.support.oidc import FAKE_CPF, FAKE_VINCULO
 
 SECRET_TITLE = "Painel secreto de filas"
 
@@ -120,3 +122,32 @@ def test_refused_and_failed_logins(client, keycloak, log):
     keycloak.login(client)
     assert_clean(log())
     assert User.objects.count() == 1
+
+
+@pytest.fixture
+def debug_log(log):
+    """The same output with every logger at DEBUG, SQL with its parameters included (T198)."""
+    connection.force_debug_cursor = True
+    names = ["", "django", "django.request", "django.db.backends", "mozilla_django_oidc"]
+    loggers = [logging.getLogger(name) for name in names]
+    previous = [logger.level for logger in loggers]
+    for logger in loggers:
+        logger.setLevel(logging.DEBUG)
+    yield log
+    for logger, level in zip(loggers, previous, strict=True):
+        logger.setLevel(level)
+    connection.force_debug_cursor = False
+
+
+@pytest.mark.django_db
+def test_login_and_logout_never_log_cpf_or_vinculo(client, keycloak, debug_log):
+    """FR-104, FR-111: not even with DEBUG on, nor inside the ID token."""
+    keycloak.login(client)
+    token = keycloak.last_id_token
+    assert client.get("/api/v1/me").status_code == 200
+    assert client.post("/oidc/logout/").status_code == 302
+    text = debug_log()
+    # The session, with the ID token, is written and deleted by queries logged at DEBUG.
+    assert "DEBUG django.db.backends" in text, "no SQL was logged: the test would prove nothing"
+    for secret in (FAKE_CPF, FAKE_VINCULO, token, token.split(".")[1]):
+        assert secret not in text

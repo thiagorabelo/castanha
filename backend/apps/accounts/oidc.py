@@ -10,7 +10,7 @@ from django.core.validators import validate_email
 from django.db import IntegrityError, models, transaction
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
-from apps.accounts.models import AccessRefusal, RoleGrant, User
+from apps.accounts.models import AccessRefusal, EmailChange, RoleGrant, User
 
 
 class Reason(models.TextChoices):
@@ -69,7 +69,11 @@ def _create_user(**fields):
 
 
 def sign_in(claims):
-    """Returns the active user of these validated claims, created or updated, or refuses."""
+    """Returns the active user of these validated claims, created or updated, or refuses.
+
+    Only `sub`, login, name and e-mail are read (FR-002); CPF, `vinculoTre` and any other claim
+    are ignored (FR-111).
+    """
     email = _institutional_email(claims)
     sub = claims["sub"]
     profile = {
@@ -86,6 +90,8 @@ def sign_in(claims):
             if user is None:
                 return _create_user(oidc_sub=sub, **profile)
             if user.is_active:
+                if user.email.lower() != email:  # a change of case only is not recorded (FR-102)
+                    EmailChange.objects.create(user=user)
                 for field, value in profile.items():
                     setattr(user, field, value)
                 user.save(update_fields=profile.keys())

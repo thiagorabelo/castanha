@@ -25,12 +25,15 @@ class EmergencyAdminSite(admin.AdminSite):
     site_header = "Painel de emergência"
     site_title = "Painel de emergência — Castanha"
     index_title = "Dados do catálogo"
-    site_url = "/ideias"
     enable_nav_sidebar = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.register(LogEntry, LogEntryAdmin)
+
+    def each_context(self, request):
+        """The link to the catalog is absolute: the panel may be open on the backend itself."""
+        return super().each_context(request) | {"site_url": f"{settings.APP_BASE_URL}/ideias"}
 
     def has_permission(self, request):
         user = request.user
@@ -78,8 +81,11 @@ class EmergencyAdminSite(admin.AdminSite):
 @csrf_protect
 @never_cache
 def _logout(request):
-    """Leads to the confirmation of the SPA, which ends the session (FR-009)."""
-    return HttpResponseRedirect("/sair")
+    """Leads to the confirmation of the SPA, which ends the session (FR-009).
+
+    The address is absolute because the panel may be open on the backend itself, without the SPA.
+    """
+    return HttpResponseRedirect(f"{settings.APP_BASE_URL}/sair")
 
 
 class LogEntryAdmin(admin.ModelAdmin):

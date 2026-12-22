@@ -43,6 +43,26 @@ describe('Privacy', () => {
     );
   });
 
+  it.each([
+    ['with the configuration', {}],
+    ['without the configuration', null],
+  ])('tells about the extra data sent by the login %s (FR-100, FR-111)', async (_, config) => {
+    const page = await text(config);
+    expect(page).toContain(
+      'O login único envia também o seu CPF, o seu vínculo com o TRE-PI e outros dados do seu perfil',
+    );
+    expect(page).toContain('O Castanha não usa esses dados');
+    expect(page).toContain('só enquanto a sua sessão estiver aberta');
+  });
+
+  it('tells that each e-mail change is recorded only with the person, the date and the time', async () => {
+    const page = await text();
+    expect(page).toContain(
+      'Cada troca do seu e-mail percebida na entrada é registrada só com a pessoa, a data e a hora',
+    );
+    expect(page).toContain('sem o e-mail antigo nem o novo');
+  });
+
   it('still opens without the configuration', async () => {
     const page = await text(null);
     expect(page).toContain('Não foi possível carregar');
