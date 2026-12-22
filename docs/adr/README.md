@@ -12,8 +12,9 @@ que foi deixado de lado. A análise completa de cada uma está em
 | [0004](0004-politica-de-anonimato.md) | Política de anonimato do autor em um só lugar | Aceita |
 | [0005](0005-agno-litellm.md) | Agno como camada de acesso à IA, ligado só ao LiteLLM | Aceita |
 | [0006](0006-painel-de-emergencia.md) | Painel de emergência da TI com o Django admin | Substituída em parte por 0008 |
-| [0007](0007-login-somente-keycloak.md) | Login somente pelo Keycloak do TRE-PI | Aceita |
+| [0007](0007-login-somente-keycloak.md) | Login somente pelo Keycloak do TRE-PI | Substituída em parte por 0009 |
 | [0008](0008-saida-encerra-sessao-keycloak.md) | A saída encerra também a sessão do Keycloak | Aceita |
+| [0009](0009-padrao-keycloak-tre-pi.md) | O cliente do Castanha segue o padrão do Keycloak do TRE-PI | Aceita |
 
 Para uma nova decisão, copie a estrutura de um ADR existente (Contexto, Decisão, Consequências,
 Alternativas consideradas), use o próximo número e acrescente uma linha nesta tabela. Um ADR aceito

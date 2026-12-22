@@ -1,6 +1,7 @@
 # 0007 — Login somente pelo Keycloak do TRE-PI
 
-- **Situação**: aceita
+- **Situação**: substituída em parte pela [0009](0009-padrao-keycloak-tre-pi.md) (a condição
+  de implantação sobre o e-mail editável virou risco aceito)
 - **Data**: 2026-12-21
 - **Substitui**: em parte a [0002](0002-sessao-oidc-backend.md) (a escolha do provedor por ambiente)
 - **Referências**: FR-001, FR-009, FR-100, FR-108, FR-109; research R2

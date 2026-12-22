@@ -40,7 +40,13 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 | date_joined | timestamptz | |
 
 - O sistema não guarda senha utilizável (`set_unusable_password`) nem outras claims (FR-002).
-  `last_login` é desligado no modelo (research R2).
+  `last_login` é desligado no modelo (research R2). CPF, `vinculoTre` e os demais dados extras do ID
+  token nunca viram campos do `User` (FR-111).
+- **Troca de e-mail no login** (FR-102): se um usuário ativo entra com e-mail diferente, o cadastro é
+  atualizado e um `EmailChange` é criado na mesma transação.
+- **Sessões apagadas na hora** (FR-111): ao passar `is_active` de `true` para `false` no painel, e nas
+  ações "Eliminar dados pessoais" e "Liberar e-mail", as sessões não vencidas do usuário são
+  apagadas (research R2).
 - Acesso ao painel de emergência (FR-007): **calculado**, não armazenado:
   `is_active and email in EMERGENCY_ADMIN_USERS` (research R11). Independe de `is_lab` e
   `is_management`.
@@ -94,6 +100,33 @@ Recusa de conta de fora dos domínios institucionais (FR-001, FR-107, research R
   `created_at < agora - ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90).
 
 ---
+
+## EmailChange (`accounts.EmailChange`)
+
+Registro de cada troca de e-mail percebida no login (FR-102, FR-103, research R2).
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| id | UUID PK | |
+| user | FK User, `PROTECT` | quem trocou o e-mail |
+| created_at | timestamptz | data e hora do login com o novo e-mail; indexado |
+
+- Não guarda o e-mail antigo nem o novo, nem outro dado do acesso.
+- Criado só pelo `sign_in`. As trocas feitas pelas ações do painel ("Eliminar dados pessoais",
+  "Liberar e-mail") já ficam no `LogEntry` e não geram `EmailChange`.
+- No painel de emergência: somente leitura, sem inclusão, alteração nem exclusão.
+- **Retenção**: como os demais registros de auditoria, enquanto o catálogo existir (FR-103). A
+  eliminação de dados (FR-102) o mantém, porque ele só aponta para o cadastro, que fica neutro.
+
+## Sessão (`django.contrib.sessions.Session`)
+
+Modelo nativo do Django, sem campos novos. Cada sessão guarda o ID token inteiro
+(`oidc_id_token`), com CPF, `vinculoTre` e os demais dados do perfil enviados pelo Keycloak, só para
+a saída (FR-009, FR-111).
+
+- Não é registrada no painel de emergência e nunca é entregue à SPA.
+- Apagada: ao sair; na desativação, em "Liberar e-mail" e em "Eliminar dados pessoais"; e pelo
+  `clearsessions` do *job* diário de retenção, no máximo 1 dia depois de vencer.
 
 ## Idea (`ideas.Idea`)
 

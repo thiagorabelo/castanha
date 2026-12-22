@@ -261,7 +261,7 @@ Com o Keycloak do Compose:
      sessão aberta.
    - Clique em "Sair" e em "Confirmar": a página inicial mostra "Você saiu", sem nenhuma tela do
      Keycloak no caminho. "Entrar" agora **pede a senha**.
-   - Entre de novo, espere mais de 5 minutos (o ID token vence) e saia: o resultado é o mesmo.
+   - Entre de novo, espere mais de 10 minutos (o ID token vence) e saia: o resultado é o mesmo.
    - Entre de novo, apague só o cookie `sessionid` de `localhost:8080`, para simular a sessão expirada,
      abra `/sair` e confirme: o Keycloak mostra a confirmação dele e, depois dela, volta à página
      inicial, com "Você saiu".
@@ -271,7 +271,21 @@ Com o Keycloak do Compose:
    `OIDC_OP_END_SESSION_ENDPOINT` vazios. Ao final, restaure os valores e recrie o `backend`.
 6. `docker compose run --rm backend pytest -k oidc` passa, com as regras de login.
 7. Abra `/privacidade`, a página inicial e a tela `/sair`: todas citam o login único do TRE-PI, e
-   nenhuma cita o Google.
+   nenhuma cita o Google. A página de privacidade informa que o login envia também o CPF, o vínculo
+   com o TRE e outros dados do perfil, guardados só enquanto a sessão estiver aberta, e que as trocas de e-mail são registradas só
+   com a pessoa e a data e hora (FR-100).
+8. Padrão do Keycloak do TRE-PI (FR-102, FR-111, research R2):
+   - Entre como `servidor1`. Em `/admin/`, como `ti1`, o cadastro de `servidor1` não mostra CPF nem
+     vínculo, e não há como ver sessões. No banco, a linha da sessão de `servidor1` tem o ID token,
+     com `cpf` e `vinculoTre`; os logs do `backend` não têm o CPF fictício.
+   - Como `servidor1`, troque o próprio e-mail na conta do Keycloak
+     (`http://localhost:8180/realms/TRE-PI/account`) por `servidor1b@tre-pi.example`, saia e entre de
+     novo: o cadastro passa a ter o novo e-mail, e `/admin/` mostra uma troca de e-mail de
+     `servidor1`, só com a data e hora. Tente o e-mail de `servidor2`: o Keycloak recusa. Ao final,
+     volte ao e-mail original.
+   - Com `servidor1` com a sessão aberta, desative-o em `/admin/`: a linha da sessão some do banco na
+     hora, e o próximo pedido dele é recusado. Reative-o ao final.
+   - Em "Esqueci a senha" no Keycloak, o e-mail de troca de senha chega ao Mailpit.
 
 **Keycloak de produção (manual, em homologação)**: aponte `OIDC_ISSUER` e `OIDC_OP_*` para o realm
 TRE-PI real, use o domínio real em `OIDC_ALLOWED_DOMAINS` e as credenciais do cliente do catálogo
@@ -281,7 +295,8 @@ nesse realm.
 2. Uma conta do realm com e-mail de fora dos domínios, se houver, é recusada e aparece em `/admin/`.
 3. As pessoas em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`, citadas por e-mail, recebem seus
    acessos.
-4. A TI confirma que a pessoa não consegue alterar o próprio e-mail na conta do realm (spec,
-   Assumptions).
+4. Decodifique o ID token guardado na sessão de teste: ele tem `cpf` e `vinculoTre`, como no realm
+   local, e nenhuma tela do Castanha os mostra (FR-111). A edição do próprio e-mail é risco aceito
+   (ADR 0009); não há o que confirmar.
 5. O cliente tem `{APP_BASE_URL}/?saiu=1` como endereço de volta da saída, exatamente assim. "Sair" e
    "Confirmar" levam à página inicial, sem tela do Keycloak, e a entrada seguinte pede senha.

@@ -87,7 +87,7 @@ Itens acrescentados em 2026-12-18, depois da adoção do provedor de login confi
 ### Acesso da TI e do Laboratório por e-mail
 
 - [x] CHK046 Está definido na spec qual dado identifica, na configuração, as pessoas da TI e os primeiros membros do Laboratório? [Clarity, Spec §FR-006, §FR-007, Research §R2, §R11]
-- [x] CHK047 A premissa de que ninguém altera o próprio e-mail no serviço de login está entre as condições para a implantação, com um responsável por confirmá-la? [Assumption, Gap, Spec §Assumptions, Research §R2]
+- [x] CHK047 A possibilidade de alguém alterar o próprio e-mail no serviço de login está tratada, como condição para a implantação ou como risco aceito e registrado? (Desde 2026-12-22, risco aceito.) [Assumption, Gap, Spec §Assumptions, Research §R2]
 - [x] CHK048 Está especificado que ninguém pode conceder acesso ao painel de emergência a partir do próprio painel? [Gap, Spec §FR-007, Research §R11]
 
 ### Saída

@@ -70,6 +70,11 @@ novo um autor já revelado não restauraria o anonimato e só criaria uma falsa 
 ### V. Segurança e LGPD desde o Início
 
 - Coletar e armazenar apenas os dados pessoais estritamente necessários.
+  - Dados que o provedor de login institucional envia por padrão, que o sistema não pode recusar
+    sem fugir da configuração comum aos demais sistemas do tribunal, PODEM ser guardados somente
+    enquanto uma necessidade técnica exigir, e nunca DEVEM ser copiados para o cadastro, usados,
+    exibidos, enviados a outro serviço ou escritos em logs. A decisão DEVE ficar registrada em ADR,
+    com o impacto na proteção de dados, e a página de privacidade DEVE informá-la.
 - A IA DEVE receber apenas título, descrição e anexos da ideia. Dados do autor ou de outros
   servidores NUNCA DEVEM ser enviados a ela.
 - Anexos são tratados como conteúdo não confiável:
@@ -147,4 +152,4 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
 - Planos e revisões DEVEM verificar a conformidade com estes princípios.
 - Qualquer complexidade extra DEVE ser justificada.
 
-**Version**: 1.5.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-21
+**Version**: 1.6.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-22

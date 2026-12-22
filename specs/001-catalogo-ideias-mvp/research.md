@@ -98,6 +98,11 @@ acha o singular.
 > Revisado de novo em 2026-12-21: "Sair" passa a encerrar também a sessão do Keycloak. Antes,
 > encerrava só a do Django, e a entrada seguinte não pedia senha, um problema em computador
 > compartilhado.
+>
+> Revisado em 2026-12-22 ([ADR 0009](../../docs/adr/0009-padrao-keycloak-tre-pi.md)), com a
+> configuração do Keycloak de produção levantada pelo Laboratório: o cliente segue o padrão do realm
+> e recebe CPF e vínculo no ID token (FR-111); o e-mail editável pela pessoa passou a risco aceito;
+> trocas de e-mail são registradas; o Keycloak local imita o de produção.
 
 **Decisão**: o backend é um cliente OIDC *confidential* do **Keycloak 24.0.4 (realm TRE-PI)**, o
 único provedor de login, com **`mozilla-django-oidc`** (Authorization Code Flow com PKCE). Depois do
@@ -122,8 +127,14 @@ sessão com CSRF.
   faltar credencial ou endereço. Assim, um esquecimento não abre o sistema a qualquer conta.
 - **Claims lidas do ID token já validado** (`get_userinfo` sobrescrito), sem chamada ao *userinfo*.
 - **`email_verified`** não é exigido, porque contas vindas do Active Directory podem trazê-lo como
-  falso. Em troca, o realm não pode permitir que a pessoa altere o próprio e-mail, já que ele define
-  os acessos de FR-006 e FR-007. Confirmar isso antes da implantação.
+  falso (no realm de produção, "Verify email" está desligado).
+- **E-mail editável pela pessoa** (risco aceito, ADR 0009): no realm de produção, o atributo `email`
+  pode ser editado pelo próprio usuário. Como ele define os acessos de FR-006 e FR-007, alguém
+  poderia trocá-lo por um e-mail livre do domínio que esteja nessas listas. Proteções: o realm
+  proíbe e-mails repetidos ("Duplicate emails" desligado), o Castanha recusa e-mail de outro `sub`
+  (FR-108) e registra cada troca (`EmailChange`, abaixo).
+- **Sem conferir "e-mail = `username`@domínio"**: em produção o `username` costuma ser a parte local
+  do e-mail, mas pode haver exceções, e a conferência recusaria pessoas legítimas.
 - E-mails e domínios são comparados em minúsculas, pelo domínio inteiro (sem aceitar subdomínios).
 
 ### Identidade do usuário
@@ -137,6 +148,11 @@ sessão com CSRF.
 - No primeiro acesso, o sistema cria o `User` só com `sub`, login, nome e e-mail (FR-002), e não grava
   outras *claims*. Se `name` não vier, usa a parte do e-mail antes do `@`. O campo `last_login` do
   Django é desligado (`last_login = None` no modelo), porque nenhum requisito precisa dele.
+- **Troca de e-mail** (FR-102): quando um usuário ativo entra com e-mail diferente do cadastrado, o
+  `sign_in` atualiza o cadastro e cria um `EmailChange` só com o usuário e a data e hora, na mesma
+  transação. Os e-mails antigo e novo não são gravados (FR-103). O registro aparece só no painel de
+  emergência, somente leitura, e é guardado como os demais registros de auditoria. Mudança só de
+  maiúsculas não conta, porque o e-mail é comparado em minúsculas.
 - Os perfis Laboratório e Gestão ficam **no banco da aplicação**, não no provedor, porque são
   concedidos dentro do sistema (FR-004, FR-005). Eles são lidos do banco a cada requisição, o
   que garante a revogação "a partir da próxima ação".
@@ -218,12 +234,23 @@ Cuidados na implementação:
 - **A view da biblioteca não serve como está**: ela só chama o provedor se `request.user` estiver
   autenticado. Uma pessoa desativada ou com a sessão expirada sairia só do catálogo. A nossa
   redireciona ao Keycloak em todos os casos.
-- **Dados pessoais no ID token**: ele traz nome e e-mail. Fica só na sessão do servidor, nunca é
-  entregue à SPA nem escrito nos logs (FR-104), e passa pelo navegador apenas no endereço do
-  redirecionamento da saída. Os registros de acesso do Keycloak e do seu proxy ficam com a TI.
-- **Limpeza das sessões**: sair apaga a linha da sessão, mas quem deixa a sessão expirar deixa a linha,
-  agora com o ID token, no banco. O *job* diário de retenção (R14) passa a executar também o
-  `clearsessions` do Django.
+- **Dados pessoais no ID token** (FR-111, ADR 0009): no realm de produção, ele traz nome, e-mail,
+  login, **CPF e vínculo com o TRE** (mapeadores `cpf` e `vinculoTre` do escopo `profile`, com *Add
+  to ID token*) e outros dados do perfil que estiverem preenchidos. O ID token é guardado inteiro,
+  como chegou, porque o Keycloak confere a assinatura do `id_token_hint`: não dá para tirar as
+  *claims* a mais. Fica só na sessão do servidor, nunca é entregue à SPA, ao painel de emergência
+  (o modelo `Session` não é registrado no admin) nem aos logs (FR-104), e passa pelo navegador apenas
+  no endereço do redirecionamento da saída. O `sign_in` copia para o `User` só `sub`, login, nome e
+  e-mail; nenhuma outra *claim* é lida. Os registros de acesso do Keycloak e do seu proxy ficam com a
+  TI.
+- **Limpeza das sessões**: sair apaga a linha da sessão. Quem deixa a sessão expirar deixa a linha,
+  com o ID token, até o *job* diário de retenção (R14), que executa o `clearsessions` do Django: no
+  máximo 1 dia depois do vencimento (FR-111).
+- **Sessões apagadas na hora** (FR-111): desativar a pessoa no painel (`is_active` de `true` para
+  `false`), "Liberar e-mail" e "Eliminar dados pessoais" chamam `end_sessions(user)`, que percorre as
+  sessões não vencidas, decodifica cada uma e apaga as de `_auth_user_id` igual ao usuário. Com
+  cerca de 2 mil servidores e sessões de até 8 horas, a varredura é pequena. Antes, a pessoa só
+  perdia o acesso no pedido seguinte, e a linha ficava até vencer.
 
 **Limites**: um sistema que não recebe o aviso de saída do Keycloak pode manter a própria sessão até
 ela expirar. O inverso também vale: sair por outro sistema não encerra a sessão do catálogo, que
@@ -239,13 +266,85 @@ continua até o fim do prazo.
 
 ### Uso em produção
 
-- Cliente *confidential* do catálogo cadastrado no realm TRE-PI, com o endereço de *callback* do
-  catálogo e só os escopos `openid`, `email` e `profile`.
-- Endereço de volta da saída cadastrado no mesmo cliente (*Valid post logout redirect URIs*), exato e
-  com o parâmetro: `{APP_BASE_URL}/?saiu=1`. Sem ele, a saída termina num erro do Keycloak.
+Configuração do Keycloak de produção, levantada pelo Laboratório só por leitura no console de
+administração (2026-12-22):
+
+| Item | Produção |
+|---|---|
+| Versão | Keycloak **24.0.4**, a mesma do Compose: o comportamento da saída conferido acima vale para ela |
+| Issuer | `https://keycloak.tre-pi.jus.br/realms/TRE-PI`; todos os endereços OIDC usam esse host público |
+| `APP_BASE_URL` | `https://castanha.tre-pi.jus.br` |
+| `OIDC_ALLOWED_DOMAINS` | `tre-pi.jus.br` |
+| Usuários | vêm do AD por LDAP, modo `UNSYNCED`; `username` = atributo `cn`, em geral `nome.sobrenome`, igual à parte local do e-mail (Google Workspace); exceções possíveis |
+| Clientes web dos outros sistemas | *confidential*, *Client Id and Secret*, só *Standard flow*, *Front channel logout* ligado |
+| Escopos padrão de um cliente | `acr`, `email`, `profile`, `roles`, `web-origins` e escopos próprios do TRE (`clients_role_*`, `cliente_role_elcom`) |
+| Escopos opcionais | `address`, `phone`, `offline_access`, `microprofile-jwt` |
+| Escopo `profile` | mapeadores padrão mais `cpf` e `vinculoTre`, ambos com *Add to ID token* |
+| Aba Login do realm | registro off; esqueci a senha on; lembrar-me off; e-mail como username off; login com e-mail on; e-mails duplicados off; verificar e-mail off; editar username off |
+| User profile | `email` editável por `user` e `admin` |
+| Sessões | *SSO Session Idle* 30 min; *SSO Session Max* 10 h |
+| Tokens | RS256; *Access Token Lifespan* 10 min (o ID token tem a mesma duração) |
+| Localização | ligada, padrão português do Brasil |
+| Browser flow | com segundo fator DUO (não reproduzido localmente; transparente para o Castanha) |
+
+Decisões (ADR 0009):
+
+1. **O cliente `castanha` segue o padrão da equipe do Keycloak**, com os escopos padrão do realm,
+   inclusive o `profile` com CPF e `vinculoTre`. Nada de configuração diferente. O Castanha continua
+   pedindo `openid email profile`; o Keycloak acrescenta os escopos padrão do cliente de todo modo.
+2. **CPF e vínculo aceitos no ID token, com registro** (FR-111): ficam no banco, dentro da sessão,
+   até a saída, a desativação, a liberação do e-mail, a eliminação de dados ou, no máximo, 1 dia
+   depois do vencimento. Não são copiados para o cadastro. Impacto na proteção de dados no ADR 0009.
+3. **E-mail editável aceito como risco**, no lugar da antiga condição de implantação que exigia
+   confirmar que ninguém altera o próprio e-mail.
+
+Consequências para o Castanha:
+
+- A sessão do Castanha (8 h) é menor que a *SSO Session Max* (10 h), mas maior que a *SSO Session
+  Idle* (30 min). Quem fica mais de 30 min sem passar pelo Keycloak perde a sessão dele, não a do
+  Castanha: a saída então volta direto, e a entrada seguinte pede senha. Nada muda no código.
+- O ID token vence em 10 min; a saída com ele vencido já foi conferida (tabela acima).
+- Com o DUO, a entrada pede o segundo fator. O *callback* não muda.
+
+Cadastro do cliente pedido à TI (issue fora do repositório):
+
+- Cliente *confidential* `castanha`, *Client Id and Secret*, só *Standard flow*, PKCE `S256`.
+- *Valid redirect URIs*: `{APP_BASE_URL}/oidc/callback/`.
+- *Valid post logout redirect URIs*: `{APP_BASE_URL}/?saiu=1`, exato e com o parâmetro. Sem ele, a
+  saída termina num erro 400 do Keycloak.
+- Escopos padrão do realm, como os demais clientes.
 - O backend precisa alcançar os endereços de token e JWKS do Keycloak.
 - **Troca de provedor**: exige nova decisão. Havendo usuários reais, exige antes uma migração do
   `oidc_sub` feita pela TI, fora do MVP (FR-108).
+
+### Keycloak local imitando a produção
+
+O realm de `infra/keycloak/tre-pi-realm.json` passa a reproduzir o que afeta o Castanha:
+
+| Item | Hoje no realm local | Passa a |
+|---|---|---|
+| Escopos do cliente `castanha` | `openid`, `email`, `profile` | padrão `acr`, `email`, `profile`, `roles`, `web-origins`; opcionais `address`, `phone`, `offline_access`, `microprofile-jwt` |
+| Escopo `profile` | mapeadores padrão | mais `cpf` e `vinculoTre` (atributo do usuário, *Add to ID token*, *access token* e *userinfo*) |
+| User profile | `email` editável só por `admin` | `email` editável por `user` e `admin`; atributos `cpf` e `vinculoTre` declarados, visíveis e editáveis só por `admin` |
+| Usuários | sem atributos | os mesmos seis, com `cpf` e `vinculoTre` fictícios |
+| Esqueci a senha | off | on, com o SMTP do realm apontando para o Mailpit |
+| Sessões e tokens | padrões do Keycloak, implícitos | explícitos: *SSO Session Idle* 30 min, *SSO Session Max* 10 h, *Access Token Lifespan* 10 min, RS256 |
+| Front channel logout do cliente | implícito | ligado, como nos outros clientes |
+
+- **Escopos declarados por inteiro**: quando o JSON do realm traz `clientScopes`, o Keycloak não cria
+  os padrões. Por isso, a lista vem de uma exportação de um realm novo do Keycloak 24.0.4, com os
+  dois mapeadores acrescentados ao `profile`.
+- **CPF fictício**: 11 dígitos com dígitos verificadores inválidos, para nunca coincidir com o CPF
+  de uma pessoa real. O formato real (com ou sem máscara) e os valores de `vinculoTre` não são
+  conhecidos; o Castanha não os lê, então qualquer texto serve.
+- **Não reproduzido**: LDAP (os usuários continuam locais), DUO, os escopos `clients_role_*` e
+  `cliente_role_elcom` (papéis de outros sistemas, que não entram no ID token do Castanha).
+- **Teste de conformidade**: um teste de unidade lê o JSON do realm e confere os itens da tabela, e o
+  provedor OIDC falso dos testes (`keycloak` em `tests/conftest.py`) passa a emitir `cpf` e
+  `vinculoTre`, para que os testes de FR-111 rodem com as mesmas *claims* da produção. O contêiner
+  do backend não enxerga `infra/`. Por isso, o `x-backend` do `compose.yaml` monta `./infra/keycloak`
+  só para leitura em `/infra/keycloak`. A montagem vale só para desenvolvimento e testes; a imagem
+  não muda.
 
 **Justificativa**: o JavaScript nunca recebe tokens (menos superfície para XSS roubar credenciais; o
 ID token só passa pelo navegador no redirecionamento da saída),
@@ -273,6 +372,19 @@ o fluxo é o padrão do Django e não há validação de JWT a cada chamada. Um 
   entrega do e-mail para entrar.
 - *Reconhecer a pessoa pelo e-mail após a troca*: um e-mail reaproveitado herdaria a conta de outra
   pessoa (recusado na clarificação).
+- *Pedir à TI um cliente sem CPF e `vinculoTre`* (escopo `profile` próprio ou mapeadores desligados):
+  foge do padrão da equipe do Keycloak e cria uma exceção a manter (ADR 0009).
+- *Guardar só parte do ID token*: o Keycloak confere a assinatura do `id_token_hint`, e um token
+  alterado não serve. Guardar só o `sid` exigiria outra forma de saída, sem o `id_token_hint`.
+- *Pedir à TI que o e-mail não seja editável*: decisão de quem administra o realm; o risco foi aceito
+  (ADR 0009).
+- *Registrar os e-mails antigo e novo na troca*: ajudaria a investigar, mas guardaria dados pessoais
+  além de FR-103; quem e quando bastam para a TI conferir no Keycloak.
+- *Sessão própria com ligação ao usuário* (modelo de sessão com FK) ou *`django-user-sessions`*:
+  facilitaria apagar as sessões de alguém, mas troca o mecanismo de sessão ou acrescenta uma
+  dependência para uma varredura pequena.
+- *LDAP local*: reproduziria a origem dos usuários, mas o Castanha só vê o ID token, igual com ou sem
+  LDAP.
 
 **Premissa registrada**: só é possível conceder perfil a quem já entrou no sistema ao menos uma
 vez, pois antes disso o usuário não existe localmente. A tela de concessão informa isso.
@@ -791,6 +903,9 @@ e o arquivo temporário é descartado.
   obrigatória quando `AI_ENABLED=true`. `PRIVACY_CONTACT` é obrigatória fora do ambiente de desenvolvimento.
   O texto sobre o serviço de login é fixo: o login único do TRE-PI (Keycloak), sem terceiros na entrada.
   A página informa que tentativas de entrar com conta de fora do TRE-PI são registradas com o e-mail.
+  Informa também que o login envia o CPF, o vínculo com o TRE e outros dados do perfil, guardados só
+  enquanto a sessão estiver aberta (FR-111), e que as trocas de e-mail são registradas só com a
+  pessoa e a data e hora (FR-102).
 - **Avisos no contexto** (FR-063, FR-101): textos fixos ligados aos campos por
   `aria-describedby`: nas estrelas, no formulário da ideia e, para o Laboratório em ideia não
   revelada, nos campos de comentário e de justificativa.
