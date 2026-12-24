@@ -71,7 +71,7 @@ class Command(BaseCommand):
     def handle(self, *args, count: int, **options):
         if count < 1:
             raise CommandError("--count must be a positive number.")
-        rng = random.Random()
+        rng = random.Random()  # noqa: S311 - test data, not a secret
         authors = self._authors()
         statuses = [status for status, weight in STATUSES for _ in range(weight)]
         now = timezone.now()
@@ -95,7 +95,7 @@ class Command(BaseCommand):
                     username=f"seed-{n}",
                     full_name=f"Pessoa de Teste {n}",
                     email=f"seed-{n}@tre-pi.example",
-                    password="!",
+                    password="!",  # noqa: S106 - unusable password
                 )
                 for n in missing
             ]

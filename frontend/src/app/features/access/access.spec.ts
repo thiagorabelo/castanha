@@ -1,25 +1,29 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { CONFIG, httpProviders } from '../../../testing/session';
+import { CONFIG, httpProviders, person } from '../../../testing/session';
 import { routes } from '../../app.routes';
-import { LoginProvider } from '../../core/api.types';
+import { PublicConfig } from '../../core/api.types';
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { SessionService } from '../../core/session';
 
 describe('access pages', () => {
   const open = vi.fn();
+  const back = vi.fn();
+  const hasPrevious = vi.fn(() => true);
 
-  async function visit(url: string, login_provider: LoginProvider = 'KEYCLOAK') {
+  beforeEach(() => back.mockReset());
+
+  async function visit(url: string, config: PublicConfig | null = CONFIG) {
     TestBed.configureTestingModule({
       providers: [
         ...httpProviders,
         provideRouter(routes),
-        { provide: BrowserNavigation, useValue: { open } },
+        { provide: BrowserNavigation, useValue: { open, back, hasPrevious } },
       ],
     });
-    TestBed.inject(SessionService).config.set({ ...CONFIG, login_provider });
+    TestBed.inject(SessionService).config.set(config);
     const harness = await RouterTestingHarness.create(url);
     return harness.routeNativeElement!;
   }
@@ -58,16 +62,49 @@ describe('access pages', () => {
     expect(links(page)).toContain('/oidc/authenticate/');
   });
 
-  it.each([
-    ['KEYCLOAK', 'login único do TRE-PI', 'Google'],
-    ['GOOGLE', 'conta Google institucional', 'login único'],
-  ] as const)('/saida with %s', async (provider, present, absent) => {
-    const page = await visit('/saida', provider);
-    expect(page.textContent).toContain('Você saiu do catálogo');
-    expect(page.textContent).toContain('continua aberta neste navegador');
-    expect(page.textContent).toContain('computador compartilhado');
-    expect(page.textContent).toContain(present);
-    expect(page.textContent).not.toContain(absent);
-    expect(page.querySelector('a[href="/oidc/authenticate/"]')?.textContent).toContain('Entrar');
+  describe('/sair', () => {
+    const button = (page: HTMLElement, name: string) =>
+      [...page.querySelectorAll('button')].find((item) => item.textContent?.trim() === name)!;
+
+    it('warns about the institutional account and the other systems', async () => {
+      const page = await visit('/sair');
+      expect(page.querySelector('h1')?.textContent).toContain('Sair');
+      expect(page.textContent).toContain('conta institucional (login único do TRE-PI)');
+      expect(page.textContent).toContain('outros sistemas');
+    });
+
+    it('leaves only by a POST with the current CSRF token', async () => {
+      const page = await visit('/sair');
+      const form = page.querySelector<HTMLFormElement>('form[action="/oidc/logout/"]')!;
+      expect(form.method).toBe('post');
+      document.cookie = 'csrftoken=token-2; path=/';
+      form.addEventListener('submit', (event) => event.preventDefault());
+      button(page, 'Confirmar').click();
+      expect(new FormData(form).get('csrfmiddlewaretoken')).toBe('token-2');
+    });
+
+    it('goes back to the previous page when cancelled', async () => {
+      hasPrevious.mockReturnValue(true);
+      const page = await visit('/sair');
+      button(page, 'Cancelar').click();
+      expect(back).toHaveBeenCalledOnce();
+      expect(TestBed.inject(Router).url).toBe('/sair');
+    });
+
+    it.each([
+      ['the catalog', person(), '/ideias'],
+      ['the home page, without a session', null, '/'],
+    ])('without a previous page, cancelling leads to %s', async (_, me, url) => {
+      hasPrevious.mockReturnValue(false);
+      const page = await visit('/sair');
+      TestBed.inject(SessionService).me.set(me);
+      button(page, 'Cancelar').click();
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(url));
+      expect(back).not.toHaveBeenCalled();
+    });
+  });
+
+  it('/saida no longer exists', async () => {
+    expect((await visit('/saida')).textContent).toContain('Página não encontrada');
   });
 });

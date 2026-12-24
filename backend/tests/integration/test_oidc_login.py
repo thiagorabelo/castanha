@@ -10,7 +10,7 @@ pytestmark = pytest.mark.django_db
 
 def test_first_login_stores_only_the_allowed_claims(client, keycloak):
     response = keycloak.login(client, phone_number="+55 86 99999-0000", groups=["x"])
-    assert response.status_code == 302 and response["Location"] == "/"
+    assert response.status_code == 302 and response["Location"] == "/ideias"
     user = User.objects.get()
     assert (user.oidc_sub, user.username) == ("sub-maria", "maria.silva")
     assert (user.full_name, user.email) == ("Maria da Silva", "maria.silva@tre-pi.example")
@@ -68,7 +68,7 @@ def test_initial_lab_membership_applies_only_on_creation(client, keycloak, setti
 
 
 def test_next_url_is_followed_only_inside_the_catalog(keycloak):
-    for target, expected in (("/ideias/42", "/ideias/42"), ("https://evil.test/", "/")):
+    for target, expected in (("/ideias/42", "/ideias/42"), ("https://evil.test/", "/ideias")):
         client = Client()
         params = keycloak.begin(client, f"/oidc/authenticate/?next={target}")
         assert keycloak.callback(client, params)["Location"] == expected

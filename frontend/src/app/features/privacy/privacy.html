@@ -1,36 +1,39 @@
 <h1>Privacidade</h1>
 <p>
-  Esta página explica quais dados pessoais o Catálogo de Ideias de Inovação trata, para quê, quem os
-  vê e por quanto tempo ficam guardados.
+  Esta página explica quais dados pessoais o Castanha trata, para quê, quem os vê e por quanto tempo
+  ficam guardados.
 </p>
 
 @if (!config()) {
   <p role="alert">
-    Não foi possível carregar os prazos, o canal de contato e o serviço de login desta instalação.
-    Recarregue a página em alguns minutos.
+    Não foi possível carregar os prazos e o canal de contato desta instalação. Recarregue a página
+    em alguns minutos.
   </p>
 }
 
 <h2>Como você entra</h2>
-@switch (config()?.login_provider) {
-  @case ('KEYCLOAK') {
-    <p>
-      A entrada usa o login único do TRE-PI. O catálogo não recebe nem guarda a sua senha, e não
-      guarda a data do seu último acesso.
-    </p>
-  }
-  @case ('GOOGLE') {
-    <p>
-      A entrada usa a conta Google institucional do TRE-PI. Por isso, ela passa pelo Google, uma
-      empresa externa ao TRE-PI, que fica sabendo do seu acesso ao catálogo. O catálogo não recebe
-      nem guarda a sua senha, e não guarda a data do seu último acesso.
-    </p>
-  }
-}
+<p>
+  A entrada usa o login único do TRE-PI. O catálogo não recebe nem guarda a sua senha, e não guarda
+  a data do seu último acesso.
+</p>
 <p>
   Só a conta institucional é aceita. Se alguém tenta entrar com uma conta de fora do TRE-PI, o
   catálogo registra o e-mail usado, a data e a hora, para que a TI possa investigar. Só a TI vê esse
   registro.
+</p>
+<p>
+  O login único envia também o seu CPF, o seu vínculo com o TRE-PI e outros dados do seu perfil que
+  estiverem preenchidos, porque o Castanha segue a configuração comum aos sistemas do tribunal. O
+  Castanha não usa esses dados: não os copia para o seu cadastro, não os mostra em tela alguma, não
+  os envia a outro serviço, inclusive a IA, e não os escreve nos registros técnicos. Eles ficam
+  guardados, junto com a prova de login, só enquanto a sua sessão estiver aberta, porque ela é
+  necessária para encerrar também a conta institucional quando você sai. São apagados quando você
+  sai ou quando a TI desativa o seu acesso; se a sessão expirar, em até 1 dia depois do fim do
+  prazo.
+</p>
+<p>
+  Cada troca do seu e-mail percebida na entrada é registrada só com a pessoa, a data e a hora, sem o
+  e-mail antigo nem o novo. Só a TI vê esse registro.
 </p>
 
 <h2>Quais dados são tratados e para quê</h2>

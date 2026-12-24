@@ -1,15 +1,15 @@
 """The emergency panel of IT (FR-007, research R11).
 
 Who enters is computed on every request from EMERGENCY_ADMIN_USERS and `is_active`; nothing in the
-database grants it. The login is only the institutional one, and leaving leads to /saida, as in the
-rest of the system (FR-009).
+database grants it. The login is only the institutional one, and leaving goes through /sair, as in
+the rest of the system (FR-009).
 """
 
 from functools import update_wrapper
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.contrib import admin, auth
+from django.contrib import admin
 from django.contrib.admin.models import LogEntry
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponseRedirect
@@ -23,14 +23,17 @@ from apps.accounts.policies import has_emergency_access
 
 class EmergencyAdminSite(admin.AdminSite):
     site_header = "Painel de emergência"
-    site_title = "Painel de emergência — Catálogo de Ideias de Inovação"
+    site_title = "Painel de emergência — Castanha"
     index_title = "Dados do catálogo"
-    site_url = "/"
     enable_nav_sidebar = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.register(LogEntry, LogEntryAdmin)
+
+    def each_context(self, request):
+        """The link to the catalog is absolute: the panel may be open on the backend itself."""
+        return super().each_context(request) | {"site_url": f"{settings.APP_BASE_URL}/ideias"}
 
     def has_permission(self, request):
         user = request.user
@@ -78,9 +81,11 @@ class EmergencyAdminSite(admin.AdminSite):
 @csrf_protect
 @never_cache
 def _logout(request):
-    """Ends only the catalog session (FR-009)."""
-    auth.logout(request)
-    return HttpResponseRedirect("/saida")
+    """Leads to the confirmation of the SPA, which ends the session (FR-009).
+
+    The address is absolute because the panel may be open on the backend itself, without the SPA.
+    """
+    return HttpResponseRedirect(f"{settings.APP_BASE_URL}/sair")
 
 
 class LogEntryAdmin(admin.ModelAdmin):

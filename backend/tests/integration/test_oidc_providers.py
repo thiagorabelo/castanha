@@ -1,4 +1,4 @@
-"""Rules of each provider, with signed ID tokens and simulated HTTP (T152)."""
+"""Rules of the Keycloak login, with signed ID tokens and simulated HTTP (T152)."""
 
 import time
 
@@ -18,54 +18,32 @@ def assert_refused(client, response, reason):
     assert not User.objects.exists()
 
 
-def test_google_accepts_an_institutional_account(client, google):
-    assert google.login(client)["Location"] == "/"
-    assert User.objects.get().username == "maria.silva@tre-pi.example"
+@pytest.mark.parametrize("verified", [True, False, None])
+def test_verified_email_is_not_required(client, keycloak, verified):
+    assert keycloak.login(client, email_verified=verified)["Location"] == "/ideias"
 
 
-def test_google_accepts_the_issuer_without_scheme(client, google):
-    assert google.login(client, iss="accounts.google.com")["Location"] == "/"
+@pytest.mark.parametrize("hd", [None, "", "fora.example", "tre-pi.example"])
+def test_hd_claim_does_not_keep_an_institutional_account_out(client, keycloak, hd):
+    assert keycloak.login(client, hd=hd)["Location"] == "/ideias"
 
 
-@pytest.mark.parametrize(
-    "claims",
-    [
-        {"hd": None},
-        {"hd": "fora.example"},
-        {"email": "maria@fora.example"},
-        {"email": "maria@sub.tre-pi.example"},
-        {"hd": "sub.tre-pi.example"},
-        {"email": "maria@fora.example", "email_verified": False},
-        {"hd": None, "email_verified": False},
-    ],
-)
-def test_google_refuses_and_records_accounts_from_outside(client, google, claims):
-    assert_refused(client, google.login(client, **claims), "dominio")
-    refusal = AccessRefusal.objects.get()
-    assert refusal.email == claims.get("email", "maria.silva@tre-pi.example")
-
-
-@pytest.mark.parametrize("verified", [False, None, "false", "true"])
-def test_google_requires_a_verified_email(client, google, verified):
-    assert_refused(client, google.login(client, email_verified=verified), "falha")
-    assert not AccessRefusal.objects.exists()
-
-
-def test_keycloak_does_not_require_hd_or_verified_email(client, keycloak):
-    assert keycloak.login(client, email_verified=False)["Location"] == "/"
+def test_hd_claim_does_not_let_an_outside_account_in(client, keycloak):
+    response = keycloak.login(client, email="maria@fora.example", hd="tre-pi.example")
+    assert_refused(client, response, "dominio")
+    assert AccessRefusal.objects.get().email == "maria@fora.example"
 
 
 @pytest.mark.parametrize(
     "email", ["Externo@Fora.example", "x@sub.tre-pi.example", "x@mytre-pi.example"]
 )
-def test_keycloak_refuses_by_the_whole_email_domain(client, keycloak, email):
+def test_refuses_by_the_whole_email_domain(client, keycloak, email):
     response = keycloak.login(client, email=email)
     assert_refused(client, response, "dominio")
     assert AccessRefusal.objects.get().email == email.lower()
     assert "fora" not in response["Location"].lower()
 
 
-@pytest.mark.parametrize("provider", ["google", "keycloak"])
 @pytest.mark.parametrize(
     "claims",
     [
@@ -82,16 +60,13 @@ def test_keycloak_refuses_by_the_whole_email_domain(client, keycloak, email):
         {"email": "not-an-address"},
     ],
 )
-def test_invalid_tokens_and_accounts_without_email_fail(client, request, provider, claims):
-    fake = request.getfixturevalue(provider)
-    assert_refused(client, fake.login(client, **claims), "falha")
+def test_invalid_tokens_and_accounts_without_email_fail(client, keycloak, claims):
+    assert_refused(client, keycloak.login(client, **claims), "falha")
     assert not AccessRefusal.objects.exists()
 
 
-@pytest.mark.parametrize("provider", ["google", "keycloak"])
-def test_invalid_signature_fails(client, request, provider):
-    fake = request.getfixturevalue(provider)
-    assert_refused(client, fake.login(client, key=OTHER_KEY), "falha")
+def test_invalid_signature_fails(client, keycloak):
+    assert_refused(client, keycloak.login(client, key=OTHER_KEY), "falha")
 
 
 def test_username_falls_back_to_the_email(client, keycloak):

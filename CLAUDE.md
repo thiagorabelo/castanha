@@ -92,7 +92,7 @@ Cada app segue o mesmo padrão: `api.py` (router Ninja) → `services.py` (regra
 
 **Testes do backend** (`backend/tests/`): `unit`, `integration`, `contract`, `anonymity`,
 `performance`, com fixtures em `tests/conftest.py` (`user_client`, `lab_client`,
-`management_client`, `emergency_client`, `storage`, `attach`, `keycloak`/`google` com provedor OIDC
+`management_client`, `emergency_client`, `storage`, `attach`, `keycloak` com provedor OIDC
 falso) e factories em `tests/factories.py`.
 
 - `tests/contract/test_openapi.py` compara o OpenAPI gerado com

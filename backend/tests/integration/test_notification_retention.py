@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.sessions.models import Session
 from django.utils import timezone
 
 from apps.accounts.models import AccessRefusal, RoleGrant
@@ -86,8 +87,17 @@ def test_the_job_also_deletes_expired_access_refusals(settings):
     assert list(AccessRefusal.objects.all()) == [recent]
 
 
+def test_the_job_also_deletes_expired_sessions():
+    """They keep the ID token, with the name and the e-mail (research R2)."""
+    now = timezone.now()
+    Session.objects.create(session_key="old", session_data="x", expire_date=now - timedelta(1))
+    Session.objects.create(session_key="open", session_data="x", expire_date=now + timedelta(1))
+    apply_retention()
+    assert list(Session.objects.values_list("pk", flat=True)) == ["open"]
+
+
 def test_old_content_and_audit_records_are_kept(settings):
-    """FR-103: only e-mails and access refusals have automatic deletion."""
+    """FR-103: only e-mails, access refusals and expired sessions are deleted."""
     settings.EMAIL_RETENTION_DAYS = 1
     settings.ACCESS_REFUSAL_RETENTION_DAYS = 1
     long_ago = timezone.now() - timedelta(days=3650)

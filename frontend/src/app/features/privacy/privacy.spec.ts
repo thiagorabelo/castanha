@@ -22,14 +22,19 @@ describe('Privacy', () => {
     expect(page).toContain('Provedor X, que não guarda o conteúdo.');
   });
 
-  it('tells about Google as a third party only when it is the login service', async () => {
-    expect(await text({ login_provider: 'GOOGLE' })).toContain('empresa externa ao TRE-PI');
+  it.each([
+    ['with the configuration', {}],
+    ['without the configuration', null],
+  ])('names the single sign-on %s', async (_, config) => {
+    const page = await text(config);
+    expect(page).toContain('A entrada usa o login único do TRE-PI');
+    expect(page).not.toContain('Google');
   });
 
-  it('names the single sign-on otherwise', async () => {
+  it('calls the system Castanha', async () => {
     const page = await text();
-    expect(page).toContain('login único do TRE-PI');
-    expect(page).not.toContain('Google');
+    expect(page).toContain('o Castanha trata');
+    expect(page).not.toContain('Catálogo de Ideias de Inovação');
   });
 
   it('says so when a value is not configured or not loaded', async () => {
@@ -38,7 +43,29 @@ describe('Privacy', () => {
     );
   });
 
+  it.each([
+    ['with the configuration', {}],
+    ['without the configuration', null],
+  ])('tells about the extra data sent by the login %s (FR-100, FR-111)', async (_, config) => {
+    const page = await text(config);
+    expect(page).toContain(
+      'O login único envia também o seu CPF, o seu vínculo com o TRE-PI e outros dados do seu perfil',
+    );
+    expect(page).toContain('O Castanha não usa esses dados');
+    expect(page).toContain('só enquanto a sua sessão estiver aberta');
+  });
+
+  it('tells that each e-mail change is recorded only with the person, the date and the time', async () => {
+    const page = await text();
+    expect(page).toContain(
+      'Cada troca do seu e-mail percebida na entrada é registrada só com a pessoa, a data e a hora',
+    );
+    expect(page).toContain('sem o e-mail antigo nem o novo');
+  });
+
   it('still opens without the configuration', async () => {
-    expect(await text(null)).toContain('Não foi possível carregar');
+    const page = await text(null);
+    expect(page).toContain('Não foi possível carregar');
+    expect(page).not.toContain('serviço de login desta instalação');
   });
 });

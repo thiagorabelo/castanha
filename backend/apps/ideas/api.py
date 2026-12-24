@@ -7,8 +7,6 @@ from pydantic import field_validator
 
 from apps.ideas import queries, services
 from apps.ideas.models import IdeaStatus
-from apps.ideas.search import MAX_QUERY_LENGTH
-from config.errors import DomainError
 from apps.ideas.schemas import (
     IdeaDetailOut,
     IdeaIn,
@@ -16,6 +14,8 @@ from apps.ideas.schemas import (
     IdeaSummaryOut,
     IdeaUpdatedOut,
 )
+from apps.ideas.search import MAX_QUERY_LENGTH
+from config.errors import DomainError
 
 router = Router()
 

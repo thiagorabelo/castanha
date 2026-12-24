@@ -1,7 +1,5 @@
 // Schemas of contracts/api.md.
 
-export type LoginProvider = 'KEYCLOAK' | 'GOOGLE';
-
 export interface PublicConfig {
   max_attachments: number;
   max_image_pdf_bytes: number;
@@ -11,7 +9,6 @@ export interface PublicConfig {
   email_retention_days: number;
   access_refusal_retention_days: number;
   ai_provider_notice: string;
-  login_provider: LoginProvider;
 }
 
 export interface Me {

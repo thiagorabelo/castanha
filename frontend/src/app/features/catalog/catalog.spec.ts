@@ -4,16 +4,18 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { ideaSummary, textOf } from '../../../testing/ideas';
-import { httpProviders } from '../../../testing/session';
-import { IdeaSummary } from '../../core/api.types';
+import { httpProviders, person } from '../../../testing/session';
+import { IdeaSummary, Me } from '../../core/api.types';
+import { SessionService } from '../../core/session';
 import { Catalog } from './catalog';
 
 /** The catalog keeps what was asked in the URL, so a link or a reload gives the same list. */
 describe('Catalog (US4)', () => {
-  async function open(url: string) {
+  async function open(url: string, me: Me = person()) {
     TestBed.configureTestingModule({
-      providers: [...httpProviders, provideRouter([{ path: '', component: Catalog }])],
+      providers: [...httpProviders, provideRouter([{ path: 'ideias', component: Catalog }])],
     });
+    TestBed.inject(SessionService).me.set(me);
     const harness = await RouterTestingHarness.create();
     const done = harness.navigateByUrl(url, Catalog);
     return { harness, done };
@@ -29,17 +31,25 @@ describe('Catalog (US4)', () => {
     for (const key of pending.request.params.keys()) {
       query[key] = pending.request.params.get(key)!;
     }
-    return { query, answer: (items: IdeaSummary[], count = items.length) => pending.flush({ items, count }) };
+    return {
+      query,
+      answer: (items: IdeaSummary[], count = items.length) => pending.flush({ items, count }),
+    };
   }
 
-  async function render(url: string, items: IdeaSummary[], count = items.length) {
-    const { harness, done } = await open(url);
+  async function render(url: string, items: IdeaSummary[], count = items.length, me?: Me) {
+    const { harness, done } = await open(url, me);
     const pending = await request();
     pending.answer(items, count);
     const component = await done;
     harness.detectChanges();
     await vi.waitFor(() => expect(textOf(harness.routeNativeElement!)).not.toContain('Carregando'));
-    return { harness, component, page: harness.routeNativeElement as HTMLElement, query: pending.query };
+    return {
+      harness,
+      component,
+      page: harness.routeNativeElement as HTMLElement,
+      query: pending.query,
+    };
   }
 
   const field = (page: HTMLElement, name: string) =>
@@ -48,7 +58,7 @@ describe('Catalog (US4)', () => {
     )!;
 
   it('asks for the newest ideas, without filters, when the URL has none', async () => {
-    const { query } = await render('/', [ideaSummary({ status: 'IN_REVIEW' })]);
+    const { query } = await render('/ideias', [ideaSummary({ status: 'IN_REVIEW' })]);
     expect(query['q'] ?? '').toBe('');
     expect(query['status'] ?? '').toBe('');
     expect(query['sort'] ?? 'published').toBe('published');
@@ -57,7 +67,10 @@ describe('Catalog (US4)', () => {
   });
 
   it('reads the search, the status and the order from the URL', async () => {
-    const { query, page } = await render('/?q=inova%C3%A7%C3%A3o&status=PRIORITIZED&sort=rating', []);
+    const { query, page } = await render(
+      '/ideias?q=inova%C3%A7%C3%A3o&status=PRIORITIZED&sort=rating',
+      [],
+    );
     expect(query).toMatchObject({ q: 'inovação', status: 'PRIORITIZED', sort: 'rating' });
     expect((field(page, 'Buscar') as HTMLInputElement).value).toBe('inovação');
     expect((field(page, 'Status') as HTMLSelectElement).value).toBe('PRIORITIZED');
@@ -65,7 +78,7 @@ describe('Catalog (US4)', () => {
   });
 
   it('puts the search in the URL when the form is sent', async () => {
-    const { harness, page } = await render('/', []);
+    const { harness, page } = await render('/ideias', []);
     const input = field(page, 'Buscar') as HTMLInputElement;
     input.value = '  filas  ';
     input.dispatchEvent(new Event('input'));
@@ -76,7 +89,7 @@ describe('Catalog (US4)', () => {
   });
 
   it('puts the filter and the order in the URL as soon as they are chosen', async () => {
-    const { harness, page } = await render('/?q=filas', []);
+    const { harness, page } = await render('/ideias?q=filas', []);
     const status = field(page, 'Status') as HTMLSelectElement;
     status.value = 'PRIORITIZED';
     status.dispatchEvent(new Event('change'));
@@ -87,7 +100,7 @@ describe('Catalog (US4)', () => {
   });
 
   it('offers every status of the catalog but not the draft', async () => {
-    const { page } = await render('/', []);
+    const { page } = await render('/ideias', []);
     const options = [...(field(page, 'Status') as HTMLSelectElement).options].map((o) => o.value);
     expect(options).toEqual([
       '',
@@ -102,7 +115,7 @@ describe('Catalog (US4)', () => {
   });
 
   it('says when nothing was found and keeps the search to be changed', async () => {
-    const { page } = await render('/?q=de', []);
+    const { page } = await render('/ideias?q=de', []);
     expect(textOf(page)).toContain('Nenhuma ideia encontrada');
     expect(page.querySelector('[role=status]')).not.toBeNull();
     expect((field(page, 'Buscar') as HTMLInputElement).value).toBe('de');
@@ -110,16 +123,22 @@ describe('Catalog (US4)', () => {
   });
 
   it('says when there is nothing published yet, apart from not finding', async () => {
-    const { page } = await render('/', []);
+    const { page } = await render('/ideias', []);
     expect(textOf(page)).toContain('Nenhuma ideia foi publicada ainda');
   });
 
   it('shows "sem avaliações" for an idea without votes, and the average of the others', async () => {
     const items = [
       ideaSummary({ id: 'a', title: 'Sem votos', status: 'IN_REVIEW', average: null }),
-      ideaSummary({ id: 'b', title: 'Com votos', status: 'IN_REVIEW', average: 4.3, vote_count: 3 }),
+      ideaSummary({
+        id: 'b',
+        title: 'Com votos',
+        status: 'IN_REVIEW',
+        average: 4.3,
+        vote_count: 3,
+      }),
     ];
-    const { page } = await render('/', items);
+    const { page } = await render('/ideias', items);
     const [without, withVotes] = [...page.querySelectorAll<HTMLElement>('li')];
     expect(textOf(without)).toContain('Sem avaliações');
     expect(textOf(without)).not.toMatch(/0,0|null/);
@@ -129,13 +148,15 @@ describe('Catalog (US4)', () => {
   });
 
   it('counts the results for who cannot see the list', async () => {
-    const { page } = await render('/?q=filas', [ideaSummary({ status: 'IN_REVIEW' })], 1);
+    const { page } = await render('/ideias?q=filas', [ideaSummary({ status: 'IN_REVIEW' })], 1);
     expect(textOf(page.querySelector('[role=status]')!)).toMatch(/1 ideia encontrada/);
   });
 
   it('pages through the results and keeps the filters in the links', async () => {
-    const items = Array.from({ length: 20 }, (_, n) => ideaSummary({ id: `i${n}`, status: 'IN_REVIEW' }));
-    const { page, query } = await render('/?q=filas&pagina=2', items, 45);
+    const items = Array.from({ length: 20 }, (_, n) =>
+      ideaSummary({ id: `i${n}`, status: 'IN_REVIEW' }),
+    );
+    const { page, query } = await render('/ideias?q=filas&pagina=2', items, 45);
     expect(query['offset']).toBe('20');
     expect(textOf(page)).toMatch(/21 a 40 de 45/);
     const previous = [...page.querySelectorAll('a')].find((a) => textOf(a).includes('Anterior'))!;
@@ -146,24 +167,65 @@ describe('Catalog (US4)', () => {
   });
 
   it('has no previous page on the first one and no next on the last', async () => {
-    const first = await render('/', [ideaSummary({ status: 'IN_REVIEW' })], 21);
+    const first = await render('/ideias', [ideaSummary({ status: 'IN_REVIEW' })], 21);
     expect(textOf(first.page)).not.toContain('Anterior');
     expect(textOf(first.page)).toContain('Próxima');
   });
 
   it('ignores an invalid page, status or order in the URL', async () => {
-    const { query } = await render('/?pagina=-3&status=DRAFT&sort=hack', []);
+    const { query } = await render('/ideias?pagina=-3&status=DRAFT&sort=hack', []);
     expect(query['offset'] ?? '0').toBe('0');
     expect(query['status'] ?? '').toBe('');
     expect(query['sort'] ?? 'published').toBe('published');
   });
 
+  describe('hidden ideas (FR-050, FR-075)', () => {
+    const LAB = person({ is_lab: true });
+    const NAME = 'Mostrar também as ocultadas';
+    const hidden = ideaSummary({ title: 'Oculta', status: 'IN_REVIEW', is_hidden: true });
+
+    it('offers them to the Laboratório, not included at first', async () => {
+      const { page, query } = await render('/ideias', [], 0, LAB);
+      expect((field(page, NAME) as HTMLInputElement).checked).toBe(false);
+      expect(query).not.toHaveProperty('include_hidden');
+    });
+
+    it('includes them when chosen, and keeps the choice and the search in the URL', async () => {
+      const { harness, page } = await render('/ideias?q=filas', [], 0, LAB);
+      (field(page, NAME) as HTMLInputElement).click();
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('ocultadas=1'));
+      expect(TestBed.inject(Router).url).toContain('q=filas');
+      const pending = await request();
+      expect(pending.query['include_hidden']).toBe('true');
+      pending.answer([hidden]);
+      await vi.waitFor(() => {
+        harness.detectChanges();
+        expect(textOf(page)).toContain('Ocultada pela moderação');
+      });
+    });
+
+    it('stops including them when unchecked', async () => {
+      const { page, query } = await render('/ideias?ocultadas=1', [hidden], 1, LAB);
+      expect(query['include_hidden']).toBe('true');
+      const option = field(page, NAME) as HTMLInputElement;
+      expect(option.checked).toBe(true);
+      option.click();
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/ideias'));
+      expect((await request()).query).not.toHaveProperty('include_hidden');
+    });
+
+    it('is not offered to anyone else, and the address changes nothing', async () => {
+      const manager = person({ is_management: true });
+      const { page, query } = await render('/ideias?ocultadas=1', [], 0, manager);
+      expect(field(page, NAME)).toBeUndefined();
+      expect(query).not.toHaveProperty('include_hidden');
+    });
+  });
+
   it('explains a failure', async () => {
-    const { harness, done } = await open('/');
+    const { harness, done } = await open('/ideias');
     const backend = TestBed.inject(HttpTestingController);
-    const pending = await vi.waitFor(() =>
-      backend.expectOne((req) => req.url === '/api/v1/ideas'),
-    );
+    const pending = await vi.waitFor(() => backend.expectOne((req) => req.url === '/api/v1/ideas'));
     pending.flush({}, { status: 500, statusText: '' });
     await done;
     await vi.waitFor(() => {

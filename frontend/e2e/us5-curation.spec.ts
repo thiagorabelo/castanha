@@ -143,6 +143,17 @@ test('the Laboratório closes, reverts and moderates, with confirmation @a11y', 
   expect((await refused.json()).code).toBe('idea_hidden');
   expect((await other.request.get(`/api/v1/ideas/${id}`)).status()).toBe(404);
 
+  // The Laboratório finds it again in the catalog, where nobody else sees the option (FR-050).
+  await other.goto('/ideias');
+  await expect(other.getByRole('searchbox', { name: 'Buscar' })).toBeVisible();
+  await expect(other.getByLabel('Mostrar também as ocultadas')).toHaveCount(0);
+  await lab.goto(`/ideias?q=${encodeURIComponent(title)}`);
+  await expect(main).toContainText('Nenhuma ideia encontrada');
+  await lab.getByLabel('Mostrar também as ocultadas').check();
+  await expect(main).toContainText('Ocultada pela moderação');
+  await expectNoA11yViolations(lab);
+  await lab.getByRole('link', { name: title }).click();
+
   await lab.getByRole('button', { name: 'Restaurar a ideia' }).click();
   await lab.getByRole('dialog').getByRole('button', { name: 'Restaurar' }).click();
   await expect(lab.getByRole('button', { name: 'Encerrar a avaliação' })).toBeVisible();
@@ -157,7 +168,7 @@ test('the Laboratório grants Management and cannot remove its last member @a11y
   browser,
 }) => {
   // gestor1 must have signed in once to be found (research R2).
-  const manager = await as(browser, 'gestor1', '/');
+  const manager = await as(browser, 'gestor1', '/ideias');
   await manager.context().close();
 
   await signIn(page, 'lab1', '/perfis');

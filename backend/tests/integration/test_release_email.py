@@ -8,7 +8,7 @@ from apps.accounts.models import RoleGrant, User
 from apps.community.models import Vote
 from apps.ideas.models import Idea, IdeaStatus
 from apps.notifications.models import Notification
-from tests.conftest import logged_in
+from tests.conftest import logged_in, sessions_of
 from tests.factories import CommentFactory, IdeaFactory, UserFactory, VoteFactory
 from tests.support.admin import bulk
 
@@ -151,3 +151,13 @@ def test_only_who_enters_the_panel(role):
     person.refresh_from_db()
     assert person.is_active
     assert person.email.endswith("@tre-pi.example")
+
+
+def test_ends_the_sessions_of_the_person_only(emergency_client):
+    """T200, FR-111: the sessions, with the ID token they keep, go at once."""
+    person, other = UserFactory(), UserFactory()
+    logged_in(person), logged_in(other)
+    assert release(emergency_client, person).status_code == 302
+    assert sessions_of(person) == set()
+    assert len(sessions_of(other)) == 1
+    assert len(sessions_of(emergency_client.user)) == 1

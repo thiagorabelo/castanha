@@ -1,6 +1,6 @@
 # Quickstart e Roteiro de Validação — MVP
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-21
 
 Este guia mostra como subir o ambiente e verificar, de ponta a ponta, que o MVP atende à spec.
 Os detalhes de API e dados estão em [contracts/api.md](./contracts/api.md) e
@@ -14,8 +14,9 @@ Os detalhes de API e dados estão em [contracts/api.md](./contracts/api.md) e
   Compose e para o `ai-stub`. Para usar o LiteLLM real, ajuste `LITELLM_BASE_URL`,
   `LITELLM_API_KEY` e `AI_MODEL`. `AGNO_TELEMETRY=false` já vem no `.env.example` e não deve ser removida.
   Não defina `OPENAI_API_KEY`: a IA só é acessada pelo LiteLLM (research R4).
-- O login já vem com `OIDC_PROVIDER=keycloak` e `OIDC_ALLOWED_DOMAINS=tre-pi.example`, um domínio
-  fictício, só para desenvolvimento e testes (research R2).
+- O login usa o Keycloak do Compose (o único provedor aceito, ADR 0007), com
+  `OIDC_ALLOWED_DOMAINS=tre-pi.example`, um domínio fictício, só para desenvolvimento e testes
+  (research R2).
 
 ## Subir o ambiente
 
@@ -139,6 +140,8 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 
 7. Oculte uma ideia e tente mudar o status: a mudança é recusada até restaurá-la (FR-071). O link
    direto de um anexo dela devolve 404 a `servidor2` e funciona para o autor e `lab1` (FR-014).
+8. Como `lab1`, marque "Mostrar também as ocultadas" no catálogo: a ideia oculta aparece, com a indicação.
+   Abra-a e restaure-a. `servidor2` não vê a opção (FR-050, FR-075).
 
 ### 6. Painel da Gestão (US6)
 
@@ -187,7 +190,7 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 
 ### 9. Painel de emergência (FR-007)
 
-1. Sem sessão, abra `/admin/`: vai para o login do provedor ativo (aqui, o Keycloak), sem formulário de senha.
+1. Sem sessão, abra `/admin/`: vai para o login do Keycloak, sem formulário de senha.
 2. Como `servidor1`, `lab1` e `gestor1`, abra `/admin/`: 403.
 3. Como `ti1`, abra uma ideia "Em avaliação": o autor aparece. Na página da mesma ideia no
    catálogo, `ti1` **não** vê o autor.
@@ -203,8 +206,9 @@ correspondentes ficam em `frontend/e2e/` (Playwright) e `backend/tests/`.
 7. Retire `ti1@tre-pi.example` de `EMERGENCY_ADMIN_USERS` e recrie o contêiner `backend`: a próxima ação recebe
    403. Ao final, recoloque `ti1@tre-pi.example`, recrie o `backend` e, como `ti1`, reative `servidor2`:
    o §11 usa os dois.
-8. Como `ti1`, clique em "Sair" no painel: a tela `/saida` aparece, com o mesmo aviso do catálogo
-   (FR-009).
+8. Como `ti1`, clique em "Sair" no painel: a tela `/sair` aparece, com o mesmo aviso do catálogo.
+   "Cancelar" volta ao painel, ainda com a sessão aberta. "Confirmar" leva à página inicial, com
+   "Você saiu" (FR-009).
 
 ### 10. IA real, antes de ligá-la em produção (manual)
 
@@ -249,19 +253,50 @@ Com o Keycloak do Compose:
    o mesmo e-mail. Ao entrar, ele é orientado a procurar a TI. O cadastro original continua igual, e
    não há um segundo usuário. Depois, como `ti1`, use "Liberar e-mail" no cadastro antigo: `servidor2`
    entra como usuário novo, e o cadastro antigo continua com nome, ideias e votos, mas desativado (FR-110).
-4. Clique em "Sair": a tela avisa que a conta institucional continua aberta. Ao clicar em "Entrar", o
-   acesso volta sem pedir senha, como avisado.
+4. Saída e página inicial:
+   - Sem sessão, abra `/`: a página inicial aparece, sem iniciar o login. "Entrar" leva ao Keycloak e,
+     depois, a `/ideias`.
+   - Em `/minhas-ideias`, clique em "Sair": a tela `/sair` avisa que a saída encerra também a conta
+     institucional e as sessões em outros sistemas. "Cancelar" volta a `/minhas-ideias`, ainda com a
+     sessão aberta.
+   - Clique em "Sair" e em "Confirmar": a página inicial mostra "Você saiu", sem nenhuma tela do
+     Keycloak no caminho. "Entrar" agora **pede a senha**.
+   - Entre de novo, espere mais de 10 minutos (o ID token vence) e saia: o resultado é o mesmo.
+   - Entre de novo, apague só o cookie `sessionid` de `localhost:8080`, para simular a sessão expirada,
+     abra `/sair` e confirme: o Keycloak mostra a confirmação dele e, depois dela, volta à página
+     inicial, com "Você saiu".
+   - Repita a saída em `/sair` já sem nenhuma sessão: volta direto à página inicial.
 5. Deixe `OIDC_ALLOWED_DOMAINS` vazio e recrie o `backend`: ele não inicia, e o log diz qual variável
-   falta. Repita com `OIDC_PROVIDER` vazio. Ao final, restaure os valores e recrie o `backend`.
-6. `docker compose run --rm backend pytest -k oidc` passa, com as regras dos dois provedores.
+   falta. Repita com `OIDC_ISSUER` e com
+   `OIDC_OP_END_SESSION_ENDPOINT` vazios. Ao final, restaure os valores e recrie o `backend`.
+6. `docker compose run --rm backend pytest -k oidc` passa, com as regras de login.
+7. Abra `/privacidade`, a página inicial e a tela `/sair`: todas citam o login único do TRE-PI, e
+   nenhuma cita o Google. A página de privacidade informa que o login envia também o CPF, o vínculo
+   com o TRE e outros dados do perfil, guardados só enquanto a sessão estiver aberta, e que as trocas de e-mail são registradas só
+   com a pessoa e a data e hora (FR-100).
+8. Padrão do Keycloak do TRE-PI (FR-102, FR-111, research R2):
+   - Entre como `servidor1`. Em `/admin/`, como `ti1`, o cadastro de `servidor1` não mostra CPF nem
+     vínculo, e não há como ver sessões. No banco, a linha da sessão de `servidor1` tem o ID token,
+     com `cpf` e `vinculoTre`; os logs do `backend` não têm o CPF fictício.
+   - Como `servidor1`, troque o próprio e-mail na conta do Keycloak
+     (`http://localhost:8180/realms/TRE-PI/account`) por `servidor1b@tre-pi.example`, saia e entre de
+     novo: o cadastro passa a ter o novo e-mail, e `/admin/` mostra uma troca de e-mail de
+     `servidor1`, só com a data e hora. Tente o e-mail de `servidor2`: o Keycloak recusa. Ao final,
+     volte ao e-mail original.
+   - Com `servidor1` com a sessão aberta, desative-o em `/admin/`: a linha da sessão some do banco na
+     hora, e o próximo pedido dele é recusado. Reative-o ao final.
+   - Em "Esqueci a senha" no Keycloak, o e-mail de troca de senha chega ao Mailpit.
 
-**Google real (manual, em homologação)**: use `OIDC_PROVIDER=google`, o domínio real em
-`OIDC_ALLOWED_DOMAINS` e as credenciais do cliente OAuth "Interno" do TRE. Comece com o banco sem
-usuários, porque os cadastrados pelo Keycloak seriam recusados (FR-108).
+**Keycloak de produção (manual, em homologação)**: aponte `OIDC_ISSUER` e `OIDC_OP_*` para o realm
+TRE-PI real, use o domínio real em `OIDC_ALLOWED_DOMAINS` e as credenciais do cliente do catálogo
+nesse realm.
 
-1. Uma conta institucional entra, com nome e e-mail corretos.
-2. Um Gmail pessoal é barrado pelo próprio Google. A tentativa **não** aparece em `/admin/`, como
-   esperado (research R2).
+1. Uma conta institucional entra, com nome, login e e-mail corretos.
+2. Uma conta do realm com e-mail de fora dos domínios, se houver, é recusada e aparece em `/admin/`.
 3. As pessoas em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS`, citadas por e-mail, recebem seus
    acessos.
-4. Sair encerra só o catálogo; o Gmail continua aberto.
+4. Decodifique o ID token guardado na sessão de teste: ele tem `cpf` e `vinculoTre`, como no realm
+   local, e nenhuma tela do Castanha os mostra (FR-111). A edição do próprio e-mail é risco aceito
+   (ADR 0009); não há o que confirmar.
+5. O cliente tem `{APP_BASE_URL}/?saiu=1` como endereço de volta da saída, exatamente assim. "Sair" e
+   "Confirmar" levam à página inicial, sem tela do Keycloak, e a entrada seguinte pede senha.

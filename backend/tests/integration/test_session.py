@@ -1,9 +1,11 @@
 """Session lifetime, logout, refusals and API conventions (T012)."""
 
 from datetime import timedelta
+from urllib.parse import parse_qsl
 
 import pytest
 import requests
+from django.contrib.sessions.models import Session
 from django.test import Client
 from django.utils import timezone
 
@@ -86,17 +88,70 @@ def test_roles_are_read_on_every_request(user_client):
 # --- logout ---------------------------------------------------------------------------------
 
 
-def test_logout_closes_only_the_catalog_session(client, keycloak):
+def logout_request(response):
+    """The parameters sent to the end_session_endpoint of the Keycloak."""
+    assert response.status_code == 302
+    address, _, query = response["Location"].partition("?")
+    assert address == "https://sso.test/logout"
+    return dict(parse_qsl(query, strict_parsing=True))
+
+
+WITHOUT_HINT = {
+    "client_id": "castanha",
+    "post_logout_redirect_uri": "http://localhost:8080/?saiu=1",
+}
+
+
+def test_logout_closes_the_session_here_and_in_the_keycloak(client, keycloak):
     keycloak.login(client)
     calls = len(keycloak.calls)
+    key = client.session.session_key
     response = client.post("/oidc/logout/")
-    assert response.status_code == 302 and response["Location"] == "/saida"
+    assert logout_request(response) == WITHOUT_HINT | {"id_token_hint": keycloak.last_id_token}
     assert client.get("/api/v1/me").status_code == 401
-    assert len(keycloak.calls) == calls
+    assert not Session.objects.filter(pk=key).exists()  # the ID token goes with it
+    assert len(keycloak.calls) == calls  # the browser goes there, not the server
 
 
-def test_logout_without_session_also_leads_to_the_exit_page(client):
-    assert client.post("/oidc/logout/")["Location"] == "/saida"
+def test_logout_uses_the_id_token_of_whoever_signed_in_last(client, keycloak):
+    keycloak.login(client)
+    keycloak.login(client, sub="sub-joao", email="joao@tre-pi.example", preferred_username="joao")
+    token = keycloak.last_id_token
+    assert logout_request(client.post("/oidc/logout/"))["id_token_hint"] == token
+
+
+def test_a_refused_login_keeps_the_id_token_of_the_open_session(client, keycloak):
+    keycloak.login(client)
+    token = keycloak.last_id_token
+    keycloak.login(client, sub="sub-fora", email="x@fora.example")
+    assert logout_request(client.post("/oidc/logout/"))["id_token_hint"] == token
+
+
+def test_logout_of_a_deactivated_person_also_closes_the_keycloak(client, keycloak):
+    keycloak.login(client)
+    User.objects.update(is_active=False)
+    token = keycloak.last_id_token
+    assert logout_request(client.post("/oidc/logout/"))["id_token_hint"] == token
+
+
+def test_logout_without_session_still_goes_to_the_keycloak(client, keycloak):
+    assert logout_request(client.post("/oidc/logout/")) == WITHOUT_HINT
+
+
+def test_logout_after_the_session_expired_has_no_id_token(client, keycloak, travel):
+    keycloak.login(client)
+    travel(hours=8.1)
+    assert logout_request(client.post("/oidc/logout/")) == WITHOUT_HINT
+
+
+def test_the_id_token_reaches_neither_the_api_nor_the_logs(client, keycloak, caplog):
+    caplog.set_level("DEBUG")
+    response = keycloak.login(client)
+    token = keycloak.last_id_token
+    assert client.session["oidc_id_token"] == token
+    assert token not in str(response.serialize()) + client.get("/api/v1/me").content.decode()
+    client.post("/oidc/logout/")
+    assert token not in caplog.text
 
 
 def test_logout_refuses_get(user_client):
@@ -115,13 +170,9 @@ def test_logout_requires_csrf():
 # --- login request --------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("provider", "prompt"), [("keycloak", "login"), ("google", "select_account")]
-)
-def test_switch_account_prompt(client, request, provider, prompt):
-    fake = request.getfixturevalue(provider)
-    assert "prompt" not in fake.begin(client)
-    assert fake.begin(client, "/oidc/authenticate/?trocar_conta=1")["prompt"] == prompt
+def test_switch_account_asks_for_a_new_login(client, keycloak):
+    assert "prompt" not in keycloak.begin(client)
+    assert keycloak.begin(client, "/oidc/authenticate/?trocar_conta=1")["prompt"] == "login"
 
 
 def test_login_request_uses_the_public_address_and_pkce(client, keycloak):

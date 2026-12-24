@@ -70,6 +70,11 @@ novo um autor já revelado não restauraria o anonimato e só criaria uma falsa 
 ### V. Segurança e LGPD desde o Início
 
 - Coletar e armazenar apenas os dados pessoais estritamente necessários.
+  - Dados que o provedor de login institucional envia por padrão, que o sistema não pode recusar
+    sem fugir da configuração comum aos demais sistemas do tribunal, PODEM ser guardados somente
+    enquanto uma necessidade técnica exigir, e nunca DEVEM ser copiados para o cadastro, usados,
+    exibidos, enviados a outro serviço ou escritos em logs. A decisão DEVE ficar registrada em ADR,
+    com o impacto na proteção de dados, e a página de privacidade DEVE informá-la.
 - A IA DEVE receber apenas título, descrição e anexos da ideia. Dados do autor ou de outros
   servidores NUNCA DEVEM ser enviados a ela.
 - Anexos são tratados como conteúdo não confiável:
@@ -104,10 +109,10 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
   `pgsty/silo` como substituto do MinIO (https://silo.pgsty.com/) e `pgsty/mc` como cliente,
   ambas as imagens na tag `RELEASE.2026-12-16T00-00-00Z`.
 - **Frontend**: Angular (última versão LTS) e Tailwind CSS.
-- **Autenticação**: exclusivamente via OIDC com a conta institucional. Cada ambiente DEVE ter um
-  único provedor ativo, definido na configuração: Keycloak 24.0.4 (realm TRE-PI) ou Google
-  Workspace do TRE-PI, restrito aos domínios institucionais configurados. NÃO há cadastro local de
-  usuários.
+- **Autenticação**: exclusivamente via OIDC com a conta institucional, pelo Keycloak 24.0.4
+  (realm TRE-PI), o único provedor de login, restrito aos domínios institucionais configurados.
+  NÃO há cadastro local de usuários. Usar outro provedor exige emenda a esta constituição
+  (ADR 0007).
 - **IA**: acesso a modelos somente pela API interna do LiteLLM do TRE. NUNCA chamar provedores
   externos diretamente. O modelo usado DEVE ser configurável.
 - **Desenvolvimento e testes**: o ambiente local e a execução dos testes DEVEM usar Docker
@@ -147,4 +152,4 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
 - Planos e revisões DEVEM verificar a conformidade com estes princípios.
 - Qualquer complexidade extra DEVE ser justificada.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-18
+**Version**: 1.6.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-22

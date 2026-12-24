@@ -10,10 +10,10 @@ export async function fillKeycloak(page: Page, username: Username): Promise<void
   await page.locator('#kc-login').click();
 }
 
-export async function signIn(page: Page, username: Username, path = '/'): Promise<void> {
+export async function signIn(page: Page, username: Username, path = '/ideias'): Promise<void> {
   await page.goto(path);
   await fillKeycloak(page, username);
-  await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sair', exact: true })).toBeVisible();
 }
 
 /** Prepares data through the API as the person signed in on this page, with the CSRF header. */

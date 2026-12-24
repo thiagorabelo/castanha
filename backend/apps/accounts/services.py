@@ -4,8 +4,11 @@ Every operation locks the rows of the Laboratório members first, always in the 
 removals at the same time cannot leave the Laboratório without an active member.
 """
 
+from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.http import Http404
+from django.utils import timezone
 
 from apps.accounts.models import RoleGrant, User
 from config.errors import DomainError
@@ -134,6 +137,20 @@ def leaves_lab_without_active_member(users):
     return bool(active) and active <= {user.pk for user in users}
 
 
+def end_sessions(user):
+    """Deletes the open sessions of `user` at once, with the ID token each keeps (FR-111).
+
+    Sessions do not point to their user, so the ones still valid are decoded one by one: with
+    about 2,000 people and sessions of 8 hours, the scan is small (research R2).
+    """
+    mine = [
+        session.pk
+        for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator()
+        if session.get_decoded().get(SESSION_KEY) == str(user.pk)
+    ]
+    Session.objects.filter(pk__in=mine).delete()
+
+
 def neutral_identity(user):
     """Values that identify nobody, unique because they come from the id (research R14)."""
     return {
@@ -164,6 +181,7 @@ def erase_personal_data(actor, subject):
     # One by one, so each attachment's file leaves the storage after the commit (FR-021).
     for draft in Idea.objects.filter(author=subject, status=IdeaStatus.DRAFT):
         draft.delete()
+    end_sessions(subject)
     return subject
 
 
@@ -182,4 +200,5 @@ def release_email(subject):
     subject.is_active = False
     subject.save(update_fields=["username", "email", "is_active"])
     Notification.objects.filter(recipient=subject).exclude(status=Notification.Status.SENT).delete()
+    end_sessions(subject)
     return subject

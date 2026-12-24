@@ -29,7 +29,7 @@ describe('Roles', () => {
         ...httpProviders,
         provideRouter([
           { path: 'perfis', component: Roles },
-          { path: '', component: CatalogStub },
+          { path: 'ideias', component: CatalogStub },
         ]),
       ],
     });
@@ -161,7 +161,7 @@ describe('Roles', () => {
       statusText: 'No Content',
     });
     (await nextRequest('GET', '/me')).flush({ ...ME, is_lab: false });
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/'));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/ideias'));
     expect(TestBed.inject(SessionService).me()!.is_lab).toBe(false);
   });
 });

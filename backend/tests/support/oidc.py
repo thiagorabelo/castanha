@@ -1,4 +1,4 @@
-"""A fake OpenID provider: real RS256 signatures, simulated HTTP (research R10)."""
+"""A fake Keycloak: real RS256 signatures, simulated HTTP (research R10)."""
 
 import json
 import time
@@ -11,20 +11,19 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from tests.support.settings import load_settings
 
-GOOGLE_ENV = {
-    "OIDC_PROVIDER": "google",
+KEYCLOAK_ENV = {
     "OIDC_ALLOWED_DOMAINS": "tre-pi.example",
     "OIDC_RP_CLIENT_ID": "castanha",
     "OIDC_RP_CLIENT_SECRET": "test-secret",
-}
-KEYCLOAK_ENV = {
-    **GOOGLE_ENV,
-    "OIDC_PROVIDER": "keycloak",
     "OIDC_ISSUER": "https://sso.test/realms/TRE-PI",
     "OIDC_OP_AUTHORIZATION_ENDPOINT": "https://sso.test/auth",
     "OIDC_OP_TOKEN_ENDPOINT": "https://sso.test/token",
     "OIDC_OP_JWKS_ENDPOINT": "https://sso.test/certs",
+    "OIDC_OP_END_SESSION_ENDPOINT": "https://sso.test/logout",
 }
+# Fictitious: wrong check digit, unlike every CPF in infra/keycloak (research R2).
+FAKE_CPF = "98765432101"
+FAKE_VINCULO = "Vínculo fictício de teste"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -39,14 +38,12 @@ def _response(status, body):
 class FakeProvider:
     """Answers the token and JWKS endpoints; `login()` walks through the whole flow."""
 
-    def __init__(self, settings, monkeypatch, provider):
-        self.provider = provider
-        env = GOOGLE_ENV if provider == "google" else KEYCLOAK_ENV
-        for name, value in load_settings(**env).items():
+    def __init__(self, settings, monkeypatch):
+        for name, value in load_settings(**KEYCLOAK_ENV).items():
             if name.startswith("OIDC_"):
                 setattr(settings, name, value)
-        self.client_id = env["OIDC_RP_CLIENT_ID"]
-        self.issuer = env.get("OIDC_ISSUER", "https://accounts.google.com")
+        self.client_id = KEYCLOAK_ENV["OIDC_RP_CLIENT_ID"]
+        self.issuer = KEYCLOAK_ENV["OIDC_ISSUER"]
         self.token_error = None
         self.jwks_error = None
         self.tokens = {}
@@ -80,11 +77,11 @@ class FakeProvider:
             "sub": "sub-maria",
             "email": "maria.silva@tre-pi.example",
             "name": "Maria da Silva",
+            "preferred_username": "maria.silva",
+            # Sent by the production realm in the `profile` scope; never used (FR-111).
+            "cpf": FAKE_CPF,
+            "vinculoTre": FAKE_VINCULO,
         }
-        if self.provider == "google":
-            claims |= {"hd": "tre-pi.example", "email_verified": True}
-        else:
-            claims |= {"preferred_username": "maria.silva"}
         claims |= overrides
         return {key: value for key, value in claims.items() if value is not None}
 
@@ -102,3 +99,7 @@ class FakeProvider:
 
     def login(self, client, *, key=KEY, **overrides):
         return self.callback(client, self.begin(client), key=key, **overrides)
+
+    @property
+    def last_id_token(self):
+        return list(self.tokens.values())[-1]

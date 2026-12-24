@@ -143,10 +143,10 @@ describe('core', () => {
     const notice = page.querySelector('[role=alert]')!;
     expect(notice.textContent).toContain('Sua sessão terminou');
     expect(notice.textContent).toContain('O que você escreveu continua nesta página');
-    expect(notice.textContent).toContain('continua aberta neste navegador');
+    expect(notice.textContent).toContain('pode continuar aberta neste navegador');
     expect(notice.textContent).toContain('computador compartilhado');
-    const login = notice.querySelector('a')!;
-    expect(login.getAttribute('href')).toBe('/oidc/authenticate/');
+    expect(notice.querySelector('a[href="/sair"]')?.textContent).toContain('Sair');
+    const login = notice.querySelector<HTMLAnchorElement>('a[href="/oidc/authenticate/"]')!;
     expect(login.target).toBe('_blank');
     expect(open).not.toHaveBeenCalled();
     expect(stored).not.toHaveBeenCalled();

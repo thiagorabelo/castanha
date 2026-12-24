@@ -217,7 +217,7 @@ export class Roles implements OnInit {
       if (action === 'revoke' && role === 'lab' && person.id === this.session.me()?.id) {
         // Without the role, this page is no longer for this person.
         await this.session.refresh();
-        await this.router.navigateByUrl('/');
+        await this.router.navigateByUrl('/ideias');
         return;
       }
       await this.loadMembers();

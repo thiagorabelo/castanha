@@ -1,6 +1,7 @@
 import contextlib
 
 import pytest
+from django.contrib.sessions.models import Session
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.test import Client
@@ -63,12 +64,7 @@ def attach(storage):
 
 @pytest.fixture
 def keycloak(settings, monkeypatch):
-    return FakeProvider(settings, monkeypatch, "keycloak")
-
-
-@pytest.fixture
-def google(settings, monkeypatch):
-    return FakeProvider(settings, monkeypatch, "google")
+    return FakeProvider(settings, monkeypatch)
 
 
 def logged_in(user):
@@ -76,6 +72,15 @@ def logged_in(user):
     client.force_login(user)
     client.user = user
     return client
+
+
+def sessions_of(user):
+    """Keys of the stored sessions signed in as `user`."""
+    return {
+        session.session_key
+        for session in Session.objects.all()
+        if session.get_decoded().get("_auth_user_id") == str(user.pk)
+    }
 
 
 @pytest.fixture

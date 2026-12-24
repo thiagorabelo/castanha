@@ -34,7 +34,6 @@ def get_config(request):
         "email_retention_days": settings.EMAIL_RETENTION_DAYS,
         "access_refusal_retention_days": settings.ACCESS_REFUSAL_RETENTION_DAYS,
         "ai_provider_notice": settings.AI_PROVIDER_NOTICE,
-        "login_provider": settings.OIDC_PROVIDER.upper(),
     }
 
 

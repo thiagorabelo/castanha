@@ -1,6 +1,6 @@
 # Contrato da API HTTP — v1
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-21
 
 A API é implementada com Django Ninja em `/api/v1`, com JSON em UTF-8. O OpenAPI gerado pelo
 Ninja (`/api/v1/openapi.json`) é a fonte executável deste contrato, e os testes de contrato
@@ -9,7 +9,7 @@ comparam os dois.
 ## Convenções
 
 - **Autenticação**: sessão Django obtida pelo fluxo OIDC (`/oidc/authenticate/` →
-  provedor ativo → `/oidc/callback/`; `/oidc/logout/`). Ver "Login e saída". Todas as rotas `/api/v1/*` exigem sessão,
+  Keycloak do TRE-PI → `/oidc/callback/`; `/oidc/logout/`). Ver "Login e saída". Todas as rotas `/api/v1/*` exigem sessão,
   exceto `GET /api/v1/config`. Métodos de escrita exigem o cabeçalho `X-CSRFToken`.
 - **Erros**: `{"code": "<slug>", "message": "<texto pt-BR>"}`.
   - `401` sem sessão, sessão expirada ou usuário desativado (FR-009).
@@ -69,7 +69,7 @@ e `"AUTHOR"` só chega ao próprio autor. Ele segue a ordem de research R12.
 
 | Método e rota | Quem | Descrição |
 |---------------|------|-----------|
-| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, access_refusal_retention_days, ai_provider_notice, login_provider: "KEYCLOAK"\|"GOOGLE"}`. `privacy_contact`, os dois prazos e `ai_provider_notice` alimentam a página de privacidade (FR-100, FR-102). `login_provider` define o texto do botão de entrada e do aviso de saída e a informação sobre o serviço de login na página de privacidade (FR-009, FR-100, FR-108). |
+| `GET /config` | público | Limites de anexos e tipos aceitos (FR-013): `{max_attachments, max_image_pdf_bytes, max_video_bytes, accepted_types[], privacy_contact, email_retention_days, access_refusal_retention_days, ai_provider_notice}`. `privacy_contact`, os dois prazos e `ai_provider_notice` alimentam a página de privacidade (FR-100, FR-102). Não há campo sobre o serviço de login: ele é sempre o Keycloak do TRE-PI, e os textos de entrada, saída e privacidade são fixos no frontend (FR-108, ADR 0007; o campo `login_provider` foi removido). |
 | `GET /me` | autenticado | `UserOut` do usuário atual |
 
 ### Login e saída (fora da API)
@@ -78,19 +78,27 @@ Rotas do Django, fora do OpenAPI (FR-001, FR-009, FR-107 a FR-110, research R2).
 
 | Método e rota | Comportamento |
 |---------------|---------------|
-| `GET /oidc/authenticate/` | Redireciona ao provedor ativo. Com `?trocar_conta=1`, pede para escolher a conta ou entrar de novo. |
-| `GET /oidc/callback/` | Sucesso: abre a sessão e redireciona à aplicação. Recusa: nenhuma sessão é aberta, e redireciona a `/acesso-recusado?motivo=dominio\|cadastro\|desativado\|falha`. |
-| `POST /oidc/logout/` | Exige CSRF. Encerra só a sessão do catálogo e redireciona a `/saida`. `GET` responde `405`. |
+| `GET /oidc/authenticate/` | Redireciona ao Keycloak do TRE-PI. Com `?trocar_conta=1`, pede para entrar de novo (`prompt=login`). |
+| `GET /oidc/callback/` | Sucesso: abre a sessão e redireciona ao endereço pedido em `next` ou, sem ele, a `/ideias`. Recusa: nenhuma sessão é aberta, e redireciona a `/acesso-recusado?motivo=dominio\|cadastro\|desativado\|falha`. |
+| `POST /oidc/logout/` | Exige CSRF. Encerra a sessão do catálogo e redireciona (`302`) ao `end_session_endpoint` do Keycloak, com `client_id`, `post_logout_redirect_uri={APP_BASE_URL}/?saiu=1` e, se a sessão ainda o tiver, `id_token_hint`. Sem sessão, redireciona do mesmo jeito, sem `id_token_hint`, e o Keycloak pode pedir confirmação. `GET` responde `405`. |
 
-`/acesso-recusado`, `/saida` e `/privacidade` são telas públicas da SPA e não iniciam o login
-sozinhas. Só `motivo=dominio` grava um `AccessRefusal`. O e-mail recusado nunca aparece no endereço
+Telas públicas da SPA, que não iniciam o login sozinhas:
+
+| Tela | Conteúdo |
+|------|----------|
+| `/` | Página inicial: apresentação e "Entrar" (com sessão, o botão leva a `/ideias`). Com `?saiu=1` e sem sessão, mostra "Você saiu". |
+| `/sair` | Aviso de que a saída encerra também a conta institucional e as sessões em outros sistemas. "Confirmar" envia `POST /oidc/logout/`; "Cancelar" volta à página anterior. |
+| `/acesso-recusado` | Motivo da recusa, conforme `motivo`. |
+| `/privacidade` | Página de privacidade (FR-100). |
+
+O catálogo fica em `/ideias` e exige sessão. O ID token nunca é entregue à SPA nem aparece na API. Só `motivo=dominio` grava um `AccessRefusal`. O e-mail recusado nunca aparece no endereço
 nem na API.
 
 ### Ideias (US1, US4)
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `GET /ideas` | autenticado | Catálogo (FR-050–053). Query: `q` (texto, máx. 200), `status` (um `IdeaStatus` ≠ DRAFT), `sort` = `rating` \| `published` (padrão `published`), `include_hidden` (só o Laboratório). Retorna `IdeaSummaryOut` paginado. Nunca inclui DRAFT. |
+| `GET /ideas` | autenticado | Catálogo (FR-050–053). Query: `q` (texto, máx. 200), `status` (um `IdeaStatus` ≠ DRAFT), `sort` = `rating` \| `published` (padrão `published`), `include_hidden` (só o Laboratório, `403` para os demais; inclui as ocultadas junto com as outras). Retorna `IdeaSummaryOut` paginado. Nunca inclui DRAFT. |
 | `POST /ideas` | autenticado | Cria um rascunho `{title, description}` → `201 IdeaDetailOut`. Não envia nada à IA (FR-011, FR-015). |
 | `GET /ideas/mine` | autenticado | Ideias do usuário em qualquer status, incluindo DRAFT e ocultas (FR-062). |
 | `GET /ideas/{id}` | conforme visibilidade | `IdeaDetailOut`. Rascunho: só o autor. Oculta: o autor e o Laboratório. |
@@ -173,7 +181,7 @@ Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais re
 |-------------|----------|
 | Sem sessão | redireciona ao login OIDC; não há formulário de senha |
 | Autenticado fora de `EMERGENCY_ADMIN_USERS`, inclusive Laboratório e Gestão | `403` |
-| "Sair" do painel (`POST /admin/logout/`) | encerra a sessão do catálogo e redireciona a `/saida` (FR-009) |
+| "Sair" do painel (`POST /admin/logout/`) | redireciona a `/sair`, sem encerrar a sessão; a saída segue o fluxo de "Login e saída" (FR-009) |
 | Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados, inclusive as recusas de acesso (`AccessRefusal`), que só aparecem aqui; cada alteração gera um `LogEntry` |
 
 ## Matriz de visibilidade do autor (🔒)

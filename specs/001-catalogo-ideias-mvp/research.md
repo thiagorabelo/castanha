@@ -88,38 +88,53 @@ acha o singular.
 
 ---
 
-## R2. Autenticação OIDC com provedor configurável (FR-001, FR-002, FR-009, FR-107 a FR-110)
+## R2. Autenticação OIDC com o Keycloak do TRE-PI (FR-001, FR-002, FR-009, FR-107 a FR-110)
 
-**Decisão**: o backend é um cliente OIDC *confidential* de **um único provedor por ambiente**,
-definido por `OIDC_PROVIDER=keycloak|google`, com **`mozilla-django-oidc`** (Authorization Code
-Flow). Depois do login, a sessão é do Django: cookie `HttpOnly`, `Secure`, `SameSite=Lax`, com
-proteção CSRF. O Angular é servido na mesma origem que a API e não manipula tokens. A API Ninja usa
-autenticação por sessão com CSRF.
+> Revisado em 2026-12-21 ([ADR 0007](../../docs/adr/0007-login-somente-keycloak.md)): o provedor
+> deixou de ser configurável. A versão anterior aceitava também o Google Workspace, escolhido por
+> `OIDC_PROVIDER=keycloak|google`; o Google saiu porque não permite encerrar a sessão da conta ao
+> sair do catálogo, o que a nova saída exige.
+>
+> Revisado de novo em 2026-12-21: "Sair" passa a encerrar também a sessão do Keycloak. Antes,
+> encerrava só a do Django, e a entrada seguinte não pedia senha, um problema em computador
+> compartilhado.
+>
+> Revisado em 2026-12-22 ([ADR 0009](../../docs/adr/0009-padrao-keycloak-tre-pi.md)), com a
+> configuração do Keycloak de produção levantada pelo Laboratório: o cliente segue o padrão do realm
+> e recebe CPF e vínculo no ID token (FR-111); o e-mail editável pela pessoa passou a risco aceito;
+> trocas de e-mail são registradas; o Keycloak local imita o de produção.
 
-### Configuração e diferenças entre os provedores
+**Decisão**: o backend é um cliente OIDC *confidential* do **Keycloak 24.0.4 (realm TRE-PI)**, o
+único provedor de login, com **`mozilla-django-oidc`** (Authorization Code Flow com PKCE). Depois do
+login, a sessão é do Django: cookie `HttpOnly`, `Secure`, `SameSite=Lax`, com proteção CSRF. O
+Angular é servido na mesma origem que a API e não manipula tokens. A API Ninja usa autenticação por
+sessão com CSRF.
 
-| | `keycloak` (24.0.4, realm TRE-PI) | `google` (Google Workspace do TRE-PI) |
-|---|---|---|
-| Endereços | `OIDC_ISSUER` e `OIDC_OP_*` (autorização, token, JWKS) | fixos no código; não são configuráveis |
-| Conta aceita | domínio do `email` em `OIDC_ALLOWED_DOMAINS` | `hd` **e** domínio do `email` em `OIDC_ALLOWED_DOMAINS`, com `email_verified=true` |
-| `username` | `preferred_username` | o próprio e-mail |
-| "Entrar com outra conta" | `prompt=login` | `prompt=select_account` |
+### Configuração
 
-- **Comum aos dois**: `OIDC_RP_CLIENT_ID`, `OIDC_RP_CLIENT_SECRET`, escopo `openid email profile`,
-  assinatura RS256 conferida pelo JWKS, e `iss` e `aud` conferidos.
-- **A aplicação não inicia** (`ImproperlyConfigured`) se `OIDC_PROVIDER` for ausente ou inválido, se
-  `OIDC_ALLOWED_DOMAINS` estiver vazio ou se faltar credencial ou endereço exigido. Assim, um
-  esquecimento não abre o sistema a qualquer conta.
-- **Endereços do Google fixos**: impedem combinar endereços do Google com as regras do Keycloak, o
-  que dispensaria a conferência de `hd`.
-- **Claims lidas do ID token já validado**, nos dois provedores (`get_userinfo` sobrescrito). O Google
-  documenta `hd` no ID token, e não no *userinfo*.
-- **Por que conferir `hd`**: uma conta Google pessoal pode usar um endereço de outro domínio. Só `hd`
-  comprova que a conta pertence à organização. O parâmetro `hd` do pedido de login é apenas uma
-  dica de tela e não serve de controle.
-- **`email_verified` no Keycloak** não é exigido, porque contas vindas do Active Directory podem
-  trazê-lo como falso. Em troca, o realm não pode permitir que a pessoa altere o próprio e-mail, já
-  que ele define os acessos de FR-006 e FR-007. Confirmar isso antes da implantação.
+| Item | Valor |
+|---|---|
+| Endereços | `OIDC_ISSUER` e `OIDC_OP_*` (autorização, token, JWKS) |
+| Endereço de saída (novo) | `OIDC_OP_END_SESSION_ENDPOINT`, o endereço público do Keycloak, porque é o navegador que o abre |
+| ID token na sessão (novo) | `OIDC_STORE_ID_TOKEN = True`, fixo no código |
+| Credenciais | `OIDC_RP_CLIENT_ID`, `OIDC_RP_CLIENT_SECRET` |
+| Conta aceita | domínio do `email` em `OIDC_ALLOWED_DOMAINS` |
+| `username` | `preferred_username` |
+| "Entrar com outra conta" | `prompt=login` |
+
+- Escopo `openid email profile`, assinatura RS256 conferida pelo JWKS, e `iss` e `aud` conferidos.
+- **A aplicação não inicia** (`ImproperlyConfigured`) se `OIDC_ALLOWED_DOMAINS` estiver vazio ou se
+  faltar credencial ou endereço. Assim, um esquecimento não abre o sistema a qualquer conta.
+- **Claims lidas do ID token já validado** (`get_userinfo` sobrescrito), sem chamada ao *userinfo*.
+- **`email_verified`** não é exigido, porque contas vindas do Active Directory podem trazê-lo como
+  falso (no realm de produção, "Verify email" está desligado).
+- **E-mail editável pela pessoa** (risco aceito, ADR 0009): no realm de produção, o atributo `email`
+  pode ser editado pelo próprio usuário. Como ele define os acessos de FR-006 e FR-007, alguém
+  poderia trocá-lo por um e-mail livre do domínio que esteja nessas listas. Proteções: o realm
+  proíbe e-mails repetidos ("Duplicate emails" desligado), o Castanha recusa e-mail de outro `sub`
+  (FR-108) e registra cada troca (`EmailChange`, abaixo).
+- **Sem conferir "e-mail = `username`@domínio"**: em produção o `username` costuma ser a parte local
+  do e-mail, mas pode haver exceções, e a conferência recusaria pessoas legítimas.
 - E-mails e domínios são comparados em minúsculas, pelo domínio inteiro (sem aceitar subdomínios).
 
 ### Identidade do usuário
@@ -127,18 +142,24 @@ autenticação por sessão com CSRF.
 - O usuário é reconhecido **somente** por `oidc_sub`. O padrão da biblioteca, que é procurar pelo
   e-mail, é substituído (`filter_users_by_claims`).
 - **E-mail já cadastrado com outro `sub`** (FR-108): a entrada é recusada, sem criar nem alterar
-  usuário. Vale também quando o e-mail de um usuário existente muda para o de outro. A unicidade de
-  `lower(email)` no banco cobre pedidos simultâneos.
+  usuário. Vale também quando o e-mail de um usuário existente muda para o de outro, e quando a
+  conta é recriada no Keycloak com o mesmo e-mail. A unicidade de `lower(email)` no banco cobre
+  pedidos simultâneos.
 - No primeiro acesso, o sistema cria o `User` só com `sub`, login, nome e e-mail (FR-002), e não grava
   outras *claims*. Se `name` não vier, usa a parte do e-mail antes do `@`. O campo `last_login` do
   Django é desligado (`last_login = None` no modelo), porque nenhum requisito precisa dele.
+- **Troca de e-mail** (FR-102): quando um usuário ativo entra com e-mail diferente do cadastrado, o
+  `sign_in` atualiza o cadastro e cria um `EmailChange` só com o usuário e a data e hora, na mesma
+  transação. Os e-mails antigo e novo não são gravados (FR-103). O registro aparece só no painel de
+  emergência, somente leitura, e é guardado como os demais registros de auditoria. Mudança só de
+  maiúsculas não conta, porque o e-mail é comparado em minúsculas.
 - Os perfis Laboratório e Gestão ficam **no banco da aplicação**, não no provedor, porque são
   concedidos dentro do sistema (FR-004, FR-005). Eles são lidos do banco a cada requisição, o
   que garante a revogação "a partir da próxima ação".
 - Os membros iniciais do Laboratório (FR-006) vêm da variável `LAB_INITIAL_MEMBERS` (lista de
-  **e-mails**, que são iguais nos dois provedores). O perfil é aplicado **somente quando o usuário é
-  criado** (primeiro acesso), com registro em `RoleGrant` e responsável "sistema". Assim, quem for
-  removido depois não volta ao Laboratório ao entrar de novo.
+  **e-mails**). O perfil é aplicado **somente quando o usuário é criado** (primeiro acesso), com
+  registro em `RoleGrant` e responsável "sistema". Assim, quem for removido depois não volta ao
+  Laboratório ao entrar de novo.
 
 ### Entrada recusada
 
@@ -147,20 +168,19 @@ sozinha. O endereço nunca leva o e-mail.
 
 | Motivo | Quando | A tela diz | Registro (FR-107) |
 |---|---|---|---|
-| `dominio` | conta de fora dos domínios (no Google, também sem `hd`) | só a conta institucional é aceita; a tentativa foi registrada; link para `/privacidade`; "Entrar com outra conta" | `AccessRefusal` |
+| `dominio` | conta de fora dos domínios | só a conta institucional é aceita; a tentativa foi registrada; link para `/privacidade`; "Entrar com outra conta" | `AccessRefusal` |
 | `cadastro` | e-mail já cadastrado com outro `sub` | procure a TI, que pode liberar o e-mail (R11, FR-110) | não |
 | `desativado` | `is_active=false` | procure a TI | não |
-| `falha` | conta sem e-mail ou não verificada, provedor fora do ar, erro no fluxo | tente de novo ou procure a TI | não |
+| `falha` | conta sem e-mail, provedor fora do ar, erro no fluxo | tente de novo ou procure a TI | não |
 
-- **Ordem das conferências**: sem e-mail (`falha`) → domínio ou `hd` (`dominio`) → e-mail não verificado no
-  Google (`falha`) → `cadastro` → `desativado`. Uma conta de fora é registrada mesmo sem verificação.
+- **Ordem das conferências**: sem e-mail (`falha`) → domínio (`dominio`) → `cadastro` →
+  `desativado`.
 - `AccessRefusal` guarda só e-mail, data e hora, e aparece somente no painel de emergência (R11). Um
   *job* diário apaga os registros com mais de `ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90).
 - As mensagens de log da biblioteca que citam o e-mail são substituídas (FR-104).
-- **Limite conhecido**: com o aplicativo Google do tipo **"Interno"** (recomendado), o próprio Google
-  barra as contas de fora da organização. A pessoa vê a mensagem do Google, e a tentativa **não
-  chega ao sistema nem é registrada**. A nossa conferência continua como segunda barreira.
-  A TI aceita esse risco antes da implantação (spec, Assumptions).
+- Toda conta de fora que se autentica no Keycloak chega ao *callback* e é registrada. (Com o Google
+  "Interno", o próprio Google barrava essas contas sem que o catálogo soubesse; esse limite deixou
+  de existir.)
 - **Provedor fora do ar** (FR-109): se ele cair antes do redirecionamento, o navegador mostra o próprio
   erro, porque a página é do provedor. `falha` cobre o que chega ao *callback*, inclusive erro ou tempo
   esgotado ao obter o token ou o JWKS. As sessões abertas não consultam o provedor e continuam valendo.
@@ -168,27 +188,168 @@ sozinha. O endereço nunca leva o e-mail.
 ### Sessão e saída
 
 - **Duração da sessão** (FR-009): no login, a sessão recebe uma data de expiração fixa
-  (`SESSION_MAX_HOURS`, padrão 8), que o uso não prolonga. Se a sessão no provedor ainda valer, o
+  (`SESSION_MAX_HOURS`, padrão 8), que o uso não prolonga. Se a sessão no Keycloak ainda valer, o
   novo login não pede senha; para uma conta desligada, ele falha. `is_active` é conferido em cada
   pedido e também no login, porque a TI pode desativar a pessoa pelo painel.
-- **Sair** (FR-009): `POST /oidc/logout/` encerra só a sessão do Django e leva à tela pública
-  `/saida`, que avisa que a conta institucional continua aberta e que, em computador compartilhado, é
-  preciso sair dela também. A saída no provedor (`OIDC_OP_LOGOUT_URL_METHOD`) não é usada.
 - **Sessão encerrada durante a escrita**: ao receber `401`, a SPA mantém o formulário em memória,
-  avisa, com a mesma orientação de `/saida` sobre a conta institucional, e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador.
+  avisa e abre o login em outra aba. O envio é repetido depois. Nada é gravado no navegador. O aviso
+  diz que a conta institucional pode continuar aberta e leva a `/sair` quem usa um computador
+  compartilhado.
 
-### Uso do Google em produção
+**Sair** (FR-009, *RP-Initiated Logout*):
 
-- Cliente OAuth "Aplicativo da Web" num projeto da organização do TRE, com consentimento "Interno" e
-  só os escopos `openid`, `email` e `profile`.
-- O backend precisa de saída HTTPS para o Google (token e JWKS).
-- **Troca de provedor**: livre enquanto não há usuários reais. Depois, exige antes uma migração do
-  `oidc_sub` feita pela TI, fora do MVP (FR-108). O e-mail, igual nos dois provedores, permite
-  relacionar as contas.
+1. "Sair" abre `/sair`, uma tela pública da SPA, que avisa que a saída encerra também a conta
+   institucional e as sessões em outros sistemas. Abrir a tela não encerra nada.
+2. "Cancelar" volta à página anterior pelo histórico do navegador, o que serve também ao painel de
+   emergência. Sem página anterior, vai para `/ideias` ou, sem sessão, para `/`.
+3. "Confirmar" envia `POST /oidc/logout/`, com CSRF. O Django lê o ID token da sessão, encerra a
+   sessão e só então redireciona ao `OIDC_OP_END_SESSION_ENDPOINT`. Assim, a sessão do catálogo
+   termina mesmo com o Keycloak fora do ar.
+4. Os parâmetros são `client_id`, `post_logout_redirect_uri={APP_BASE_URL}/?saiu=1` e, se houver ID
+   token, `id_token_hint`.
+5. O Keycloak encerra a sessão dele e volta à página inicial, que mostra "Você saiu" quando há
+   `saiu=1` e ninguém está com a sessão aberta. O parâmetro só escolhe o texto.
 
-**Justificativa**: não há tokens no navegador (menos superfície para XSS roubar credenciais),
-o fluxo é o padrão do Django e não há validação de JWT a cada chamada. Os dois provedores usam o
-mesmo protocolo, então as diferenças ficam em um único módulo (`accounts/oidc.py`).
+Comportamento conferido num Keycloak 24.0.4 com o realm de desenvolvimento, sempre com `client_id` e
+o endereço de volta:
+
+| Situação | Resposta do Keycloak |
+|---|---|
+| `id_token_hint` da sessão aberta | encerra e volta direto; a entrada seguinte pede senha |
+| O mesmo, com o ID token já vencido | igual: o vencimento não impede a saída |
+| Sem `id_token_hint`, com sessão aberta no Keycloak | pede confirmação na tela dele (aceito) |
+| `id_token_hint` de outra sessão ou de outra conta | pede confirmação na tela dele (aceito) |
+| Sem sessão no Keycloak, com ou sem `id_token_hint` | volta direto |
+| Endereço de volta diferente do cadastrado, inclusive sem o `?saiu=1` | erro 400, sem sair |
+
+O ID token vencido importa porque ele dura minutos, e a sessão do catálogo, até 8 horas. Não é preciso
+renová-lo.
+
+Cuidados na implementação:
+
+- **`OIDC_STORE_ID_TOKEN` não basta**: o `authenticate()` de `accounts/oidc.py` substitui o da
+  biblioteca e não chama `store_tokens`. É preciso guardar o ID token explicitamente.
+- **Guardar depois de `auth.login()`**: ele esvazia a sessão quando havia outro usuário nela, e o
+  ID token guardado antes se perderia.
+- **A view da biblioteca não serve como está**: ela só chama o provedor se `request.user` estiver
+  autenticado. Uma pessoa desativada ou com a sessão expirada sairia só do catálogo. A nossa
+  redireciona ao Keycloak em todos os casos.
+- **Dados pessoais no ID token** (FR-111, ADR 0009): no realm de produção, ele traz nome, e-mail,
+  login, **CPF e vínculo com o TRE** (mapeadores `cpf` e `vinculoTre` do escopo `profile`, com *Add
+  to ID token*) e outros dados do perfil que estiverem preenchidos. O ID token é guardado inteiro,
+  como chegou, porque o Keycloak confere a assinatura do `id_token_hint`: não dá para tirar as
+  *claims* a mais. Fica só na sessão do servidor, nunca é entregue à SPA, ao painel de emergência
+  (o modelo `Session` não é registrado no admin) nem aos logs (FR-104), e passa pelo navegador apenas
+  no endereço do redirecionamento da saída. O `sign_in` copia para o `User` só `sub`, login, nome e
+  e-mail; nenhuma outra *claim* é lida. Os registros de acesso do Keycloak e do seu proxy ficam com a
+  TI.
+- **Limpeza das sessões**: sair apaga a linha da sessão. Quem deixa a sessão expirar deixa a linha,
+  com o ID token, até o *job* diário de retenção (R14), que executa o `clearsessions` do Django: no
+  máximo 1 dia depois do vencimento (FR-111).
+- **Sessões apagadas na hora** (FR-111): desativar a pessoa no painel (`is_active` de `true` para
+  `false`), "Liberar e-mail" e "Eliminar dados pessoais" chamam `end_sessions(user)`, que percorre as
+  sessões não vencidas, decodifica cada uma e apaga as de `_auth_user_id` igual ao usuário. Com
+  cerca de 2 mil servidores e sessões de até 8 horas, a varredura é pequena. Antes, a pessoa só
+  perdia o acesso no pedido seguinte, e a linha ficava até vencer.
+
+**Limites**: um sistema que não recebe o aviso de saída do Keycloak pode manter a própria sessão até
+ela expirar. O inverso também vale: sair por outro sistema não encerra a sessão do catálogo, que
+continua até o fim do prazo.
+
+### Página inicial e endereços
+
+- `/` passa a ser a página inicial pública: apresentação do sistema e "Entrar", que leva a
+  `/oidc/authenticate/`. Não inicia o login sozinha. Com a sessão aberta, o botão leva a `/ideias`.
+- O catálogo passa de `/` para `/ideias`, com o *guard* de sessão. `LOGIN_REDIRECT_URL` passa a
+  `/ideias`, assim como o "Ir para o catálogo" do painel de emergência.
+- `/saida` deixa de existir, sem redirecionamento, porque ainda não há usuários reais.
+
+### Uso em produção
+
+Configuração do Keycloak de produção, levantada pelo Laboratório só por leitura no console de
+administração (2026-12-22):
+
+| Item | Produção |
+|---|---|
+| Versão | Keycloak **24.0.4**, a mesma do Compose: o comportamento da saída conferido acima vale para ela |
+| Issuer | `https://keycloak.tre-pi.jus.br/realms/TRE-PI`; todos os endereços OIDC usam esse host público |
+| `APP_BASE_URL` | `https://castanha.tre-pi.jus.br` |
+| `OIDC_ALLOWED_DOMAINS` | `tre-pi.jus.br` |
+| Usuários | vêm do AD por LDAP, modo `UNSYNCED`; `username` = atributo `cn`, em geral `nome.sobrenome`, igual à parte local do e-mail (Google Workspace); exceções possíveis |
+| Clientes web dos outros sistemas | *confidential*, *Client Id and Secret*, só *Standard flow*, *Front channel logout* ligado |
+| Escopos padrão de um cliente | `acr`, `email`, `profile`, `roles`, `web-origins` e escopos próprios do TRE (`clients_role_*`, `cliente_role_elcom`) |
+| Escopos opcionais | `address`, `phone`, `offline_access`, `microprofile-jwt` |
+| Escopo `profile` | mapeadores padrão mais `cpf` e `vinculoTre`, ambos com *Add to ID token* |
+| Aba Login do realm | registro off; esqueci a senha on; lembrar-me off; e-mail como username off; login com e-mail on; e-mails duplicados off; verificar e-mail off; editar username off |
+| User profile | `email` editável por `user` e `admin` |
+| Sessões | *SSO Session Idle* 30 min; *SSO Session Max* 10 h |
+| Tokens | RS256; *Access Token Lifespan* 10 min (o ID token tem a mesma duração) |
+| Localização | ligada, padrão português do Brasil |
+| Browser flow | com segundo fator DUO (não reproduzido localmente; transparente para o Castanha) |
+
+Decisões (ADR 0009):
+
+1. **O cliente `castanha` segue o padrão da equipe do Keycloak**, com os escopos padrão do realm,
+   inclusive o `profile` com CPF e `vinculoTre`. Nada de configuração diferente. O Castanha continua
+   pedindo `openid email profile`; o Keycloak acrescenta os escopos padrão do cliente de todo modo.
+2. **CPF e vínculo aceitos no ID token, com registro** (FR-111): ficam no banco, dentro da sessão,
+   até a saída, a desativação, a liberação do e-mail, a eliminação de dados ou, no máximo, 1 dia
+   depois do vencimento. Não são copiados para o cadastro. Impacto na proteção de dados no ADR 0009.
+3. **E-mail editável aceito como risco**, no lugar da antiga condição de implantação que exigia
+   confirmar que ninguém altera o próprio e-mail.
+
+Consequências para o Castanha:
+
+- A sessão do Castanha (8 h) é menor que a *SSO Session Max* (10 h), mas maior que a *SSO Session
+  Idle* (30 min). Quem fica mais de 30 min sem passar pelo Keycloak perde a sessão dele, não a do
+  Castanha: a saída então volta direto, e a entrada seguinte pede senha. Nada muda no código.
+- O ID token vence em 10 min; a saída com ele vencido já foi conferida (tabela acima).
+- Com o DUO, a entrada pede o segundo fator. O *callback* não muda.
+
+Cadastro do cliente pedido à TI (issue fora do repositório):
+
+- Cliente *confidential* `castanha`, *Client Id and Secret*, só *Standard flow*, PKCE `S256`.
+- *Valid redirect URIs*: `{APP_BASE_URL}/oidc/callback/`.
+- *Valid post logout redirect URIs*: `{APP_BASE_URL}/?saiu=1`, exato e com o parâmetro. Sem ele, a
+  saída termina num erro 400 do Keycloak.
+- Escopos padrão do realm, como os demais clientes.
+- O backend precisa alcançar os endereços de token e JWKS do Keycloak.
+- **Troca de provedor**: exige nova decisão. Havendo usuários reais, exige antes uma migração do
+  `oidc_sub` feita pela TI, fora do MVP (FR-108).
+
+### Keycloak local imitando a produção
+
+O realm de `infra/keycloak/tre-pi-realm.json` passa a reproduzir o que afeta o Castanha:
+
+| Item | Hoje no realm local | Passa a |
+|---|---|---|
+| Escopos do cliente `castanha` | `openid`, `email`, `profile` | padrão `acr`, `email`, `profile`, `roles`, `web-origins`; opcionais `address`, `phone`, `offline_access`, `microprofile-jwt` |
+| Escopo `profile` | mapeadores padrão | mais `cpf` e `vinculoTre` (atributo do usuário, *Add to ID token*, *access token* e *userinfo*) |
+| User profile | `email` editável só por `admin` | `email` editável por `user` e `admin`; atributos `cpf` e `vinculoTre` declarados, visíveis e editáveis só por `admin` |
+| Usuários | sem atributos | os mesmos seis, com `cpf` e `vinculoTre` fictícios |
+| Esqueci a senha | off | on, com o SMTP do realm apontando para o Mailpit |
+| Sessões e tokens | padrões do Keycloak, implícitos | explícitos: *SSO Session Idle* 30 min, *SSO Session Max* 10 h, *Access Token Lifespan* 10 min, RS256 |
+| Front channel logout do cliente | implícito | ligado, como nos outros clientes |
+
+- **Escopos declarados por inteiro**: quando o JSON do realm traz `clientScopes`, o Keycloak não cria
+  os padrões. Por isso, a lista vem de uma exportação de um realm novo do Keycloak 24.0.4, com os
+  dois mapeadores acrescentados ao `profile`.
+- **CPF fictício**: 11 dígitos com dígitos verificadores inválidos, para nunca coincidir com o CPF
+  de uma pessoa real. O formato real (com ou sem máscara) e os valores de `vinculoTre` não são
+  conhecidos; o Castanha não os lê, então qualquer texto serve.
+- **Não reproduzido**: LDAP (os usuários continuam locais), DUO, os escopos `clients_role_*` e
+  `cliente_role_elcom` (papéis de outros sistemas, que não entram no ID token do Castanha).
+- **Teste de conformidade**: um teste de unidade lê o JSON do realm e confere os itens da tabela, e o
+  provedor OIDC falso dos testes (`keycloak` em `tests/conftest.py`) passa a emitir `cpf` e
+  `vinculoTre`, para que os testes de FR-111 rodem com as mesmas *claims* da produção. O contêiner
+  do backend não enxerga `infra/`. Por isso, o `x-backend` do `compose.yaml` monta `./infra/keycloak`
+  só para leitura em `/infra/keycloak`. A montagem vale só para desenvolvimento e testes; a imagem
+  não muda.
+
+**Justificativa**: o JavaScript nunca recebe tokens (menos superfície para XSS roubar credenciais; o
+ID token só passa pelo navegador no redirecionamento da saída),
+o fluxo é o padrão do Django e não há validação de JWT a cada chamada. Um único provedor mantém
+`accounts/oidc.py` pequeno, sem regras condicionais, e permite encerrar a sessão do provedor ao sair.
 
 **Alternativas consideradas**:
 
@@ -196,19 +357,40 @@ mesmo protocolo, então as diferenças ficam em um único módulo (`accounts/oid
   JavaScript e exige renovação de token no front e validação de JWKS no back. Não traz
   vantagem para um sistema de mesma origem.
 - *`django-allauth`*: aceita vários provedores ao mesmo tempo e cadastro local, mais do que o
-  necessário para um único provedor ativo (YAGNI).
+  necessário para um único provedor (YAGNI).
+- *Google Workspace, sozinho ou como opção configurável* (adotado até 2026-12-21): o Google não
+  oferece a um aplicativo como encerrar a sessão da conta Google da pessoa, e a nova saída depende
+  disso. Mantê-lo como opção deixaria a saída diferente conforme a instalação (ADR 0007).
+- *Encerrar só a sessão do catálogo e orientar a sair da conta* (adotado até 2026-12-21): depende de
+  a pessoa seguir a orientação e deixa a conta aberta em computador compartilhado.
+- *Sair sem a tela de confirmação do catálogo*: a pessoa perderia as sessões em outros sistemas sem
+  aviso.
+- *Usar só a confirmação do Keycloak, sem `id_token_hint`*: a tela dele não explica o efeito nos
+  outros sistemas nem permite cancelar e voltar.
 - *Os dois provedores ativos juntos*: a mesma pessoa poderia ter dois usuários e votar duas vezes.
 - *Links mágicos por e-mail*: não comprovam o nome, exigem um e-mail a cada sessão e dependem da
   entrega do e-mail para entrar.
 - *Reconhecer a pessoa pelo e-mail após a troca*: um e-mail reaproveitado herdaria a conta de outra
   pessoa (recusado na clarificação).
-- *Encerrar também a sessão do provedor ao sair*: fecharia outros sistemas e se comportaria de forma
-  diferente em cada provedor (recusado na clarificação).
+- *Pedir à TI um cliente sem CPF e `vinculoTre`* (escopo `profile` próprio ou mapeadores desligados):
+  foge do padrão da equipe do Keycloak e cria uma exceção a manter (ADR 0009).
+- *Guardar só parte do ID token*: o Keycloak confere a assinatura do `id_token_hint`, e um token
+  alterado não serve. Guardar só o `sid` exigiria outra forma de saída, sem o `id_token_hint`.
+- *Pedir à TI que o e-mail não seja editável*: decisão de quem administra o realm; o risco foi aceito
+  (ADR 0009).
+- *Registrar os e-mails antigo e novo na troca*: ajudaria a investigar, mas guardaria dados pessoais
+  além de FR-103; quem e quando bastam para a TI conferir no Keycloak.
+- *Sessão própria com ligação ao usuário* (modelo de sessão com FK) ou *`django-user-sessions`*:
+  facilitaria apagar as sessões de alguém, mas troca o mecanismo de sessão ou acrescenta uma
+  dependência para uma varredura pequena.
+- *LDAP local*: reproduziria a origem dos usuários, mas o Castanha só vê o ID token, igual com ou sem
+  LDAP.
 
 **Premissa registrada**: só é possível conceder perfil a quem já entrou no sistema ao menos uma
 vez, pois antes disso o usuário não existe localmente. A tela de concessão informa isso.
 
-**Fontes**: [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+**Fontes**: [OpenID Connect RP-Initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html),
+[Keycloak 24 — Securing applications with OIDC](https://www.keycloak.org/docs/24.0.4/securing_apps/)
 e [mozilla-django-oidc](https://mozilla-django-oidc.readthedocs.io/en/stable/settings.html).
 
 ---
@@ -571,10 +753,9 @@ ao do back).
   (nginx), `db` (postgres:18), `redis`, `silo` + `mc` (cria o bucket), `keycloak` (24.0.4, com
   realm TRE-PI de desenvolvimento importado), `mailpit` e `ai-stub` (só em dev/testes). Os
   testes rodam com `docker compose run --rm backend pytest`.
-- **Login nos testes**: os E2E usam `OIDC_PROVIDER=keycloak` com o Keycloak do Compose. As regras do
-  Google são testadas em `integration`, com ID tokens assinados por uma chave de teste e respostas
-  HTTP simuladas, sem contas reais nem internet. O Google real é conferido à mão em homologação
-  ([quickstart.md](./quickstart.md), §11).
+- **Login nos testes**: os E2E usam o Keycloak do Compose. As regras de login (domínio, `sub`,
+  recusas) são testadas em `integration`, com ID tokens assinados por uma chave de teste e respostas
+  HTTP simuladas, sem depender do Keycloak ([quickstart.md](./quickstart.md), §11).
 - **Configuração**: tudo por variáveis de ambiente (`django-environ`), sem nada exclusivo do
   Compose, como exige a constituição para o OpenShift futuro.
 - **Registros de arquitetura**: ADRs curtos em `docs/adr/`. Os primeiros são a busca em
@@ -597,8 +778,8 @@ modificações não previstas nas demais telas.
 - **Login**: só pelo OIDC. A tela de login com senha do admin é substituída por um
   redirecionamento ao provedor de login (R2), e a troca de senha é desativada. Quem está autenticado sem
   autorização recebe 403.
-- **Saída**: o "Sair" do admin (`/admin/logout/`, só `POST`) encerra a sessão e leva a `/saida`, como no
-  resto do sistema (R2, FR-009). A tela de saída própria do admin não é usada.
+- **Saída**: o "Sair" do admin (`/admin/logout/`, só `POST`) redireciona a `{APP_BASE_URL}/sair`, sem encerrar a sessão. O endereço é absoluto, assim como o de "Ir para o catálogo" (`{APP_BASE_URL}/ideias`), porque o painel pode ser aberto direto no backend, que não serve a SPA. A partir
+  daí, o fluxo é o do resto do sistema (R2, FR-009), e "Cancelar" volta ao painel. A tela de saída própria do admin não é usada.
 - **O que mostra**: todos os modelos, inclusive autor e notas individuais (exceção de FR-007).
   O conteúdo dos anexos não é servido pelo painel. A SPA não tem link para ele.
 - **Registro das alterações**: o `LogEntry` do Django já grava quem, qual objeto, quais campos e
@@ -714,13 +895,17 @@ e o arquivo temporário é descartado.
 - **Retenção** (FR-094): um *job* diário do Celery beat apaga as `Notification` com
   `sent_at` ou, quando nunca foram entregues, com `created_at` mais antigo que
   `EMAIL_RETENTION_DAYS` (padrão 90). O mesmo *job* apaga os `AccessRefusal` com mais de
-  `ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90) (FR-107).
+  `ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90) (FR-107) e as sessões expiradas do Django, que guardam o
+  ID token (R2).
 - **Página de privacidade** (FR-100): rota estática `/privacidade` na SPA, acessível sem login. Os
   prazos, o canal do encarregado e o texto sobre o provedor de IA vêm de `GET /config`
   (`EMAIL_RETENTION_DAYS`, `ACCESS_REFUSAL_RETENTION_DAYS`, `PRIVACY_CONTACT`, `AI_PROVIDER_NOTICE`). `AI_PROVIDER_NOTICE` é
   obrigatória quando `AI_ENABLED=true`. `PRIVACY_CONTACT` é obrigatória fora do ambiente de desenvolvimento.
-  O texto sobre o serviço de login, e sobre o Google como terceiro, segue `login_provider`.
+  O texto sobre o serviço de login é fixo: o login único do TRE-PI (Keycloak), sem terceiros na entrada.
   A página informa que tentativas de entrar com conta de fora do TRE-PI são registradas com o e-mail.
+  Informa também que o login envia o CPF, o vínculo com o TRE e outros dados do perfil, guardados só
+  enquanto a sessão estiver aberta (FR-111), e que as trocas de e-mail são registradas só com a
+  pessoa e a data e hora (FR-102).
 - **Avisos no contexto** (FR-063, FR-101): textos fixos ligados aos campos por
   `aria-describedby`: nas estrelas, no formulário da ideia e, para o Laboratório em ideia não
   revelada, nos campos de comentário e de justificativa.
@@ -760,7 +945,7 @@ e o arquivo temporário é descartado.
 
 | Dependência | Uso | Por que não algo mais simples |
 |-------------|-----|-------------------------------|
-| `mozilla-django-oidc` | Login OIDC com Keycloak ou Google, conforme a configuração (R2) | Implementar OIDC à mão é arriscado; é a biblioteca mais enxuta para Django |
+| `mozilla-django-oidc` | Login OIDC com o Keycloak do TRE-PI (R2) | Implementar OIDC à mão é arriscado; é a biblioteca mais enxuta para Django |
 | `celery[redis]` | IA e e-mail assíncronos | Previsto na constituição; há assincronia real |
 | `django-storages[s3]` / `boto3` | Anexos no Silo (S3) | Padrão do ecossistema Django para S3 |
 | `python-magic` | Tipo pelo conteúdo | Exigência do Princípio V; libmagic é a referência |

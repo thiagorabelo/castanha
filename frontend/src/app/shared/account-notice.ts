@@ -1,27 +1,16 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { SessionService } from '../core/session';
-
-/** The institutional account stays open after the catalog session ends (FR-009). */
+/** The institutional account may stay open after the session here expires (FR-009). */
 @Component({
   selector: 'app-account-notice',
+  imports: [RouterLink],
   template: `
     <p>
-      {{ account() }} continua aberta neste navegador, e uma nova entrada pode não pedir senha. Em
-      computador compartilhado, saia dela também.
+      A sua conta institucional (login único do TRE-PI) pode continuar aberta neste navegador, e uma
+      nova entrada pode não pedir senha. Em computador compartilhado, quando terminar, use
+      <a routerLink="/sair">Sair</a> para encerrá-la também.
     </p>
   `,
 })
-export class AccountNotice {
-  private readonly config = inject(SessionService).config;
-  protected readonly account = computed(() => {
-    switch (this.config()?.login_provider) {
-      case 'KEYCLOAK':
-        return 'A sua conta institucional (login único do TRE-PI)';
-      case 'GOOGLE':
-        return 'A sua conta Google institucional';
-      default:
-        return 'A sua conta institucional';
-    }
-  });
-}
+export class AccountNotice {}

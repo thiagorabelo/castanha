@@ -7,6 +7,8 @@ x-backend: &backend
   env_file: .env
   volumes:
     - ./backend:/app
+    # Read by tests/unit/test_keycloak_realm.py; development and tests only, not in the image.
+    - ./infra/keycloak:/infra/keycloak:ro
   depends_on:
     db:
       condition: service_healthy

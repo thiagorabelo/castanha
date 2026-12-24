@@ -19,11 +19,11 @@ import { XSRF_CONFIG, sessionInterceptor } from './core/http';
 import { SessionService } from './core/session';
 
 @Injectable()
-class CatalogTitle extends TitleStrategy {
+class PageTitle extends TitleStrategy {
   private readonly title = inject(Title);
 
   override updateTitle(state: RouterStateSnapshot): void {
-    this.title.setTitle(`${this.buildTitle(state)} | Catálogo de Ideias de Inovação do TRE-PI`);
+    this.title.setTitle(`${this.buildTitle(state)} | Castanha`);
   }
 }
 
@@ -33,6 +33,6 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withXsrfConfiguration(XSRF_CONFIG), withInterceptors([sessionInterceptor])),
     provideAppInitializer(() => inject(SessionService).load()),
     provideRouter(routes, withComponentInputBinding()),
-    { provide: TitleStrategy, useClass: CatalogTitle },
+    { provide: TitleStrategy, useClass: PageTitle },
   ],
 };

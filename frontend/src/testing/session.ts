@@ -13,7 +13,6 @@ export const CONFIG: PublicConfig = {
   email_retention_days: 90,
   access_refusal_retention_days: 45,
   ai_provider_notice: 'Provedor X, que não guarda o conteúdo.',
-  login_provider: 'KEYCLOAK',
 };
 
 export function person(overrides: Partial<Me> = {}): Me {

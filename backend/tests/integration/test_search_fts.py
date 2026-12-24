@@ -110,7 +110,9 @@ def test_special_characters_around_words_are_dropped(user_client, catalog):
 
 def test_the_input_is_always_a_parameter(user_client, catalog):
     sql = []
-    with connection.execute_wrapper(lambda execute, query, *rest: sql.append(query) or execute(query, *rest)):
+    with connection.execute_wrapper(
+        lambda execute, query, *rest: sql.append(query) or execute(query, *rest)
+    ):
         search(user_client, "inovacao' OR '1'='1")
     assert sql
     assert not any("OR '1'='1" in query for query in sql)
