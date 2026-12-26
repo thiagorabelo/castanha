@@ -1,0 +1,325 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Modelo G: Caju com Pomar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="base.css">
+<style>
+:root{--g:#17372f;--y:#f7a93a;--off:#c9d2cd;--star:#c65a00;--line:#80918a;--r:10px}
+body{font-family:Nunito,system-ui,sans-serif;background:#fff;color:#17241f}
+.w{max-width:1160px;margin:auto;padding-inline:20px}
+header{background:var(--g);color:#fff}header .w{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding-block:12px}
+.logo{display:flex;gap:10px;align-items:center;font-size:24px;font-weight:800;text-decoration:none}.logo img{height:40px}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-right:auto}header nav a{padding:10px 14px;border-radius:99px;text-decoration:none;font-weight:600}header nav a[aria-current]{background:#2b5649}
+.btn{background:var(--y);color:#241300;border-radius:99px}
+.top{background:var(--g);color:#fff;padding-block:28px 84px}.top .w{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}h1{font-size:clamp(30px,4vw,42px);font-weight:800}
+.filters{background:#fff;border-radius:16px;padding:20px;margin-top:-56px;box-shadow:0 6px 24px #17372f26}.count{margin:20px 0 12px;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:20px;padding-bottom:56px}
+.card{display:flex;flex-direction:column;gap:14px;background:#f1f5f2;border-radius:16px;padding:22px;text-decoration:none;min-height:210px}.card:hover{background:#e3ece6}.card h2{font-size:20px}.card .s{margin-top:auto}.card b{font-size:24px}.card small{font-size:14px;color:#46584f}
+.badge{align-self:start;display:inline-block;padding:3px 12px;border-radius:99px;font-size:14px;font-weight:700;background:#dbe5df;color:#17372f}.em-avaliacao{background:#ffe2b5;color:#5c2c00}.priorizada,.em-execucao{background:var(--g);color:#fff}.implantada{background:#1c7a4b;color:#fff}
+.hero{background:var(--g);color:#fff}.hero .w{display:grid;grid-template-columns:3fr 2fr;align-items:center;gap:32px;padding-block:56px}.hero h1{font-size:clamp(38px,6vw,64px);margin-bottom:18px}.hero p{font-size:20px;max-width:32em}.hero img{max-height:400px;margin:auto}
+.do{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:32px;padding-block:48px}.do h2{font-size:24px;margin-bottom:6px}
+.two{display:grid;grid-template-columns:290px minmax(0,1fr);gap:44px;padding-block:36px 56px}.two h2{font-size:24px;margin:28px 0 10px}.two h2:first-child{margin-top:0}
+aside{background:#fff1da;border-radius:16px;padding:24px;align-self:start}aside .big{font-size:52px;font-weight:800;line-height:1}aside{--off:#a98d67}
+.idea h1{margin:10px 0 14px}aside h2{font-size:20px}aside .secret{margin:0}
+footer{background:var(--g);color:#fff;padding-block:20px}
+@media(max-width:760px){.hero .w,.two{grid-template-columns:minmax(0,1fr)}.hero img{max-height:220px;grid-row:1}.two{gap:28px}.two aside{order:2}}
+/* Same top on every screen: fixed header, same title band, no shift when the scrollbar appears. */
+html{scrollbar-gutter:stable}header .w{min-height:72px;padding-block:8px}
+.top{padding-block:20px 84px}.top .w{display:block}.crumbs{font-size:15px;line-height:24px;margin-bottom:10px}
+.line{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;min-height:50px}.top h1,.idea .top h1{margin:0;font-size:clamp(28px,3.4vw,38px);flex:0 1 auto}
+.two{padding-top:0}.two aside{margin-top:-56px;box-shadow:0 6px 24px #17372f26}.two .text{padding-top:24px}.two .text h2{margin:24px 0 10px}
+@media(max-width:760px){.two aside{margin-top:0;box-shadow:none}.idea .top{padding-bottom:28px}}
+/* Score badge, from model D. */
+.card .s{display:flex;align-items:center;gap:14px}.sc{flex:none;width:88px;min-height:66px;display:grid;align-content:center;background:#ffe2b5;border-radius:14px;text-align:center;padding:8px 4px;font-size:26px;font-weight:800;line-height:1.1}.card .sc small{color:#17241f;font-weight:400}.sc.z{background:#dbe5df;font-size:14px;font-weight:600;line-height:1.25}
+/* Management dashboard. */
+.painel h2{font-size:24px}.painel section{margin-bottom:44px}.painel .note{color:#46584f;margin:6px 0 18px;max-width:75ch}
+.period{background:#fff;border-radius:16px;padding:22px;margin-top:-56px;box-shadow:0 6px 24px #17372f26}.period form{display:flex;flex-wrap:wrap;gap:16px;align-items:end}.period form h2{flex:1 1 240px;align-self:center}.period label{display:grid;gap:4px;font-weight:600;font-size:14px}
+input[type=date]{min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:#fff}.green{background:var(--g);color:#fff}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0 12px}.kpi div{background:#f1f5f2;border-radius:14px;padding:14px 18px;display:flex;flex-direction:column-reverse;justify-content:flex-end}.kpi dd{margin:0;font-size:36px;font-weight:800;line-height:1.15}.period .note{margin:0;font-size:14px}
+.bars{background:#f1f5f2;border-radius:16px;padding:22px 26px;margin:0;columns:2;column-gap:56px}.bars div{display:grid;grid-template-columns:150px minmax(0,1fr) 28px;gap:14px;align-items:center;padding:7px 0;break-inside:avoid}.bars dt{font-weight:600}.bars dd{margin:0;display:contents}.bars b{font-size:20px;font-weight:800;text-align:right;line-height:1.3}.bars .m{height:8px;border-radius:4px;background:#d3ddd7;overflow:hidden}.bars .m i{display:block;height:100%;background:#2f6b58}
+.rank li{display:grid;grid-template-columns:32px 88px minmax(0,1fr) 260px 120px;gap:20px;align-items:center;padding:16px 0;border-top:1px solid #d3ddd7}.rank .pos{font-size:20px;font-weight:800;text-align:right}.rank h3{font-size:19px;margin-bottom:8px}.rank .sc small{display:block;font-size:14px;font-weight:400}.rank .by{font-size:14px;color:#46584f;margin-left:8px}
+.aibox{font-size:14px}
+.ai{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;font-size:14px;margin:0}.ai dd{margin:0;display:contents}.ai .m{height:8px;border-radius:4px;background:#d3ddd7;overflow:hidden}.ai .m i{display:block;height:100%;background:#2f6b58}.noai{font-size:14px;color:#46584f}
+.rank .btn{padding:10px 18px}dialog{border:0;border-radius:16px;padding:28px;max-width:460px;color:inherit}dialog::backdrop{background:#0f2721b3}dialog h2{margin-bottom:10px}dialog .acts{display:flex;flex-wrap:wrap;gap:12px}.plain{background:#fff;box-shadow:inset 0 0 0 2px var(--g);color:var(--g)}
+@media(max-width:900px){.kpi{grid-template-columns:1fr 1fr}.rank li{grid-template-columns:88px minmax(0,1fr);gap:12px 16px;position:relative;padding-top:22px}.rank .pos{position:absolute;left:-8px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--g);color:#fff;font-size:14px;text-align:center;line-height:28px}.rank .aibox,.rank .noai,.rank .act{grid-column:2}.rank .act:empty{display:none}.bars{columns:1;padding:16px 18px}}
+/* Minhas ideias. */
+.minhas>section>h2{font-size:24px}.minhas .cards{margin-top:16px}.drafts{background:#fff;border-radius:16px;padding:22px;margin:-56px 0 36px;box-shadow:0 6px 24px #17372f26}.drafts .note{color:#46584f;margin:4px 0 12px}
+.drafts li{display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #d3ddd7}.drafts li:last-child{padding-bottom:0}.drafts h3{font-size:18px;flex:1 1 260px}.drafts .btn{padding:9px 18px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.hid{background:#fff;color:#8a1c12;box-shadow:inset 0 0 0 2px #8a1c12}
+.prog{display:flex;align-items:center;gap:12px;margin-top:auto}.seg{flex:1;display:flex;gap:3px}.seg i{flex:1;height:8px;background:#d3ddd7}.seg i:first-child{border-radius:4px 0 0 4px}.seg i:last-child{border-radius:0 4px 4px 0}.seg .on{background:#2f6b58}.prog small{flex:none}.minhas .card .s{margin-top:0}
+/* Cadastrar ideia. */
+[hidden]{display:none!important}.nova aside h3{font-size:16px;margin:16px 0 4px}.nova aside p{margin:0;font-size:15px}.nova{padding-bottom:56px}
+.f{margin-bottom:28px}.f>label{display:block;font-weight:700;font-size:18px;margin-bottom:6px}.f>label span{font-weight:400}.hint{margin:0 0 8px;font-size:15px;color:#46584f}.f small{font-size:14px;color:#46584f}
+input[type=text]{width:100%;min-height:50px;padding:10px 14px;font-size:18px;border:1px solid var(--line);border-radius:var(--r);background:#fff}textarea{display:block;padding:12px 14px;line-height:1.55;resize:vertical}[aria-invalid=true]{border:2px solid #a3200f!important}
+.err{color:#8a1c12;font-weight:700;margin:0 0 6px}.warn{background:#ffe2b5;border-radius:10px;padding:12px 16px;margin:10px 0 0}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:18px 20px}.drop .hint{margin:12px 0 0}input[type=file]{max-width:100%;color:transparent}input[type=file]::file-selector-button{font:inherit;font-weight:700;color:var(--g);background:#fff;border:2px solid var(--g);border-radius:99px;padding:9px 18px;margin-right:14px;cursor:pointer}
+.files li{display:flex;gap:16px;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #d3ddd7}.files span{overflow-wrap:anywhere}
+.askai{background:#f1f5f2;border-radius:14px;padding:18px 20px;margin-bottom:28px}.askai label{display:flex;gap:12px;align-items:center;font-weight:700;font-size:17px;min-height:32px}.askai input{width:22px;height:22px;flex:none;accent-color:var(--g)}.askai .hint{margin:6px 0 0 34px}
+.nova .acts{display:flex;flex-wrap:wrap;gap:12px}
+@media(max-width:760px){.two.nova aside{order:0;margin-top:-56px;box-shadow:0 6px 24px #17372f26}.two.nova{gap:0}}
+/* Footer at the bottom of short screens. */
+body{min-height:100vh;display:flex;flex-direction:column}#app{flex:1;display:flex;flex-direction:column}#app main{flex:1}
+/* Perfis, Privacidade and Sair. */
+.acts{display:flex;flex-wrap:wrap;gap:12px}.find,.leave{background:#fff;border-radius:16px;padding:24px;margin:-56px 0 32px;box-shadow:0 6px 24px #17372f26}.perfis h2{font-size:24px}.perfis .note{color:#46584f;margin:8px 0 0;font-size:15px}.perfis>.note{margin:0 0 48px}
+.find form{margin-top:12px}.find label{font-weight:600;font-size:14px}.find form div{display:flex;gap:12px;margin-top:4px}.find form .btn{flex:none}
+.perfis li{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #d3ddd7}.perfis li>div:first-child{flex:1 1 220px}.perfis li small{display:block;font-size:14px;color:#46584f;overflow-wrap:anywhere}.perfis ul{margin-top:14px}.perfis li .btn{padding:9px 16px}.has{align-self:center;color:#46584f;font-size:15px;padding:0 6px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:16px}.role{background:#f1f5f2;border-radius:16px;padding:22px 24px}.role li:last-child{padding-bottom:0}
+.priv aside li{border-top:1px solid #e6cfa4}.priv aside h2{margin-bottom:10px}.priv aside .link{text-align:left;width:100%;min-height:44px}.priv .text{font-size:17px;max-width:72ch;padding-bottom:56px}.priv .text h2{margin:36px 0 10px;scroll-margin-top:20px}.priv .text ul{list-style:disc;padding-left:22px}.priv .text li{margin-bottom:10px}.priv .text li::marker{color:#c65a00}
+.leave{max-width:720px;padding:30px 32px;font-size:18px}.gone{background:#ffe2b5;color:#241300}.gone p{margin:0 auto;padding-block:14px;width:100%}
+@media(min-width:761px){.priv aside{position:sticky;top:20px}}
+@media(max-width:760px){.pair{grid-template-columns:minmax(0,1fr)}.two.priv aside{order:0;margin-top:-56px;box-shadow:0 6px 24px #17372f26}.two.priv{gap:0}}
+/* Notices. */
+.leave>p:last-child{margin:0}.only{display:flex;flex-wrap:wrap;gap:4px 18px;font:14px/1.6 system-ui,sans-serif;border:1px dashed #80918a;border-radius:8px;padding:10px 14px;margin-bottom:40px;max-width:720px}.only [aria-current]{font-weight:700;text-decoration:none}
+/* Idea page: attachments, AI evaluation, curation, discussion and draft. */
+.one .text{padding-bottom:56px}.one .text h2{margin:0 0 10px}.one .text section{margin-bottom:36px}.one .lead h2{margin-top:22px}.meta{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}.meta .badge{align-self:center}.warn{margin:14px 0}
+.left aside{margin-bottom:16px}.left .only{margin:0}.fine{font-size:14px;margin:14px 0 8px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;text-decoration:underline}details li{padding:3px 0}details p{font-size:14px;margin:8px 0 0}
+.att li{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;padding:12px 0;border-top:1px solid #d3ddd7}.att li>div{flex:1 1 160px}.att b{overflow-wrap:anywhere}.att small{display:block;color:#46584f}.att .btn{padding:9px 18px}.att img,.ext{width:112px;height:72px;border-radius:10px;object-fit:cover;flex:none}.ext{display:grid;place-items:center;background:#dbe5df;font-weight:800}
+.cur{background:#f1f5f2;border-radius:16px;padding:24px 26px}.cur h3,.aip h3{font-size:18px;margin:24px 0 10px}.danger{background:#fff;color:#8a1c12;box-shadow:inset 0 0 0 2px #8a1c12}
+.hist li{position:relative;padding:0 0 16px 26px}.hist li::before{content:"";position:absolute;left:0;top:7px;width:12px;height:12px;border-radius:50%;background:#2f6b58}.hist li:not(:last-child)::after{content:"";position:absolute;left:5px;top:19px;bottom:-7px;width:2px;background:#b9c8c0}.hist li:last-child{padding-bottom:0}.hist small{display:block;font-size:14px;color:#46584f}
+.disc,.wait{border:1px solid #b9c8c0;border-radius:10px;padding:12px 16px}.aip dl{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0}.aip dl div{background:#f1f5f2;border-radius:14px;padding:16px 18px}.aip dt{font-weight:600}.aip dd{margin:0}.aip dd b{font-size:34px;font-weight:800;line-height:1.2}.aip .m{display:block;height:8px;border-radius:4px;background:#d3ddd7;overflow:hidden;margin:6px 0}.aip .m i{display:block;height:100%;background:#2f6b58}.aip small{font-size:14px;color:#46584f}
+.sug{list-style:disc;padding-left:22px;margin-bottom:18px}.sug li{margin-bottom:6px}.sug li::marker{color:#c65a00}
+.comments ul{border-left:3px solid #d3ddd7;padding-left:18px;margin-top:8px}.comments ul li:first-child{border-top:0;padding-top:4px}.comments .acts{gap:4px 20px}.new{display:block;font-size:16px;margin:12px 0 6px}.go{margin-top:12px}
+.stack{display:grid;gap:10px}.stack .btn{text-align:center}dialog textarea{margin:6px 0 18px}dialog .warn{font-size:15px}
+.filters .hidchk{display:flex;gap:10px;align-items:center;flex:1 1 100%}.hidchk input{width:22px;height:22px;accent-color:var(--g)}
+@media(max-width:760px){.two.one{display:flex;flex-direction:column;gap:0;padding-bottom:40px}.one .text{display:contents}.one .lead{padding-top:24px}.one .left{order:1;margin-bottom:36px}.one .text section:not(.lead){order:2}.one .left aside{margin-top:0}.aip dl{grid-template-columns:minmax(0,1fr)}.cur{padding:20px}}
+</style><body><script>
+const band=(path,title,action)=>`<div class="top"><div class="w"><nav class="crumbs" aria-label="Você está em"><span>${['<a href="#inicio">Início</a>',...path,({painel:'Painel da Gestão',perfis:'Perfis',privacidade:'Privacidade',sair:'Sair',recusado:'Acesso',restrita:'Página restrita',perdida:'Página não encontrada',minhas:'Minhas ideias',nova:draftOf()?'Editar rascunho':'Cadastrar ideia',rascunho:'Rascunho'})[screen()]||(path.length?'Ideia':'Catálogo')].join(' / ')}</span></nav><div class="line"><h1>${title}</h1>${action}</div></div></div>`;
+// Sample AI scores [cost, feasibility, execution] by idea id; null means not evaluated.
+const AI=[[4,4,4],[3,4,2],[5,4,3],[5,5,4],null,[2,3,3],[4,4,3],[4,5,4],[5,5,5]];
+const scoreBadge=i=>i.avg?`<div class="sc">${num(i.avg)}<small>${i.votes} votos</small></div>`:'<div class="sc z">Sem avaliações</div>';
+const aiScores=a=>a?`<div class="aibox"><b>Notas da IA</b><dl class="ai">${['Custo','Viabilidade','Execução'].map((l,n)=>`<dt>${l}</dt><dd><span class="m" aria-hidden="true"><i style="width:${a[n]*20}%"></i></span><b>${a[n]}</b></dd>`).join('')}</dl></div>`:'<div class="noai">Sem avaliação da IA</div>';
+const canPrioritize=i=>['Em avaliação','Avaliação encerrada','Levada à gestão'].includes(i.status);
+const ask=id=>move(id,'Priorizada','Gestão');
+function panel(){
+  const total=IDEAS.reduce((n,i)=>n+i.votes,0);
+  const all=[...STEPS,'Arquivada'].map(s=>[s,IDEAS.filter(i=>i.status===s).length]);
+  const rank=[...IDEAS].sort((a,b)=>(b.avg||0)-(a.avg||0)||b.votes-a.votes);
+  return `${band([],'Painel da Gestão','')}<div class="w painel">
+  <section class="period"><form onsubmit="return false"><h2>Participação no período</h2><label>De<input id="de" type="date" value="2026-01-01"></label><label>Até<input id="ate" type="date" value="2026-12-31"></label><button class="btn green">Ver período</button></form>
+  <dl class="kpi">${[['Ideias publicadas',IDEAS.length],['Votos',total.toLocaleString('pt-BR',{useGrouping:'always'})],['Comentários',318],['Participantes distintos',287]].map(([l,v])=>`<div><dd>${v}</dd><dt>${l}</dt></div>`).join('')}</dl>
+  <p class="note">Participantes distintos são os servidores que publicaram, votaram ou comentaram no período.</p></section>
+  <section><h2>Ideias por status</h2><p class="note">Cada barra mostra a parte do status no total de ${IDEAS.length} ideias publicadas.</p><dl class="bars">${all.map(([s,n])=>`<div><dt>${s}</dt><dd><span class="m" aria-hidden="true"><i style="width:${n/IDEAS.length*100}%"></i></span><b>${n}</b></dd></div>`).join('')}</dl></section>
+  <section><h2>Ranking das ideias</h2><p class="note">Da maior para a menor média da comunidade. As notas da IA vão de 0 a 5 e são apenas uma orientação: custo (5 = muito barato), viabilidade técnica (5 = muito viável) e execução (5 = rápida).</p>
+  <ol class="rank">${rank.map((i,n)=>`<li><span class="pos">${n+1}</span>${scoreBadge(i)}<div><h3><a href="#ideia-${i.id}">${i.title}</a></h3>${badge(i.status)}<span class="by">${isOwn(i)?'Autor: Servidor Exemplo':i.status==='Em avaliação'?'Autor não revelado':'Autor: Servidor Exemplo '+(i.id+1)}</span></div>${aiScores(AI[i.id])}<div class="act">${canPrioritize(i)?`<button class="btn" onclick="ask(${i.id})">Priorizar<span class="sr"> ${i.title}</span></button>`:''}</div></li>`).join('')}</ol></section></div><dialog id="dlg" aria-label="Priorizar ideia"></dialog>`;
+}
+// "Minhas ideias": sample drafts, the person's own ideas by id, and one hidden by moderation.
+const DRAFTS=[{title:'Sala de amamentação no edifício-sede',text:'Servidoras e eleitoras que amamentam não têm um lugar reservado no prédio.\n\nA proposta é adaptar uma sala pequena do térreo, com poltrona, pia e geladeira.',files:[{name:'planta-do-terreo.pdf',size:842000}]},{title:'Lembrete automático de prazos processuais',text:'Os prazos são controlados em planilhas separadas em cada setor.',files:[]}];
+const OWN=[2,5,3];
+const HIDDEN={id:99,hidden:true,text:'Uma lista com nome e telefone de quem oferece e de quem procura carona.',title:'Grupo de caronas com lista de telefones',status:'Em avaliação',date:'05/12/2026',avg:null,votes:0};
+const isOwn=i=>OWN.includes(i.id)||i===HIDDEN;
+const progress=s=>{const n=STEPS.indexOf(s)+1;return `<div class="prog"><span class="seg" aria-hidden="true">${STEPS.map((_,k)=>`<i class="${k<n?'on':''}"></i>`).join('')}</span><small>Etapa ${n} de ${STEPS.length}</small></div>`};
+const mineCard=i=>`<a class="card" href="#ideia-${i.id}"><div class="tags">${badge(i.status)}${i.hidden?'<span class="badge hid">Ocultada pela moderação</span>':''}</div><h2>${esc(i.title)}</h2>${progress(i.status)}<div class="s">${scoreBadge(i)}<div>${i.avg?stars(i.avg)+'<br>':''}<small>Publicada em ${i.date}</small></div></div></a>`;
+function mine(){
+  const pub=[...OWN.map(id=>IDEAS[id]),HIDDEN];
+  return `${band([],'Minhas ideias','<a class="btn" href="#nova">Cadastrar ideia</a>')}<div class="w minhas">
+  <section class="drafts"><h2>Rascunhos</h2><p class="note">Só você vê os rascunhos. Publique quando a ideia estiver pronta.</p><ul>${DRAFTS.map((d,n)=>`<li><h3><a href="#rascunho-${n}">${esc(d.title)}</a></h3><a class="btn plain" href="#nova-${n}">Continuar editando<span class="sr">: ${esc(d.title)}</span></a></li>`).join('')}</ul></section>
+  <section><h2>Publicadas</h2><div class="cards">${pub.map(mineCard).join('')}</div></section></div>`;
+}
+// "Cadastrar ideia" and "Editar rascunho": the same form; nothing is sent anywhere.
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const draftOf=()=>DRAFTS[location.hash.split('-')[1]];
+const sizeOf=b=>b<1e6?`${Math.max(1,Math.round(b/1024))} KB`:`${(b/1048576).toFixed(1).replace('.',',')} MB`;
+const isVideo=n=>/\.(mp4|webm|mov)$/i.test(n);
+let files=[];
+const fileList=()=>files.map((f,n)=>`<li><span>${esc(f.name)} <small>${sizeOf(f.size)}</small></span><button type="button" class="link" onclick="files.splice(${n},1);showFiles()">Retirar<span class="sr"> ${esc(f.name)}</span></button></li>`).join('');
+function showFiles(){
+  document.getElementById('files').innerHTML=fileList();
+  document.getElementById('video').hidden=!files.some(f=>isVideo(f.name));
+}
+function addFiles(field){files=[...files,...field.files].slice(0,LIMIT);field.value='';showFiles()}
+function count(e,max){document.getElementById(e.id+'-n').textContent=`${e.value.length.toLocaleString('pt-BR')} de ${max.toLocaleString('pt-BR')} caracteres`}
+function saveDraft(){
+  const f=['titulo','descricao'].map(id=>document.getElementById(id));
+  f.forEach(e=>{const bad=!e.value.trim();e.setAttribute('aria-invalid',bad);document.getElementById(e.id+'-erro').hidden=!bad});
+  const bad=f.find(e=>!e.value.trim()); if(bad)return bad.focus();
+  const d={title:f[0].value.trim(),text:f[1].value,files}, old=draftOf();
+  const ask=document.getElementById('ia').checked;
+  if(old){if(old.ai==='pronta'&&(old.text!==d.text||old.title!==d.title))old.ai='antiga';Object.assign(old,d)}else DRAFTS.unshift(d);
+  location.hash='rascunho-'+(old?DRAFTS.indexOf(old):0);
+  if(ask)setTimeout(askAi);
+}
+function form(){
+  const d=draftOf()||{title:'',text:'',files:[]}; files=[...d.files];
+  return `${band(['<a href="#minhas">Minhas ideias</a>'],draftOf()?'Editar rascunho':'Cadastrar ideia','')}<div class="w two nova"><aside><h2>Antes de escrever</h2>
+  <div id="aviso-dados"><h3>Não inclua dados pessoais</h3><p>Nem o seu nome, nem dados de outras pessoas, no título, na descrição ou nos anexos. O que você escrever aparece como está.</p></div>
+  <div id="aviso-autor"><h3>Quem vê que a ideia é sua</h3><p>Durante a votação, só o Laboratório de Inovação e a TI, no painel de emergência. Seu nome é revelado a todos quando a votação termina.</p></div>
+  <div><h3>Salvar não publica</h3><p>A ideia fica em rascunho, e só você a vê. Você publica quando quiser.</p></div></aside>
+  <form class="text" novalidate onsubmit="saveDraft();return false">
+  <div class="f"><label for="titulo">Título</label><p class="err" id="titulo-erro" hidden>Informe o título.</p><input id="titulo" type="text" maxlength="150" required aria-describedby="titulo-erro aviso-dados" value="${esc(d.title)}" oninput="count(this,150)"><small id="titulo-n">${d.title.length} de 150 caracteres</small></div>
+  <div class="f"><label for="descricao">Descrição</label><p class="hint" id="descricao-dica">Conte o problema e a sua proposta.</p><p class="err" id="descricao-erro" hidden>Informe a descrição.</p><textarea id="descricao" rows="9" maxlength="10000" required aria-describedby="descricao-erro descricao-dica aviso-dados aviso-autor" oninput="count(this,10000)">${esc(d.text)}</textarea><small id="descricao-n">${d.text.length} de 10.000 caracteres</small></div>
+  <div class="f"><label for="arquivos">Anexos <span>(opcional)</span></label><div class="drop"><input id="arquivos" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov" aria-describedby="limites aviso-dados" onchange="addFiles(this)"><p class="hint" id="limites">PDF, imagem (JPEG, PNG ou WebP) ou vídeo (MP4, WebM ou MOV). Até ${LIMIT} anexos, com até 20 MB por PDF ou imagem e até 200 MB por vídeo.</p></div>
+  <ul class="files" id="files" aria-label="Anexos da ideia">${fileList()}</ul><p class="warn" id="video" role="status" hidden>Os metadados do vídeo são mantidos e podem identificar você, como o local da gravação e o nome do aparelho. Confira o arquivo antes de salvar.</p></div>
+  <div class="askai"><label><input type="checkbox" id="ia" aria-describedby="aviso-ia"> Pedir avaliação da IA ao salvar</label><p class="hint" id="aviso-ia">É opcional e serve só de orientação. O título, a descrição e os anexos que a IA consegue ler são enviados ao serviço de IA do TRE e também a um provedor externo ao TRE.</p></div>
+  <div class="acts"><button class="btn">Salvar rascunho</button><a class="btn plain" href="#minhas">Cancelar</a></div></form></div>`;
+}
+const LIMIT=5;
+// "Perfis": sample people; the rules and texts are the application's.
+const person=(n,lab,ges,off)=>({name:'Servidor Exemplo'+(n?' '+n:''),mail:`exemplo${n||''}@exemplo.jus.br`,lab,ges,off});
+const PEOPLE=[person(0,true,true),person(2,true),person(3,true),person(4,false,true),person(5,false,true,true),person(6),person(7),person(8)];
+const ROLES={lab:'Laboratório de Inovação',ges:'Gestão'};
+const ABOUT={lab:'Faz a curadoria e a moderação e administra estes perfis.',ges:'Acessa o Painel da Gestão e pode priorizar ideias.'};
+let found='';
+const memberRow=(p,r)=>`<li><div><b>${p.name}</b>${p.off?' <span class="badge">Desativado</span>':''}<small>${p.mail}</small></div><button class="link" onclick="askRole('${r}',${PEOPLE.indexOf(p)})">Remover<span class="sr"> ${p.name}</span></button></li>`;
+const roleCard=r=>{const m=PEOPLE.filter(p=>p[r]);return `<section class="role"><h2>${ROLES[r]}</h2><p class="note">${ABOUT[r]}</p>${m.length?`<ul>${m.map(p=>memberRow(p,r)).join('')}</ul>`:'<p>Ninguém tem este perfil.</p>'}</section>`};
+const grant=(p,r,label,has)=>p[r]?`<span class="has">${has}</span>`:`<button class="btn plain" onclick="askRole('${r}',${PEOPLE.indexOf(p)})">${label}<span class="sr">: ${p.name}</span></button>`;
+function results(){
+  if(!found)return '';
+  const r=PEOPLE.filter(p=>!p.off&&(p.name+' '+p.mail.split('@')[0]).toLowerCase().includes(found.toLowerCase()));
+  return r.length?`<ul>${r.map(p=>`<li><div><b>${p.name}</b><small>${p.mail}</small></div><div class="acts">${grant(p,'lab','Incluir no Laboratório','Já é do Laboratório')}${grant(p,'ges','Conceder Gestão','Já tem o perfil Gestão')}</div></li>`).join('')}</ul>`:'<p>Ninguém encontrado.</p>';
+}
+function findPeople(){found=document.getElementById('quem').value.trim();document.getElementById('found').innerHTML=results()}
+function askRole(r,n){
+  const p=PEOPLE[n], on=!p[r], self=n===0, lab=r==='lab', d=document.getElementById('dlg');
+  const [h,t]=on?(lab?['Incluir no Laboratório de Inovação?',`${p.name} passará a fazer a curadoria e a moderação das ideias e a administrar os perfis, a partir da próxima ação.`]:['Conceder o perfil Gestão?',`${p.name} passará a acessar o Painel da Gestão e a poder priorizar ideias, a partir da próxima ação.`])
+    :lab?['Remover do Laboratório de Inovação?',self?'Você perderá as funções de curadoria a partir da próxima ação e sairá desta página.':`${p.name} perderá as funções de curadoria a partir da próxima ação.`]:['Retirar o perfil Gestão?',`${p.name} perderá o acesso ao Painel da Gestão a partir da próxima ação.`];
+  d.innerHTML=`<h2>${h}</h2><p>${t}</p><p class="err" id="norole" role="alert" hidden>O Laboratório precisa ter ao menos uma pessoa ativa.</p><div class="acts"><button class="btn" id="yes">Confirmar</button><button class="btn plain" id="no">Cancelar</button></div>`;
+  document.getElementById('no').onclick=()=>d.close();
+  document.getElementById('yes').onclick=()=>{
+    if(!on&&lab&&PEOPLE.filter(x=>x.lab&&!x.off).length===1)return document.getElementById('norole').hidden=false;
+    const y=scrollY; d.close(); p[r]=on;
+    if(self&&lab&&!on){p[r]=true;location.hash='catalogo'}else{route();scrollTo(0,y)}
+  };
+  d.showModal();
+}
+const roles=()=>`${band([],'Perfis','')}<div class="w perfis"><section class="find"><h2>Incluir pessoas</h2><form role="search" onsubmit="findPeople();return false"><label for="quem">Buscar servidor por nome ou login</label><div><input id="quem" type="search" maxlength="200" autocomplete="off" aria-describedby="ajuda" value="${esc(found)}"><button class="btn green">Buscar</button></div></form>
+  <p class="note" id="ajuda">Só aparecem pessoas que já entraram no Castanha ao menos uma vez e que não estão desativadas. Se alguém não aparecer, peça que entre primeiro.</p><div id="found" aria-live="polite">${results()}</div></section>
+  <div class="pair">${roleCard('lab')}${roleCard('ges')}</div><p class="note">Cada concessão e remoção fica registrada.</p></div><dialog id="dlg" aria-label="Confirmar mudança de perfil"></dialog>`;
+// "Privacidade": the text comes from the application.
+const PRIVACY='<p> Esta página explica quais dados pessoais o Castanha trata, para quê, quem os vê e por quanto tempo ficam guardados. </p> <h2 id="p0" tabindex="-1">Como você entra</h2> <p> A entrada usa o login único do TRE-PI. O catálogo não recebe nem guarda a sua senha, e não guarda a data do seu último acesso. </p> <p> Só a conta institucional é aceita. Se alguém tenta entrar com uma conta de fora do TRE-PI, o catálogo registra o e-mail usado, a data e a hora, para que a TI possa investigar. Só a TI vê esse registro. </p> <p> O login único envia também o seu CPF, o seu vínculo com o TRE-PI e outros dados do seu perfil que estiverem preenchidos, porque o Castanha segue a configuração comum aos sistemas do tribunal. O Castanha não usa esses dados: não os copia para o seu cadastro, não os mostra em tela alguma, não os envia a outro serviço, inclusive a IA, e não os escreve nos registros técnicos. Eles ficam guardados, junto com a prova de login, só enquanto a sua sessão estiver aberta, porque ela é necessária para encerrar também a conta institucional quando você sai. São apagados quando você sai ou quando a TI desativa o seu acesso; se a sessão expirar, em até 1 dia depois do fim do prazo. </p> <p> Cada troca do seu e-mail percebida na entrada é registrada só com a pessoa, a data e a hora, sem o e-mail antigo nem o novo. Só a TI vê esse registro. </p> <h2 id="p1" tabindex="-1">Quais dados são tratados e para quê</h2> <ul> <li> <strong>Identificação:</strong> nome, e-mail institucional, login e o identificador da sua conta, para reconhecer você e enviar avisos por e-mail. </li> <li> <strong>Participação:</strong> as ideias, os anexos, os votos e os comentários que você envia, para o funcionamento do catálogo. </li> <li> <strong>Perfis e decisões:</strong> quem recebeu ou perdeu um perfil, mudou o status de uma ideia ou ocultou um conteúdo, para prestação de contas. </li> </ul> <h2 id="p2" tabindex="-1">Quem vê cada dado</h2> <ul> <li> O nome de quem vota e de quem comenta é visível a todos os servidores que usam o catálogo. </li> <li>A nota que cada pessoa deu não é exibida. Aparecem só a média e o número de votos.</li> <li> O autor de uma ideia não é mostrado aos demais servidores nem à Gestão enquanto a votação está aberta. Ele é revelado a todos quando a votação termina pela primeira vez. </li> <li> Há duas exceções: o Laboratório de Inovação e a TI (no painel de emergência) podem ver o autor mesmo durante a votação. A TI também pode ver as notas individuais. </li> <li> O sistema não revela o autor durante a votação, mas não impede que alguém o deduza por pistas, como o estilo do texto. </li> </ul> <h2 id="p3" tabindex="-1">Uso de inteligência artificial</h2> <p> Quando o autor pede a avaliação da IA, o título, a descrição e os anexos que ela consegue ler são enviados ao serviço de IA do TRE-PI, que os repassa a um provedor externo ao TRE-PI. O catálogo não acrescenta o nome nem outro dado do autor. O que estiver escrito na ideia ou nos anexos é enviado como está. </p> <p> <strong>Provedor externo:</strong> ainda não foi informado. A IA só pode ser ligada depois que ele constar desta página. </p> <h2 id="p4" tabindex="-1">Por quanto tempo os dados são guardados</h2> <ul> <li> Os e-mails enviados pelo catálogo, com seu texto, são apagados 90 dias após o envio ou, se não puderem ser entregues, após a criação. </li> <li> O registro de uma tentativa de entrada com conta de fora do TRE-PI é apagado 90 dias depois da tentativa. </li> <li>Rascunhos ficam guardados até que o autor os publique ou exclua.</li> <li> Ideias publicadas, votos, comentários, cadastro e registros de decisões ficam guardados enquanto o catálogo existir, salvo o que for decidido em um pedido como os descritos abaixo. </li> </ul> <h2 id="p5" tabindex="-1">Seus direitos e contato</h2> <p> Para pedir acesso, correção ou eliminação de dados pessoais, fale com o encarregado de dados do TRE-PI. O canal atende também quem não usa o catálogo, como a pessoa que teve a entrada recusada. Nome e e-mail são corrigidos na conta institucional e atualizados aqui no acesso seguinte. </p> <p> <strong>Canal do encarregado:</strong> ainda não foi informado nesta instalação. </p>';
+const TOPICS=['Como você entra', 'Quais dados são tratados e para quê', 'Quem vê cada dado', 'Uso de inteligência artificial', 'Por quanto tempo os dados são guardados', 'Seus direitos e contato'];
+function goTopic(n){const e=document.getElementById('p'+n);e.scrollIntoView();e.focus({preventScroll:true})}
+const privacy=()=>`${band([],'Privacidade','')}<div class="w two priv"><aside><h2>Nesta página</h2><ul>${TOPICS.map((t,n)=>`<li><button class="link" onclick="goTopic(${n})">${t}</button></li>`).join('')}</ul></aside><div class="text">${PRIVACY}</div></div>`;
+// "Sair": confirming leads to the home page, which says so once.
+let gone=false;
+const justLeft=()=>{const s=gone?'<div class="gone"><p class="w" role="status"><b>Você saiu</b> do Castanha e da sua conta institucional neste navegador.</p></div>':'';gone=false;return s};
+const leave=()=>`${band([],'Sair do Castanha?','')}<div class="w"><section class="leave"><p><b>Sair encerra também a sua conta institucional</b> (login único do TRE-PI) neste navegador e as sessões abertas com ela em outros sistemas.</p><p>Antes de confirmar, salve o que estiver fazendo nesses sistemas.</p><div class="acts"><button class="btn" onclick="gone=true;location.hash='inicio'">Confirmar</button><button class="btn plain" onclick="history.length>1?history.back():location.hash='catalogo'">Cancelar</button></div></section></div>`;
+// Short notices: one title, a text and at most one action. The texts are the application's.
+const notice=(title,text,action,extra='')=>`${band([],title,'')}<div class="w"><section class="leave">${text.map(t=>`<p>${t}</p>`).join('')}${action?`<div class="acts"><a class="btn" href="#catalogo">${action}</a></div>`:''}</section>${extra}</div>`;
+const REFUSALS={
+ '':['Conta de fora do TRE-PI','Acesso não permitido',['O Castanha só aceita a conta institucional do TRE-PI, e a conta usada é de fora dele.','Esta tentativa foi registrada com o e-mail usado, a data e a hora. Veja como esse dado é tratado na <a href="#privacidade">página de privacidade</a>.'],'Entrar com outra conta'],
+ cadastro:['E-mail já usado','Acesso não permitido',['O e-mail da sua conta já está ligado a outro cadastro do Castanha.','Procure a TI do TRE-PI, que pode liberar o e-mail para você entrar.'],''],
+ desativado:['Cadastro desativado','Acesso não permitido',['O seu cadastro no Castanha está desativado.','Procure a TI do TRE-PI se precisar voltar a usar o Castanha.'],''],
+ falha:['Falha na entrada','Não foi possível concluir a entrada',['Tente de novo em alguns minutos. Se o problema continuar, procure a TI do TRE-PI.'],'Entrar com a conta institucional'],
+};
+const refused=()=>{
+  const k=location.hash.split('-')[1]||'', r=REFUSALS[k]||REFUSALS[''];
+  return notice(r[1],r[2],r[3],`<p class="only">Só neste modelo, veja cada motivo: ${Object.entries(REFUSALS).map(([n,x])=>`<a href="#recusado${n&&'-'+n}"${n===k?' aria-current="true"':''}>${x[0]}</a>`).join(' ')}</p>`);
+};
+const forbidden=()=>notice('Página restrita',['Seu perfil não dá acesso a esta página.'],'Voltar ao catálogo');
+const lost=()=>notice('Página não encontrada',['O endereço pode ter mudado ou sido digitado com erro.'],'Voltar ao catálogo');
+// The idea page as each person sees it. Everything changes only in memory.
+let who=null, replying=null, showHidden=false;
+const VIEWERS={servidor:'Servidor',autor:'Autor',lab:'Laboratório',gestao:'Gestão'};
+const viewer=i=>who&&who.id===i.id?who.role:isOwn(i)?'autor':'servidor';
+const byId=n=>n===HIDDEN.id?HIDDEN:IDEAS[n]||IDEAS[0];
+const redo=()=>{const y=scrollY;route();scrollTo(0,y)};
+const seeAs=(id,role)=>{who={id,role};replying=null;redo()};
+const revealed=i=>i.revealed??=i.status!=='Em avaliação';
+const authorOf=i=>isOwn(i)?'Servidor Exemplo':'Servidor Exemplo '+(i.id+1);
+const dayAfter=(d,n)=>{const [a,b,c]=d.split('/');return new Date(c,b-1,+a+n).toLocaleDateString('pt-BR')};
+const TODAY='24/12/2026';
+const NEXT={'Em avaliação':['Avaliação encerrada','Levada à gestão'],'Avaliação encerrada':['Levada à gestão','Arquivada'],'Levada à gestão':['Priorizada','Arquivada'],'Priorizada':['Em execução'],'Em execução':['Implantada']};
+const VERB={'Avaliação encerrada':'Encerrar a avaliação','Levada à gestão':'Levar à gestão','Priorizada':'Marcar como priorizada','Em execução':'Marcar como em execução','Implantada':'Marcar como implantada','Arquivada':'Arquivar'};
+const past=i=>i.past??=['Rascunho',...STEPS.slice(0,STEPS.indexOf(i.status)+1)].slice(1).map((to,n,a)=>({date:dayAfter(i.date,n*4),from:n?a[n-1]:'Rascunho',to,by:n?'Servidor Exemplo 2 (Laboratório de Inovação)':authorOf(i)+' (autor da ideia)'}));
+const lastChange=i=>{const e=[];past(i).forEach(c=>c.undo?e.pop():e.push(c));return e.length>1?e.at(-1):null};
+const REMIND='<p class="warn" id="lembrete">Não divulgue quem é o autor da ideia, nem por indícios: ele ainda não foi revelado aos demais servidores.</p>';
+// One confirmation for everything; `why` is '', 'opcional' or 'obrigatória'.
+function confirmBox({title,text,label='Confirmar',why='',remind=false},done){
+  const d=document.getElementById('dlg'), $=s=>d.querySelector(s);
+  d.innerHTML=`<h2>${title}</h2><p>${text}</p>${why?`<label for="why"><b>Justificativa</b> (${why})</label>${remind?REMIND:''}<p class="err" hidden>Informe a justificativa.</p><textarea id="why" rows="4" maxlength="2000"></textarea>`:''}<div class="acts"><button class="btn" id="yes">${label}</button><button class="btn plain" id="no">Cancelar</button></div>`;
+  $('#no').onclick=()=>d.close();
+  $('#yes').onclick=()=>{
+    const t=why?$('#why').value.trim():'';
+    if(why==='obrigatória'&&!t){$('.err').hidden=false;$('#why').setAttribute('aria-invalid',true);return $('#why').focus()}
+    d.close();done(t);
+  };
+  d.showModal();
+}
+function setStatus(i,to,by,extra={}){
+  const closes=i.status==='Em avaliação';
+  past(i).push({date:TODAY,from:i.status,to,by,...extra}); i.status=to; if(closes)i.revealed=true; redo();
+}
+function move(id,to,role='Laboratório de Inovação'){
+  const i=byId(id), g=role==='Gestão';
+  confirmBox({title:g?'Priorizar a ideia?':VERB[to]+'?',label:g?'Priorizar':'Confirmar',text:`A ideia passará de "${i.status}" para "${to}".${i.status==='Em avaliação'?' A votação será encerrada e o autor passará a ser exibido a todos.':''} ${g?'O autor e o Laboratório de Inovação receberão um e-mail.':'O autor receberá um e-mail.'}`},()=>setStatus(i,to,`Servidor Exemplo (${role})`));
+}
+function undo(id){
+  const i=byId(id), back=lastChange(i).from;
+  confirmBox({title:'Desfazer a última mudança?',why:'obrigatória',remind:i.status==='Em avaliação',text:`A ideia voltará de "${i.status}" para "${back}". Se voltar a "Em avaliação", a votação é reaberta, os votos anteriores são mantidos e o autor continua visível. O autor receberá um e-mail com a justificativa.`},why=>setStatus(i,back,'Servidor Exemplo (Laboratório de Inovação)',{undo:true,why}));
+}
+function hideIdea(id){
+  const i=byId(id), remind=i.status==='Em avaliação';
+  i.hidden?confirmBox({title:'Restaurar a ideia?',text:'A ideia voltará a aparecer no catálogo e nas buscas.',label:'Restaurar',why:'opcional',remind},()=>{i.hidden=false;redo()})
+    :confirmBox({title:'Ocultar a ideia?',text:'A ideia deixará de aparecer no catálogo e nas buscas para os demais servidores. Nada é apagado: votos e comentários são mantidos. O autor receberá um e-mail com a justificativa.',label:'Ocultar',why:'obrigatória',remind},()=>{i.hidden=true;redo()});
+}
+const curation=i=>`<section class="cur"><h2>Curadoria</h2><p class="hint">Só o Laboratório vê esta parte.</p>${i.hidden?'<p class="warn">Esta ideia está ocultada. Restaure a ideia antes de mudar o status ou desfazer uma mudança.</p>':''}
+  <div class="acts">${i.hidden?`<button class="btn green" onclick="hideIdea(${i.id})">Restaurar a ideia</button>`:`${(NEXT[i.status]||[]).map(s=>`<button class="btn ${s==='Arquivada'?'plain':'green'}" onclick="move(${i.id},'${s}')">${VERB[s]}</button>`).join('')}${lastChange(i)?`<button class="btn plain" onclick="undo(${i.id})">Desfazer a última mudança</button>`:''}<button class="btn danger" onclick="hideIdea(${i.id})">Ocultar a ideia</button>`}</div>
+  <h3>Histórico de status</h3><ol class="hist">${past(i).map(c=>`<li><b>${c.undo?'Mudança desfeita: ':''}${c.from} → ${c.to}</b><small>${c.date} · por ${c.by}</small>${c.why?`<small>Justificativa: ${esc(c.why)}</small>`:''}</li>`).join('')}</ol></section>`;
+// Attachments: only the author and the Laboratório see the original names.
+const CHAT="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270"><rect width="480" height="270" fill="#e3ece6"/><rect x="150" y="20" width="180" height="260" rx="18" fill="#17372f"/><rect x="160" y="44" width="160" height="236" fill="#fff"/><rect x="170" y="60" width="104" height="34" rx="10" fill="#dbe5df"/><rect x="206" y="106" width="104" height="34" rx="10" fill="#ffe2b5"/><rect x="170" y="152" width="120" height="50" rx="10" fill="#dbe5df"/><rect x="230" y="214" width="80" height="34" rx="10" fill="#ffe2b5"/></svg>');
+const IDEAS_FILES={0:[{name:'fluxo-do-agendamento.pdf',size:842000,alias:'anexo-3fa91c07.pdf'},{name:'tela-de-exemplo.png',size:215000,alias:'anexo-b20e64d8.png',src:CHAT}]};
+const attachments=(list,original)=>list.length?`<section class="att"><h2>Anexos</h2><ul>${list.map((f,n)=>{const name=esc(original?f.name:f.alias||`anexo-${n+1}.${f.name.split('.').pop()}`);return `<li>${f.src?`<img src="${f.src}" alt="Imagem anexada: ${name}">`:`<span class="ext" aria-hidden="true">${esc(f.name.split('.').pop().toUpperCase())}</span>`}<div><b>${name}</b><small>${sizeOf(f.size)}</small></div><a class="btn plain" href="javascript:void 0">Baixar<span class="sr"> ${name}</span></a></li>`}).join('')}</ul></section>`:'';
+// AI evaluation, for the author and the Laboratório.
+const SUGGEST=['Conte quantas pessoas são atendidas por dia e quanto tempo elas esperam hoje.','Diga quem cuidaria da proposta depois do piloto.','Explique como atender quem não usa a internet.'];
+const PROVIDER='<p class="hint" id="aviso-ia">O título, a descrição e os anexos que a IA consegue ler são enviados ao serviço de IA do TRE e também a um provedor externo ao TRE.</p>';
+const askButton=t=>`${PROVIDER}<button class="btn plain" aria-describedby="aviso-ia" onclick="askAi()">${t}</button>`;
+function aiPanel(state,scores,canAsk){
+  const done=state==='pronta'||state==='antiga';
+  return `<section class="aip"><h2>Avaliação da IA</h2><p class="hint">Só o autor e o Laboratório veem esta parte.</p>${
+    done?`${state==='antiga'?'<p class="warn">Esta avaliação se refere a uma versão anterior da ideia.</p>':''}<p class="disc">Avaliação gerada automaticamente por IA; é apenas uma orientação.</p>
+    <dl>${[['Custo','5 = muito barato'],['Viabilidade técnica','5 = muito viável'],['Execução','5 = rápida de executar']].map(([l,m],n)=>`<div><dt>${l}</dt><dd><b>${scores[n]}</b> de 5<span class="m" aria-hidden="true"><i style="width:${scores[n]*20}%"></i></span><small>${m}</small></dd></div>`).join('')}</dl>
+    <h3>Sugestões</h3><ul class="sug">${SUGGEST.map(s=>`<li>${s}</li>`).join('')}</ul>${canAsk?askButton('Enviar de novo para a IA'):''}`
+    :state==='pendente'?'<p role="status" class="wait">Avaliação pedida. Ela fica pendente até a IA responder, e você recebe um e-mail quando estiver pronta. Não é preciso esperar nesta página.</p>'
+    :state==='falhou'?`<p>A avaliação falhou. Isso não afeta a ideia.</p>${canAsk?askButton('Tentar de novo'):''}`
+    :`<p>Esta ideia ainda não foi avaliada pela IA.</p>${canAsk?askButton('Enviar para a IA'):''}`}</section>`;
+}
+function askAi(){
+  const d=draftOf(); d.ai='pendente'; redo();
+  setTimeout(()=>{if(d.ai==='pendente'){d.ai='pronta';if(screen()==='rascunho'&&draftOf()===d)redo()}},4000);
+}
+// Discussion.
+const talk=i=>i.talk??=i.id<9?[{by:COMMENTS[0][0],date:COMMENTS[0][1],text:COMMENTS[0][2],kids:[{by:'Servidor Exemplo C',date:'20/12/2026',text:'Concordo. Aqui a fila começa antes das 8h.',kids:[]}]},{by:COMMENTS[1][0],date:COMMENTS[1][1],text:COMMENTS[1][2],kids:[]}]:[];
+const findTalk=(i,path)=>path.split('.').reduce((c,n)=>(c?c.kids:talk(i))[n],null);
+function sendTalk(id,path){
+  const i=byId(id), f=document.getElementById(path===''?'novo':'resposta'), t=f.value.trim(); if(!t)return f.focus();
+  (path===''?talk(i):findTalk(i,path).kids).push({by:'Servidor Exemplo',date:TODAY,text:t,kids:[]}); replying=null; redo();
+}
+function moderate(id,path){
+  const i=byId(id), c=findTalk(i,path), remind=i.status==='Em avaliação';
+  confirmBox(c.hidden?{title:'Restaurar o comentário?',text:'O comentário voltará a ser exibido a todos.',label:'Restaurar',why:'opcional',remind}:{title:'Ocultar o comentário?',text:'O comentário deixará de ser exibido aos demais servidores; as respostas continuam visíveis. Nada é apagado. O autor do comentário receberá um e-mail com a justificativa.',label:'Ocultar',why:'obrigatória',remind},()=>{c.hidden=!c.hidden;redo()});
+}
+function discussion(i,v){
+  const open=['Em avaliação','Avaliação encerrada','Levada à gestão','Priorizada'].includes(i.status), can=open&&(!i.hidden||v==='lab'), lab=v==='lab';
+  const node=(c,p)=>`<li>${c.hidden?'<p class="warn">Comentário ocultado pela moderação.</p>':''}${c.hidden&&!lab?'':`<b>${c.by}</b> <small>${c.date}</small><p>${esc(c.text)}</p>`}<div class="acts">${can&&replying!==p?`<button class="link" onclick="replying='${p}';redo();document.getElementById('resposta').focus()">Responder<span class="sr"> a ${c.by}</span></button>`:''}${lab?`<button class="link" onclick="moderate(${i.id},'${p}')">${c.hidden?'Restaurar':'Ocultar'} comentário<span class="sr"> de ${c.by}</span></button>`:''}</div>${replying===p&&can?`<label class="new" for="resposta">Sua resposta a ${c.by}</label><textarea id="resposta" rows="3"></textarea><div class="acts go"><button class="btn" onclick="sendTalk(${i.id},'${p}')">Enviar resposta</button><button class="btn plain" onclick="replying=null;redo()">Cancelar</button></div>`:''}${c.kids.length?`<ul>${c.kids.map((k,n)=>node(k,p+'.'+n)).join('')}</ul>`:''}</li>`;
+  return `<section class="disc-s"><h2>Discussão</h2>${!open?'<p class="warn">A discussão está encerrada: os comentários continuam visíveis, mas não aceitam novos comentários nem respostas.</p>':!can?'<p class="warn">Esta ideia foi ocultada pela moderação. Só o Laboratório de Inovação pode comentar nela.</p>':''}
+  ${talk(i).length?`<ul class="comments">${talk(i).map((c,n)=>node(c,''+n)).join('')}</ul>`:'<p>Ainda não há comentários.</p>'}${can?`<label class="new" for="novo">Seu comentário</label>${i.status==='Em avaliação'&&lab?REMIND:''}<textarea id="novo" rows="3"></textarea><div class="acts go"><button class="btn" onclick="sendTalk(${i.id},'')">Comentar</button></div>`:''}</section>`;
+}
+const voteArea=(i,v)=>i.status!=='Em avaliação'?'<p>A votação desta ideia está encerrada.</p>':v==='autor'?'<p>Você é o autor desta ideia e não pode avaliá-la.</p>':v==='lab'?'<p>Quem integra o Laboratório de Inovação não avalia ideias.</p>':i.hidden?'':vote();
+const voters=i=>i.votes?`<details><summary>Quem avaliou</summary><ul>${['A','B','C','D','E'].map(x=>`<li>Servidor Exemplo ${x}</li>`).join('')}</ul><p>Mostrando 5 de ${i.votes} pessoas.</p></details>`:'';
+function ideaPage(x){
+  const i=byId(+location.hash.split('-')[1]||0), v=viewer(i), inside=v==='lab'||v==='autor', known=inside||revealed(i);
+  const files=i.files||IDEAS_FILES[i.id]||[];
+  return `${band(['<a href="#catalogo">Catálogo</a>'],esc(i.title),'')}<div class="w two one"><div class="left"><aside><h2>Avaliação da comunidade</h2><p>${i.avg?`<span class="big">${num(i.avg)}</span> de 5<br>${stars(i.avg)} ${i.votes} votos`:'Sem avaliações'}</p>${voteArea(i,v)}${i.status==='Em avaliação'&&!revealed(i)?secret:''}<p class="fine">O nome de quem avalia é visível a todos. A nota de cada pessoa não: só você vê a sua.</p>${voters(i)}</aside>
+  <p class="only">Só neste modelo, veja a tela como: ${Object.entries(VIEWERS).map(([k,l])=>`<a href="javascript:seeAs(${i.id},'${k}')"${k===v?' aria-current="true"':''}>${l}</a>`).join(' ')}</p></div>
+  <div class="text"><section class="lead"><div class="meta">${badge(i.status)}${i.hidden?'<span class="badge hid">Ocultada pela moderação</span>':''}<span>Publicada em ${i.date}</span>${known?`<span>Autor: ${authorOf(i)}</span>`:''}</div>${i.hidden?'<p class="warn">Esta ideia foi ocultada pela moderação e não aparece no catálogo.</p>':''}<h2>Descrição</h2>${i.text?paras(i.text):desc()}</section>
+  ${attachments(files,inside)}${v==='gestao'&&canPrioritize(i)&&!i.hidden?`<section class="cur"><h2>Decisão da Gestão</h2><p class="hint">Só a Gestão vê esta parte.</p><div class="acts"><button class="btn" onclick="move(${i.id},'Priorizada','Gestão')">Priorizar</button></div></section>`:''}${v==='lab'?curation(i):''}${inside?aiPanel(AI[i.id]?'pronta':'',AI[i.id],false):''}${discussion(i,v)}</div></div><dialog id="dlg" aria-label="Confirmação"></dialog>`;
+}
+const paras=t=>t.split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join('');
+// The draft, before publishing.
+const AI_STATES={'':'sem avaliação',pendente:'pendente',pronta:'pronta',antiga:'desatualizada',falhou:'falhou'};
+function draftPage(){
+  const d=draftOf(); if(!d)return M.mine(); const n=DRAFTS.indexOf(d);
+  return `${band(['<a href="#minhas">Minhas ideias</a>'],esc(d.title),'')}<div class="w two one draft"><div class="left"><aside><h2>Próximo passo</h2><p id="aviso-publicar">Ao publicar, a ideia aparece no catálogo, sem o seu nome, e abre para votação. Depois disso, não pode mais ser editada nem excluída. A avaliação da IA não é necessária.</p><div class="stack"><button class="btn" aria-describedby="aviso-publicar" onclick="publish(${n})">Publicar</button><a class="btn plain" href="#nova-${n}">Editar</a><button class="btn danger" onclick="dropDraft(${n})">Excluir rascunho</button></div></aside>
+  <p class="only">Só neste modelo, veja a avaliação da IA: ${Object.entries(AI_STATES).map(([k,l])=>`<a href="javascript:void(DRAFTS[${n}].ai='${k}',redo())"${k===(d.ai||'')?' aria-current="true"':''}>${l}</a>`).join(' ')}</p></div>
+  <div class="text"><section class="lead"><div class="meta">${badge('Rascunho')}<span>Só você vê este rascunho.</span></div><h2>Descrição</h2>${paras(d.text)}</section>${attachments(d.files,true)}${aiPanel(d.ai||'',[4,5,4],true)}</div></div><dialog id="dlg" aria-label="Confirmação"></dialog>`;
+}
+function publish(n){confirmBox({title:'Publicar a ideia?',text:'Depois de publicada, ela não poderá mais ser editada nem excluída.',label:'Publicar'},()=>{
+  const d=DRAFTS.splice(n,1)[0], id=IDEAS.length;
+  IDEAS.push({id,title:d.title,text:d.text,files:d.files,status:'Em avaliação',date:TODAY,avg:null,votes:0,talk:[]}); OWN.unshift(id); AI[id]=d.ai==='pronta'||d.ai==='antiga'?[4,5,4]:null; location.hash='ideia-'+id;
+})}
+function dropDraft(n){confirmBox({title:'Excluir o rascunho?',text:'Ele e os anexos serão apagados, sem volta.',label:'Excluir'},()=>{DRAFTS.splice(n,1);location.hash='minhas'})}
+window.M={draft:draftPage,refused,forbidden,lost,roles,privacy,leave,panel,form,mine,
+ shell:(c,v)=>`<header><div class="w"><a class="logo" href="#inicio"><img src="castanha.png" alt="">Castanha</a>${v==='inicio'||v==='recusado'?'<nav></nav><a href="#catalogo">Entrar</a>':`<nav aria-label="Principal">${nav()}</nav><span>Servidor Exemplo</span><a href="#sair">Sair</a>`}</div></header><main class="${v==='ideia'?'idea':''}">${c}</main><footer><div class="w">Tribunal Regional Eleitoral do Piauí · <a href="#privacidade">Privacidade</a></div></footer>`,
+ home:()=>`${justLeft()}<div class="hero"><div class="w"><div><h1>Toda ideia nasce de uma semente</h1><p>${INTRO}</p><a class="btn" href="#catalogo">Entrar com a conta institucional</a></div><img src="castanha.png" alt=""></div></div><div class="w do">${DO.map(d=>`<div><h2>${d[0]}</h2><p>${d[1]}</p></div>`).join('')}</div>`,
+ catalog:()=>`${band([],"Catálogo de ideias",'<a class="btn" href="#nova">Cadastrar ideia</a>')}<div class="w">${filters().replace('</form>','<label class="hidchk"><input type="checkbox" id="oc" onchange="showHidden=this.checked;window.list()"'+(showHidden?' checked':'')+'> Mostrar também as ocultadas</label></form>')}<div class="cards" id="list"></div></div>`,
+ hiddenIdeas:()=>HIDDEN.hidden?[HIDDEN]:[],
+ item:i=>`<a class="card" href="#ideia-${i.id}"><div class="tags">${badge(i.status)}${i.hidden?'<span class="badge hid">Ocultada</span>':''}</div><h2>${esc(i.title)}</h2><div class="s">${i.avg?`<div class="sc">${num(i.avg)}<small>${i.votes} votos</small></div>`:'<div class="sc z">Sem avaliações</div>'}<div>${i.avg?stars(i.avg)+"<br>":""}<small>Publicada em ${i.date}</small></div></div></a>`,
+ idea:ideaPage};
+</script><script src="base.js"></script></body></html>
