@@ -18,8 +18,8 @@ todas as telas, sem mudar o que o sistema faz.
 
 - [modelo/modelo-g-caju-pomar.html](modelo/modelo-g-caju-pomar.html): a referência visual aprovada.
   Abre direto no navegador. O link "Todos os modelos" não funciona nesta cópia.
-- [diferencas.md](diferencas.md): as 88 diferenças de comportamento ou de texto entre o modelo e a
-  aplicação, numeradas de D-01 a D-88, cada uma com uma recomendação.
+- [diferencas.md](diferencas.md): as 94 diferenças de comportamento ou de texto entre o modelo e a
+  aplicação, numeradas de D-01 a D-94, cada uma com uma recomendação.
 
 **O que vale quando os documentos discordam**, nesta ordem:
 
@@ -195,7 +195,7 @@ e com ampliação de 200%.
 **Acessibilidade e celular**
 
 - **FR-219**: Todas as telas DEVEM seguir o eMAG, e todas as ações DEVEM poder ser feitas só com o teclado.
-- **FR-220**: A ordem de leitura e de foco DEVE ser a mesma ordem visual, no computador e no celular.
+- **FR-220**: A ordem de leitura e de foco DEVE ser a mesma ordem visual, no computador e no celular. Há uma única exceção, confirmada pelo responsável em 2026-12-26: na página da ideia, no computador, o leitor de tela lê a descrição antes do quadro lateral que está à esquerda dela (votação ou "Próximo passo"). A ordem do foco continua igual à visual (D-21; [research.md](research.md), R206).
 - **FR-221**: O foco DEVE ser visível em todos os elementos acionáveis, sobre fundo claro e escuro, com contraste mínimo de 3 para 1 em relação ao fundo.
 - **FR-222**: Textos DEVEM ter contraste mínimo de 4,5 para 1 (3 para 1 em textos grandes). Bordas de campos e símbolos que transmitem informação DEVEM ter no mínimo 3 para 1. Onde uma cor do modelo não atender, ela DEVE ser ajustada ao tom mais próximo que atenda.
 - **FR-223**: Nenhuma informação DEVE depender só da cor. Estrelas escolhidas e não escolhidas DEVEM ter formas diferentes (D-26).
@@ -228,7 +228,7 @@ A constituição (Princípio IV) pede que cada passo extra seja justificado.
 - **SC-205**: 100% das verificações de permissão e de anonimato da spec 001 continuam passando, sem alteração, e a API não muda.
 - **SC-206**: Nenhuma tela apresenta rolagem horizontal da página a partir de 320 pixels de largura.
 - **SC-207**: Nenhuma tela faz pedido a serviços de fora do Castanha.
-- **SC-208**: As 88 diferenças listadas têm resultado verificado: cada uma aparece no produto conforme a decisão ou a recomendação.
+- **SC-208**: As 94 diferenças listadas têm resultado verificado: cada uma aparece no produto conforme a decisão ou a recomendação.
 - **SC-209**: Os limites de tempo e de cliques da spec 001 (SC-001, SC-002 e SC-009 daquela spec) continuam atendidos.
 - **SC-210**: O responsável pelo produto compara cada tela com o modelo e aprova todas antes da entrega.
 

@@ -172,6 +172,20 @@ servidor, por isso não mostra erros, esperas nem listas longas.
 |----|----------|--------------|---------|
 | D-88 | O modelo trocou "catálogo" por "Castanha" em algumas telas. O nome antigo do sistema continua na Privacidade (também no modelo), no aviso de fora do ar, na falha de conexão e no título da aba do acesso recusado. | Ajuste: usar "Castanha" quando a palavra é o nome do sistema. "Catálogo" continua sendo a tela com a lista de ideias | Ajuste: usar "Castanha" quando a palavra é o nome do sistema. "Catálogo" continua sendo a tela com a lista de ideias|
 
+## 5. Encontradas no plano
+
+Acrescentadas em 2026-12-26, como pede o FR-205. Vale a recomendação enquanto a decisão estiver vazia.
+O SC-208 se aplica também a elas.
+
+| Nº | Tela | Situação | Recomendação | Decisão |
+|----|------|----------|--------------|---------|
+| D-89 | Cadastro | A janela do "Cancelar" (D-59) não tem texto no modelo. | "Descartar o que não foi salvo?" "O que você escreveu ou anexou e ainda não salvou será perdido." Botões "Descartar" e "Continuar editando" | Aceita (recomendação) |
+| D-90 | Ideia | A janela do anexo (D-28) não existe no modelo. | Título: o nome do anexo que a pessoa já vê. Quadrado: "Abrir a imagem …" ou "Abrir o vídeo …", para leitor de tela. Falha: "O navegador não conseguiu mostrar este arquivo. Use o botão Baixar." | Aceita (recomendação) |
+| D-91 | Cadastro | A D-44 pede deixar claro que "Excluir" apaga na hora, sem dar o texto. | "Excluir apaga o anexo na hora, mesmo que você não salve o rascunho." em "Anexos já enviados" | Aceita (recomendação) |
+| D-92 | Todas | A D-53 põe ponto de milhar só no Painel. | O mesmo formato nos votos e nas contagens das outras telas: "1.202 votos" | Aceita (recomendação) |
+| D-93 | Todas | Hoje, ao trocar de tela, a página pode abrir já rolada, com o topo escondido. | Toda tela abre no alto. Ao voltar, o navegador retoma a posição anterior | Aceita (recomendação) |
+| D-94 | Cadastro | A D-42 tira "Até 10.000 caracteres" da dica, e a D-58 impede o contador de falar. O leitor de tela ficaria sem o limite. | Manter o limite dos dois campos na descrição lida pelo leitor de tela, sem texto visível a mais | Aceita (recomendação) |
+
 ## O que não é diferença a decidir
 
 - No modelo, todos veem "Painel da Gestão", "Perfis", "Priorizar" e "Mostrar também as ocultadas".
