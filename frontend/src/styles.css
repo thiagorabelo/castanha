@@ -142,6 +142,10 @@
     @apply border-2 border-danger;
   }
 
+  .badge {
+    @apply inline-block rounded-full px-3 py-0.75 text-sm font-bold;
+  }
+
   .notice {
     @apply rounded-field bg-warn px-4 py-3;
   }

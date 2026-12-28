@@ -33,3 +33,18 @@ const AVERAGE = new Intl.NumberFormat('pt-BR', {
 export function formatAverage(value: number): string {
   return AVERAGE.format(value);
 }
+
+const COUNT = new Intl.NumberFormat('pt-BR');
+
+export function formatNumber(value: number): string {
+  return COUNT.format(value);
+}
+
+/** "1 voto", "1.202 votos": the number with the word that agrees with it (D-92). */
+export function formatCount(value: number, singular: string, plural: string): string {
+  return `${formatNumber(value)} ${value === 1 ? singular : plural}`;
+}
+
+export function formatVotes(count: number): string {
+  return formatCount(count, 'voto', 'votos');
+}

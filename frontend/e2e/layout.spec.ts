@@ -356,6 +356,35 @@ test.describe('top of the screens', () => {
   });
 });
 
+test('the whole card is clickable, and its texts break inside it (D-15)', async ({ page }) => {
+  await signIn(page, 'servidor1');
+  const idea = {
+    id: 'cartao-1',
+    title: 'W'.repeat(150),
+    status: 'IN_EXECUTION',
+    published_at: '2026-12-18T15:00:00Z',
+    average: 4.7,
+    vote_count: 1202,
+    author: { name: 'W'.repeat(150) },
+    is_hidden: true,
+  };
+  await page.route(/\/api\/v1\/ideas\?/, (route) =>
+    route.fulfill({ json: { items: [idea, { ...idea, id: 'cartao-2' }], count: 45 } }),
+  );
+  for (const size of [COMPUTER, PHONE]) {
+    await page.setViewportSize(size);
+    await open(page, '/ideias?pagina=2');
+    await expectNoA11yViolations(page);
+    const card = page.getByRole('main').getByRole('listitem').first();
+    const { width, height } = (await card.boundingBox())!;
+    const overflow = await card.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow, `${size.width} px`).toBeLessThanOrEqual(0);
+    // The corner farthest from the title.
+    await card.click({ position: { x: width - 8, y: height - 8 } });
+    await expect(page).toHaveURL('/ideias/cartao-1');
+  }
+});
+
 test('each screen opens at the top, and "back" resumes the list (D-93)', async ({ page }) => {
   await signIn(page, 'servidor1');
   const data = { title: `Ideia da rolagem ${Date.now()}`, description: 'Texto.\n'.repeat(60) };

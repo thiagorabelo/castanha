@@ -14,7 +14,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E0 | Base: tema, letra, imagem, classes comuns e verificações | passaram em 2026-12-27 | aprovada pelo responsável em 2026-12-27 |
 | E1 | Cabeçalho, menu, faixa de título, rodapé e avisos gerais | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E2 | Início | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
-| E3 | Catálogo | — | — |
+| E3 | Catálogo | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E4 | Ideia: descrição, votação, anexos e discussão | — | — |
 | E5 | Rascunho e avaliação da IA | — | — |
 | E6 | Cadastrar ideia e Editar rascunho | — | — |
@@ -78,7 +78,7 @@ que resolve cada item:
 | Tela | Falta | Etapa |
 |------|-------|-------|
 | Todas | área de toque de "Entrar", "Sair" e do menu | E1 (resolvido) |
-| Catálogo | área de toque da caixa e das páginas | E3 |
+| Catálogo | área de toque da caixa e das páginas | E3 (resolvido) |
 | Ideia publicada | área de toque das estrelas e de "Voltar ao catálogo" | E4 |
 | Cadastrar ideia e Editar rascunho | área de toque da caixa da IA | E6 |
 | Painel da Gestão | rolagem lateral em 320 px | E9 |
@@ -132,3 +132,26 @@ que resolve cada item:
 | `styles` | 22,74 kB | 23,97 kB |
 | Total inicial | 388,83 kB | 390,81 kB |
 | Transferência estimada | 100,74 kB | 101,28 kB |
+
+## E3 — Catálogo (T342)
+
+**Data**: 2026-12-28 · sobre o commit `d817249`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363, em dois grupos com bancos separados, e os 9 de desempenho |
+| Vitest | 254 passaram (23 arquivos); eram 216 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 40 passaram em 2,4 min, com 2 processos; 2 são novos, em `layout.spec.ts` e `keyboard-mobile.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Nenhum teste anterior mudou, inclusive `us4-catalog.spec.ts`: só houve acréscimos.
+- O Catálogo saiu de `LAYOUT_PENDING`.
+
+| Tamanho | E2 | E3 |
+|---------|---:|---:|
+| `main` | 366,84 kB | 371,69 kB |
+| `styles` | 23,97 kB | 28,78 kB |
+| Total inicial | 390,81 kB | 400,47 kB |
+| Transferência estimada | 101,28 kB | 103,21 kB |

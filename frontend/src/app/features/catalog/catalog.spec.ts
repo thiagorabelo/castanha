@@ -222,6 +222,83 @@ describe('Catalog (US4)', () => {
     });
   });
 
+  describe('cards and texts of the redesign (spec 002)', () => {
+    const status = (page: HTMLElement) => textOf(page.querySelector('[role=status]')!);
+
+    it('gives an example in the search field (D-14)', async () => {
+      const { page } = await render('/ideias', []);
+      const search = field(page, 'Buscar') as HTMLInputElement;
+      expect(search.placeholder).toBe('Palavra do título ou da descrição');
+    });
+
+    it('shows each idea as a card in a list, right below the title of the screen', async () => {
+      const items = ['a', 'b', 'c'].map((id) => ideaSummary({ id, status: 'IN_REVIEW' }));
+      const { page } = await render('/ideias', items);
+      expect(page.querySelectorAll('li')).toHaveLength(3);
+      expect(page.querySelectorAll('ul > li > app-idea-card h2 a')).toHaveLength(3);
+      expect(page.querySelector('h3')).toBeNull();
+    });
+
+    it('shows the author that the API sends, and nothing about the others (D-17)', async () => {
+      const items = [
+        ideaSummary({
+          id: 'a',
+          status: 'PRIORITIZED',
+          author: { name: 'Servidora Exemplo' } as IdeaSummary['author'],
+        }),
+        ideaSummary({ id: 'b', status: 'IN_REVIEW' }),
+      ];
+      const { page } = await render('/ideias', items);
+      const [revealed, anonymous] = [...page.querySelectorAll<HTMLElement>('li')];
+      expect(textOf(revealed)).toContain('Autor: Servidora Exemplo');
+      expect(anonymous.innerHTML).not.toMatch(/autor/i);
+    });
+
+    it('says only "Nenhuma ideia encontrada." when nothing was found (D-20)', async () => {
+      const { page } = await render('/ideias?q=de', []);
+      expect(status(page)).toBe('Nenhuma ideia encontrada.');
+    });
+
+    it('says "Nenhuma ideia foi publicada ainda." without a search (D-75)', async () => {
+      const { page } = await render('/ideias', []);
+      expect(status(page)).toBe('Nenhuma ideia foi publicada ainda.');
+    });
+
+    it('counts the ideas and tells which ones are shown (D-19, D-92)', async () => {
+      const items = Array.from({ length: 20 }, (_, n) =>
+        ideaSummary({ id: `i${n}`, status: 'IN_REVIEW' }),
+      );
+      const { page } = await render('/ideias?pagina=51', items, 1202);
+      expect(status(page)).toBe('1.202 ideias encontradas. Mostrando 1.001 a 1.020 de 1.202.');
+    });
+
+    it('asks nothing to the API while the person types, only when sent (D-13)', async () => {
+      const { harness, page } = await render('/ideias', []);
+      const backend = TestBed.inject(HttpTestingController);
+      const search = field(page, 'Buscar') as HTMLInputElement;
+      for (const text of ['f', 'fi', 'fila']) {
+        search.value = text;
+        search.dispatchEvent(new Event('input'));
+        harness.detectChanges();
+        await harness.fixture.whenStable();
+      }
+      backend.expectNone(() => true);
+      expect(TestBed.inject(Router).url).toBe('/ideias');
+
+      const send = [...page.querySelectorAll('button')].find((b) => textOf(b) === 'Buscar')!;
+      expect(send.type).toBe('submit');
+      send.click();
+      const pending = await request();
+      expect(pending.query['q']).toBe('fila');
+      pending.answer([]);
+    });
+
+    it('has no navigation between pages when there is only one', async () => {
+      const { page } = await render('/ideias', [ideaSummary({ status: 'IN_REVIEW' })]);
+      expect(page.querySelector('nav[aria-label="Páginas do catálogo"]')).toBeNull();
+    });
+  });
+
   it('explains a failure', async () => {
     const { harness, done } = await open('/ideias');
     const backend = TestBed.inject(HttpTestingController);

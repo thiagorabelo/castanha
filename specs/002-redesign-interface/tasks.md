@@ -151,23 +151,23 @@ A tabela do plan.md tem as mesmas mudanças. `features/access/access.spec.ts` n�
 
 ### Testes da E3
 
-- [ ] T333 [P] [US2] Criar `frontend/src/app/core/format.spec.ts` com a função de votos e contagens: singular, plural e ponto de milhar ("1 voto", "1.202 votos") (D-92, R209, [data-model.md](./data-model.md#nota-e-votos))
-- [ ] T334 [P] [US2] Criar `frontend/src/app/shared/status-badge.spec.ts`, `score-badge.spec.ts` e `stars.spec.ts`: status em `<strong>`; selo conforme [data-model.md](./data-model.md#nota-e-votos), com "Nota 4,7 de 5" só para leitor de tela (D-16); estrelas escondidas do leitor de tela, com cheia e vazada de formas diferentes (D-26, FR-223)
-- [ ] T335 [P] [US2] Criar `frontend/src/app/shared/idea-card.spec.ts`: um só link, com o título como nome (D-15); sem lista dentro do cartão; autor só quando a API o envia e a opção pede, e nada em texto escondido quando `author` é nulo (D-17, FR-228); "Ocultada pela moderação" (D-18); título de 150 caracteres sem espaços quebra
-- [ ] T336 [US2] Ampliar `frontend/src/app/features/catalog/catalog.spec.ts`, sem mudar os testes atuais: texto de exemplo (D-14), cartões, "Nenhuma ideia encontrada." como frase inteira (D-20), "Mostrando … de …" (D-19), "Nenhuma ideia foi publicada ainda." (D-75), contagem com ponto de milhar (D-92) e nenhum pedido à API enquanto se digita (D-13)
-- [ ] T337 [US5] Retirar `/ideias` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e acrescentar a `frontend/e2e/keyboard-mobile.spec.ts` buscar, filtrar e abrir um cartão só com o teclado em 320 px
+- [X] T333 [P] [US2] Criar `frontend/src/app/core/format.spec.ts` com a função de votos e contagens: singular, plural e ponto de milhar ("1 voto", "1.202 votos") (D-92, R209, [data-model.md](./data-model.md#nota-e-votos))
+- [X] T334 [P] [US2] Criar `frontend/src/app/shared/status-badge.spec.ts`, `score-badge.spec.ts` e `stars.spec.ts`: status em `<strong>`; selo conforme [data-model.md](./data-model.md#nota-e-votos), com "Nota 4,7 de 5" só para leitor de tela (D-16); estrelas escondidas do leitor de tela, com cheia e vazada de formas diferentes (D-26, FR-223)
+- [X] T335 [P] [US2] Criar `frontend/src/app/shared/idea-card.spec.ts`: um só link, com o título como nome (D-15); sem lista dentro do cartão; autor só quando a API o envia e a opção pede, e nada em texto escondido quando `author` é nulo (D-17, FR-228); "Ocultada pela moderação" (D-18); título de 150 caracteres sem espaços quebra
+- [X] T336 [US2] Ampliar `frontend/src/app/features/catalog/catalog.spec.ts`, sem mudar os testes atuais: texto de exemplo (D-14), cartões, "Nenhuma ideia encontrada." como frase inteira (D-20), "Mostrando … de …" (D-19), "Nenhuma ideia foi publicada ainda." (D-75), contagem com ponto de milhar (D-92) e nenhum pedido à API enquanto se digita (D-13)
+- [X] T337 [US5] Retirar `/ideias` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e acrescentar a `frontend/e2e/keyboard-mobile.spec.ts` buscar, filtrar e abrir um cartão só com o teclado em 320 px
 
 ### Implementação da E3
 
-- [ ] T338 [US2] Acrescentar a função de votos e contagens a `frontend/src/app/core/format.ts` (depende de T333) (D-92)
-- [ ] T339 [US2] Criar `frontend/src/app/shared/status-badge.ts`, `score-badge.ts` e `stars.ts` (depende de T334, T338) (D-16, D-26, R209)
-- [ ] T340 [US2] Criar `frontend/src/app/shared/idea-card.ts`, com o título de nível configurável para não pular níveis e a área do link estendida por CSS (depende de T335, T339) (D-15 a D-18, R209)
-- [ ] T341 [US2] Refazer `frontend/src/app/features/catalog/catalog.ts`: quadro de busca sobre a faixa, botão "Buscar" mantido, grade de cartões em lista, páginas com área de toque, espera, erro e vazios (depende de T340, T336, T337) (D-13 a D-20, D-75, D-92, FR-212)
+- [X] T338 [US2] Acrescentar a função de votos e contagens a `frontend/src/app/core/format.ts` (depende de T333) (D-92)
+- [X] T339 [US2] Criar `frontend/src/app/shared/status-badge.ts`, `score-badge.ts` e `stars.ts` (depende de T334, T338) (D-16, D-26, R209)
+- [X] T340 [US2] Criar `frontend/src/app/shared/idea-card.ts`, com o título de nível configurável para não pular níveis e a área do link estendida por CSS (depende de T335, T339) (D-15 a D-18, R209)
+- [X] T341 [US2] Refazer `frontend/src/app/features/catalog/catalog.ts`: quadro de busca sobre a faixa, botão "Buscar" mantido, grade de cartões em lista, páginas com área de toque, espera, erro e vazios (depende de T340, T336, T337) (D-13 a D-20, D-75, D-92, FR-212)
 
 ### Fechamento da E3
 
-- [ ] T342 [US2] Rodar todas as suítes (regra 6), com `frontend/e2e/us4-catalog.spec.ts` sem alteração, e registrar em `docs/validacao-redesign.md` (depende de T333 a T341)
-- [ ] T343 [US2] **Aprovação visual do responsável**: Catálogo com resultados, vazio, com várias páginas e com as ocultadas (como `lab1`), comparado com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T342)
+- [X] T342 [US2] Rodar todas as suítes (regra 6), com `frontend/e2e/us4-catalog.spec.ts` sem alteração, e registrar em `docs/validacao-redesign.md` (depende de T333 a T341)
+- [X] T343 [US2] **Aprovação visual do responsável**: Catálogo com resultados, vazio, com várias páginas e com as ocultadas (como `lab1`), comparado com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T342)
 
 ---
 

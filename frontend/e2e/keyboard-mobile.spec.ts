@@ -1,10 +1,21 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { signIn } from './support/session';
+import { api, signIn } from './support/session';
 
 // The journeys with the keyboard only, at the width of a phone (spec 002, SC-204).
 
 const PHONE = { width: 320, height: 720 };
+
+/** Goes on with Tab alone until the element, which must be ahead. */
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let step = 0; step < 10; step++) {
+    await page.keyboard.press('Tab');
+    if (await target.evaluate((element) => element === document.activeElement)) {
+      return expectFocus(page, target);
+    }
+  }
+  throw new Error('not reachable with the keyboard');
+}
 
 /** The focus must be on the element, inside the window and with the ring drawn (FR-221). */
 async function expectFocus(page: Page, target: Locator): Promise<void> {
@@ -92,4 +103,58 @@ test('the home page leads to the login with the keyboard only', async ({ page })
   // The login is a full page navigation to the Keycloak.
   await page.keyboard.press('Enter');
   await expect(page.locator('#kc-login')).toBeVisible();
+});
+
+test('the catalog is searched, filtered and opened with the keyboard only', async ({ page }) => {
+  const tag = `zk${Date.now()}`; // a word that no other test has used
+  await signIn(page, 'servidor1');
+  for (const name of ['Primeira', 'Segunda']) {
+    const data = { title: `${name} ideia ${tag}`, description: 'Texto.' };
+    const { id } = await (await api(page, 'POST', '/ideas', data)).json();
+    await api(page, 'POST', `/ideas/${id}/publish`);
+  }
+  await page.setViewportSize(PHONE);
+  await page.goto('/ideias');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('listitem').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  // The order of the stops is the one on the screen.
+  const search = main.getByRole('searchbox', { name: 'Buscar' });
+  const status = main.getByRole('combobox', { name: 'Status' });
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // "Pular para o conteúdo"
+  await expect(main).toBeFocused();
+  for (const target of [
+    main.getByRole('link', { name: 'Início' }),
+    main.getByRole('link', { name: 'Cadastrar ideia' }),
+    search,
+  ]) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, target);
+  }
+
+  await page.keyboard.type(tag);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, main.getByRole('button', { name: 'Buscar' }));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`q=${tag}`));
+  await expect(main.getByRole('listitem')).toHaveCount(2);
+
+  // Each new list takes the focus to the content. "Em avaliação" is the first one after "Todos".
+  await expect(main).toBeFocused();
+  await tabTo(page, status);
+  await page.keyboard.press('ArrowDown');
+  await expect(page).toHaveURL(/status=IN_REVIEW/);
+  await expect(main.getByRole('listitem')).toHaveCount(2);
+
+  await expect(main).toBeFocused();
+  await tabTo(page, main.getByRole('combobox', { name: 'Ordenar por' }));
+  // Each card is a single stop, named by the title.
+  for (const name of [`Segunda ideia ${tag}`, `Primeira ideia ${tag}`]) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, main.getByRole('link', { name, exact: true }));
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Primeira ideia ${tag}`);
 });
