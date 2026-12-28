@@ -15,6 +15,7 @@ que foi deixado de lado. A análise completa de cada uma está em
 | [0007](0007-login-somente-keycloak.md) | Login somente pelo Keycloak do TRE-PI | Substituída em parte por 0009 |
 | [0008](0008-saida-encerra-sessao-keycloak.md) | A saída encerra também a sessão do Keycloak | Aceita |
 | [0009](0009-padrao-keycloak-tre-pi.md) | O cliente do Castanha segue o padrão do Keycloak do TRE-PI | Aceita |
+| [0010](0010-interface-propria-com-tailwind.md) | Interface própria, com o tema no Tailwind | Aceita |
 
 Para uma nova decisão, copie a estrutura de um ADR existente (Contexto, Decisão, Consequências,
 Alternativas consideradas), use o próximo número e acrescente uma linha nesta tabela. Um ADR aceito

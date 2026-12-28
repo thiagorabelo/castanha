@@ -1,0 +1,85 @@
+# Validação do redesign da interface
+
+**Roteiro**: [quickstart.md](../specs/002-redesign-interface/quickstart.md) · **Etapas**:
+[plan.md](../specs/002-redesign-interface/plan.md#etapas-de-entrega) · **Ambiente**: Docker Compose
+local.
+
+## Aprovação por etapa
+
+A aprovação visual é sempre do responsável pelo produto, com a tela ao lado do modelo em 1280, 768 e
+320 px (SC-210).
+
+| Etapa | Tela ou parte | Suítes | Aprovação visual |
+|-------|---------------|--------|------------------|
+| E0 | Base: tema, letra, imagem, classes comuns e verificações | passaram em 2026-12-27 | aprovada pelo responsável em 2026-12-27 |
+| E1 | Cabeçalho, menu, faixa de título, rodapé e avisos gerais | — | — |
+| E2 | Início | — | — |
+| E3 | Catálogo | — | — |
+| E4 | Ideia: descrição, votação, anexos e discussão | — | — |
+| E5 | Rascunho e avaliação da IA | — | — |
+| E6 | Cadastrar ideia e Editar rascunho | — | — |
+| E7 | Minhas ideias | — | — |
+| E8 | Curadoria e Decisão da Gestão | — | — |
+| E9 | Painel da Gestão | — | — |
+| E10 | Perfis | — | — |
+| E11 | Privacidade | — | — |
+| E12 | Sair, Acesso recusado, Página restrita e Página não encontrada | — | — |
+| E13 | Fechamento | — | — |
+
+## Ponto de partida (T301)
+
+**Data**: 2026-12-27 · **Commit**: `d9a4186`, antes de qualquer mudança no frontend.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363 e, à parte, os 9 de desempenho |
+| Vitest | 181 passaram (17 arquivos) |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 24 passaram em 1 min 30 s, com 2 processos |
+
+Build de produção:
+
+| Arquivo | Tamanho | Transferência estimada |
+|---------|--------:|-----------------------:|
+| `main` | 356,90 kB | 93,55 kB |
+| `styles` | 18,91 kB | 3,90 kB |
+| **Total inicial** | **375,81 kB** | **97,44 kB** |
+
+## E0 — Base (T310)
+
+**Data**: 2026-12-27 · sobre o commit `d9a4186`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363, em dois grupos com bancos separados, e os 9 de desempenho |
+| Vitest | 181 passaram (17 arquivos) |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 28 passaram em 1 min 54 s, com 2 processos; 4 são novos, em `layout.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Nenhum teste anterior mudou. O teste mais longo do E2E foi de 18 s para 27 s com as verificações
+  novas, perto do limite de 30 s. O limite passou a 60 s.
+
+| Tamanho | Antes | Depois |
+|---------|------:|-------:|
+| `main` | 356,90 kB | 356,90 kB |
+| `styles` | 18,91 kB | 20,76 kB |
+| Total inicial | 375,81 kB | 377,66 kB |
+| Transferência estimada | 97,44 kB | 98,14 kB |
+
+A letra (39.896 bytes) e a imagem (17.038 bytes) somam 56.934 bytes, abaixo dos 60 KB. Os limites de
+`frontend/angular.json` não mudaram.
+
+O que as telas atuais ainda não cumprem está em `LAYOUT_PENDING`, em `frontend/e2e/a11y.ts`, com a etapa
+que resolve cada item:
+
+| Tela | Falta | Etapa |
+|------|-------|-------|
+| Todas | área de toque de "Entrar", "Sair" e do menu | E1 |
+| Catálogo | área de toque da caixa e das páginas | E3 |
+| Ideia publicada | área de toque das estrelas e de "Voltar ao catálogo" | E4 |
+| Cadastrar ideia e Editar rascunho | área de toque da caixa da IA | E6 |
+| Painel da Gestão | rolagem lateral em 320 px | E9 |
+| Página restrita e Página não encontrada | área de toque de "Voltar ao catálogo" | E12 |

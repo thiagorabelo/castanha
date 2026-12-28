@@ -24,6 +24,7 @@ padrão do Tailwind (`blue-800`, `gray-300`).
 | `--color-surface-hover` | `#e3ece6` | cartão sob o ponteiro |
 | `--color-aside` | `#fff1da` | quadros laterais |
 | `--color-warn` | `#ffe2b5` | avisos, selo de nota |
+| `--color-on-warn` | `#5c2c00` | texto do selo "Em avaliação" (R203) |
 | `--color-danger` | `#8a1c12` | erros e ações que ocultam ou excluem |
 | `--color-success` | `#1c7a4b` | selo "Implantada" |
 | `--color-star` | `#c65a00` | estrela cheia |
@@ -32,6 +33,8 @@ padrão do Tailwind (`blue-800`, `gray-300`).
 | `--color-badge` | `#dbe5df` | selo neutro |
 | `--color-focus`, `--color-focus-ring` | `#d97706`, `#111827` | anel duplo de foco |
 | `--font-sans` | Nunito, `system-ui`, `sans-serif` | todos os textos |
+| `--radius-field`, `--radius-card` | `0.625rem`, `1rem` | cantos de campos e avisos; de cartões e quadros |
+| `--shadow-raised` | `0 6px 24px #17372f26` | quadro que sobe sobre a faixa |
 | `--breakpoint-md` | `47.5625rem` | celular até 760 px |
 | `--breakpoint-lg` | `56.3125rem` | painel estreito até 900 px |
 

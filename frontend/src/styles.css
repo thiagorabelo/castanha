@@ -1,15 +1,65 @@
 @import 'tailwindcss';
 
+/* Served by the application, never by a third party (ADR 0010). License: public/fonts/OFL.txt. */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('./fonts/nunito-latin-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301,
+    U+303-304, U+308-309, U+323, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+/*
+ * The look of the whole interface (specs/002-redesign-interface/contracts/ui.md). Components use
+ * these names, never a hexadecimal color. The contrast is checked by e2e/layout.spec.ts.
+ */
+@theme static {
+  --font-sans: 'Nunito', system-ui, sans-serif;
+
+  --color-brand: #17372f;
+  --color-brand-soft: #2b5649;
+  --color-brand-mid: #2f6b58;
+  --color-accent: #f7a93a;
+  --color-on-accent: #241300;
+  --color-ink: #17241f;
+  --color-ink-soft: #46584f;
+  --color-surface: #f1f5f2;
+  --color-surface-hover: #e3ece6;
+  --color-aside: #fff1da;
+  --color-warn: #ffe2b5;
+  --color-on-warn: #5c2c00;
+  --color-danger: #8a1c12;
+  --color-success: #1c7a4b;
+  --color-star: #c65a00;
+  --color-line: #6f8079;
+  --color-track: #d3ddd7;
+  --color-badge: #dbe5df;
+  --color-focus: #d97706;
+  --color-focus-ring: #111827;
+
+  --radius-field: 0.625rem;
+  --radius-card: 1rem;
+  --shadow-raised: 0 6px 24px #17372f26;
+
+  /* max-md: is the phone, up to 760 px; max-lg: goes up to 900 px. */
+  --breakpoint-md: 47.5625rem;
+  --breakpoint-lg: 56.3125rem;
+}
+
 @layer base {
   body {
-    @apply bg-white text-base text-gray-900;
+    @apply bg-white text-base leading-[1.55] text-ink;
   }
 
-  /* Visible focus everywhere, on light and dark backgrounds (eMAG). */
+  /* Visible focus everywhere: on each background, one of the two colors stands out (eMAG). */
   :focus-visible {
-    outline: 3px solid var(--color-amber-500);
+    outline: 3px solid var(--color-focus);
     outline-offset: 2px;
-    box-shadow: 0 0 0 6px var(--color-gray-900);
+    box-shadow: 0 0 0 6px var(--color-focus-ring);
   }
 
   main:focus {
@@ -18,11 +68,11 @@
   }
 
   main h1 {
-    @apply mb-4 text-3xl font-bold;
+    @apply mb-4 text-[clamp(1.75rem,3.4vw,2.375rem)] leading-[1.15] font-extrabold text-balance;
   }
 
   main h2 {
-    @apply mt-8 mb-2 text-xl font-bold;
+    @apply mt-7 mb-2.5 text-2xl leading-[1.15] font-bold text-balance;
   }
 
   main p {
@@ -35,22 +85,41 @@
 
   main a,
   footer a {
-    @apply text-blue-800 underline;
+    @apply text-brand underline;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-brand);
   }
 }
 
 @layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[72.5rem] px-5;
+  }
+
   .button,
-  .button-secondary {
-    @apply inline-block cursor-pointer rounded border-2 border-blue-800 px-4 py-2 font-bold no-underline;
+  .button-secondary,
+  .button-danger {
+    @apply inline-block min-h-11 cursor-pointer rounded-full border-2 px-5 py-2 text-center font-bold no-underline;
   }
 
   .button {
-    @apply bg-blue-800 text-white hover:bg-blue-900;
+    @apply border-transparent bg-accent text-on-accent;
+  }
+
+  .button:hover {
+    background-color: color-mix(in srgb, var(--color-accent) 90%, var(--color-on-accent));
   }
 
   .button-secondary {
-    @apply bg-white text-blue-800 hover:bg-blue-50;
+    @apply border-brand bg-white text-brand hover:bg-surface-hover;
+  }
+
+  /* Hides or deletes something. */
+  .button-danger {
+    @apply border-danger bg-white text-danger hover:bg-surface;
   }
 
   [aria-disabled='true'] {
@@ -58,18 +127,22 @@
   }
 
   .link {
-    @apply cursor-pointer text-blue-800 underline;
+    @apply cursor-pointer text-brand underline max-md:min-h-11 max-md:min-w-11;
   }
 
   .field {
-    @apply block w-full rounded border border-gray-500 bg-white px-3 py-2;
+    @apply block min-h-11.5 w-full rounded-field border border-line bg-white px-3 py-2.5;
+  }
+
+  .field[aria-invalid='true'] {
+    @apply border-2 border-danger;
   }
 
   .notice {
-    @apply border-l-4 border-amber-600 bg-amber-50 px-4 py-2;
+    @apply rounded-field bg-warn px-4 py-3;
   }
 
   .error {
-    @apply border-l-4 border-red-700 bg-red-50 px-4 py-2 text-red-900;
+    @apply font-bold text-danger;
   }
 }
