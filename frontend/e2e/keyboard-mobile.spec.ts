@@ -67,3 +67,29 @@ test('the top is used with the keyboard only', async ({ page }) => {
   await expect(menu).toBeHidden();
   await expect(page.getByRole('banner')).toBeInViewport();
 });
+
+test('the home page leads to the login with the keyboard only', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText(
+    'Toda ideia nasce de uma semente',
+  );
+  await page.waitForLoadState('networkidle');
+
+  const banner = page.getByRole('banner');
+  const login = main.getByRole('link', { name: 'Entrar com a conta institucional' });
+  for (const target of [
+    page.getByRole('link', { name: 'Pular para o conteúdo' }),
+    banner.getByRole('link', { name: 'Castanha' }),
+    banner.getByRole('link', { name: 'Entrar', exact: true }),
+    login,
+  ]) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, target);
+  }
+
+  // The login is a full page navigation to the Keycloak.
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#kc-login')).toBeVisible();
+});

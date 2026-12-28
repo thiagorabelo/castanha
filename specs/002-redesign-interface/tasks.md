@@ -133,11 +133,11 @@ A tabela do plan.md tem as mesmas mudanças. `features/access/access.spec.ts` n�
 
 **Diferenças**: D-06, D-08 a D-12, D-74.
 
-- [ ] T328 [US2] Ajustar `frontend/src/app/features/home/home.spec.ts`: título "Toda ideia nasce de uma semente" (D-08) e botão "Entrar com a conta institucional" (D-12). Novos: apresentação da D-09, três blocos com os textos da D-10, a frase de quem pode usar sem o título "Quem pode usar" (D-11), "Ver as ideias" para quem entrou (D-74) e nenhuma faixa de título (D-06)
-- [ ] T329 [P] [US5] Retirar `/` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts`, se estiver lá, e acrescentar a `frontend/e2e/keyboard-mobile.spec.ts` a chegada por teclado do Início ao botão de entrar, em 320 px
-- [ ] T330 [US2] Refazer `frontend/src/app/features/home/home.ts` com a abertura, a castanha decorativa, o aviso "Você saiu" e os três blocos, e trocar o texto do botão em `frontend/src/app/shared/login-link.ts`, usado também na falha de entrada (depende de T328, T329) (D-06, D-08 a D-12, D-74)
-- [ ] T331 [US2] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T328 a T330)
-- [ ] T332 [US2] **Aprovação visual do responsável**: Início sem sessão, com sessão e depois de sair, comparado com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T331)
+- [X] T328 [US2] Ajustar `frontend/src/app/features/home/home.spec.ts`: título "Toda ideia nasce de uma semente" (D-08) e botão "Entrar com a conta institucional" (D-12). Novos: apresentação da D-09, três blocos com os textos da D-10, a frase de quem pode usar sem o título "Quem pode usar" (D-11), "Ver as ideias" para quem entrou (D-74) e nenhuma faixa de título (D-06)
+- [X] T329 [P] [US5] Retirar `/` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts`, se estiver lá, e acrescentar a `frontend/e2e/keyboard-mobile.spec.ts` a chegada por teclado do Início ao botão de entrar, em 320 px
+- [X] T330 [US2] Refazer `frontend/src/app/features/home/home.ts` com a abertura, a castanha decorativa, o aviso "Você saiu" e os três blocos, e trocar o texto do botão em `frontend/src/app/shared/login-link.ts`, usado também na falha de entrada (depende de T328, T329) (D-06, D-08 a D-12, D-74)
+- [X] T331 [US2] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T328 a T330)
+- [X] T332 [US2] **Aprovação visual do responsável**: Início sem sessão, com sessão e depois de sair, comparado com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T331)
 
 ---
 

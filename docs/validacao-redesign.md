@@ -13,7 +13,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 |-------|---------------|--------|------------------|
 | E0 | Base: tema, letra, imagem, classes comuns e verificações | passaram em 2026-12-27 | aprovada pelo responsável em 2026-12-27 |
 | E1 | Cabeçalho, menu, faixa de título, rodapé e avisos gerais | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
-| E2 | Início | — | — |
+| E2 | Início | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E3 | Catálogo | — | — |
 | E4 | Ideia: descrição, votação, anexos e discussão | — | — |
 | E5 | Rascunho e avaliação da IA | — | — |
@@ -109,3 +109,26 @@ que resolve cada item:
 | `styles` | 20,76 kB | 22,74 kB |
 | Total inicial | 377,66 kB | 388,83 kB |
 | Transferência estimada | 98,14 kB | 100,74 kB |
+
+## E2 — Início (T331)
+
+**Data**: 2026-12-28 · sobre o commit `892d807`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363, em grupos com bancos separados, e os 9 de desempenho |
+| Vitest | 216 passaram (18 arquivos); eram 213 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 38 passaram em 2,1 min, com 3 processos; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Dos testes anteriores, mudou só `home.spec.ts`, como previsto na tabela do `tasks.md`.
+- O Início não estava em `LAYOUT_PENDING`; a lista não mudou.
+
+| Tamanho | E1 | E2 |
+|---------|---:|---:|
+| `main` | 366,09 kB | 366,84 kB |
+| `styles` | 22,74 kB | 23,97 kB |
+| Total inicial | 388,83 kB | 390,81 kB |
+| Transferência estimada | 100,74 kB | 101,28 kB |
