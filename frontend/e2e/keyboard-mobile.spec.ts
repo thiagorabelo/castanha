@@ -231,3 +231,54 @@ test('an idea is voted, seen and commented with the keyboard only', async ({ pag
   await page.keyboard.press('Enter');
   await expect(main.locator('li[data-comment]')).toContainText('Comentário pelo celular');
 });
+
+test('a draft is published with the keyboard only', async ({ page }) => {
+  await signIn(page, 'servidor1');
+  const data = { title: `Rascunho pelo teclado ${Date.now()}`, description: 'Texto da ideia.' };
+  const { id } = await (await api(page, 'POST', '/ideas', data)).json();
+  await page.setViewportSize(PHONE);
+  await page.goto(`/ideias/${id}`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('ainda não foi avaliada');
+  await page.waitForLoadState('networkidle');
+
+  // "Próximo passo" comes right after the description, before the AI (D-37).
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // "Pular para o conteúdo"
+  await expect(main).toBeFocused();
+  const publish = main.getByRole('button', { name: 'Publicar' });
+  for (const target of [
+    main.getByRole('link', { name: 'Início' }),
+    main.getByRole('link', { name: 'Minhas ideias' }),
+    publish,
+    main.getByRole('link', { name: 'Editar' }),
+    main.getByRole('button', { name: 'Excluir rascunho' }),
+    main.getByRole('button', { name: 'Enviar para a IA' }),
+  ]) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, target);
+  }
+
+  // Giving up with Escape sends nothing and goes back to the button.
+  for (let step = 0; step < 3; step++) {
+    await page.keyboard.press('Shift+Tab');
+  }
+  await expectFocus(page, publish);
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Publicar a ideia?' });
+  const confirm = dialog.getByRole('button', { name: 'Publicar' });
+  await expectFocus(page, confirm);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expectFocus(page, publish);
+
+  await page.keyboard.press('Enter');
+  await expectFocus(page, confirm);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, dialog.getByRole('button', { name: 'Cancelar' }));
+  await page.keyboard.press('Tab');
+  await expectFocus(page, confirm);
+  await page.keyboard.press('Enter');
+  await expect(main).toContainText('Em avaliação');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+});

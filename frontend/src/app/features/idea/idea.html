@@ -11,10 +11,10 @@
     </p>
   } @else if (idea(); as idea) {
     <!--
-      The order here is the order of reading (R206): on the computer only the grid puts the voting
-      on the left. Nothing in the description may receive the focus, or Tab would skip back.
+      The order here is the order of reading (R206): on the computer only the grid puts the voting,
+      or the next step of a draft, on the left. Nothing in the description may receive the focus, or Tab would skip back.
     -->
-    <div [class]="isDraft() ? '' : layout">
+    <div [class]="layout">
       <section data-description class="pt-6 md:col-start-2 md:row-start-1">
         @for (notice of notices; track $index) {
           <p role="status" class="notice">{{ notice }}</p>
@@ -49,6 +49,32 @@
           [idea]="idea"
           (refreshed)="show($event)"
         />
+      } @else if (idea.editable) {
+        <section
+          data-next-step
+          aria-labelledby="proximo-passo"
+          class="rounded-card bg-aside p-6 max-md:mt-7 max-md:p-5 md:col-start-1 md:row-span-2 md:row-start-1 md:-mt-14 md:self-start md:shadow-raised"
+        >
+          <h2 id="proximo-passo" class="mt-0 text-xl">Próximo passo</h2>
+          <p id="aviso-publicar">
+            Ao publicar, a ideia aparece no catálogo, sem o seu nome, e abre para votação. Depois
+            disso, não pode mais ser editada nem excluída. A avaliação da IA não é necessária.
+          </p>
+          <div class="grid gap-2.5">
+            <button
+              type="button"
+              class="button"
+              aria-describedby="aviso-publicar"
+              (click)="confirming.set(publishing)"
+            >
+              Publicar
+            </button>
+            <a class="button-secondary" [routerLink]="['/ideias', idea.id, 'editar']">Editar</a>
+            <button type="button" class="button-danger" (click)="confirming.set(deleting)">
+              Excluir rascunho
+            </button>
+          </div>
+        </section>
       }
 
       <div class="mt-9 space-y-9 md:col-start-2 md:row-start-2">
@@ -70,35 +96,16 @@
       </div>
     </div>
 
-    @if (idea.editable) {
-      <h2>Próximo passo</h2>
-      <p id="aviso-publicar">
-        Ao publicar, a ideia aparece no catálogo, sem o seu nome, e abre para votação. Depois disso,
-        não pode mais ser editada nem excluída. A avaliação da IA não é necessária.
-      </p>
-      <p class="flex flex-wrap gap-3">
-        <button
-          type="button"
-          class="button"
-          aria-describedby="aviso-publicar"
-          [attr.aria-disabled]="busy()"
-          (click)="publish()"
-        >
-          Publicar
-        </button>
-        <a class="button-secondary" [routerLink]="['/ideias', idea.id, 'editar']">Editar</a>
-        <button
-          type="button"
-          class="button-secondary"
-          [attr.aria-disabled]="busy()"
-          (click)="remove()"
-        >
-          Excluir rascunho
-        </button>
-      </p>
-    }
-    @if (error()) {
-      <p role="alert" class="error">{{ error() }}</p>
+    @if (confirming(); as confirming) {
+      <app-confirm-dialog
+        [heading]="confirming.heading"
+        [message]="confirming.message"
+        [confirmLabel]="confirming.confirmLabel"
+        [busy]="busy()"
+        [error]="error()"
+        (confirmed)="run(confirming)"
+        (cancelled)="close()"
+      />
     }
   } @else {
     <p class="mt-6">Carregando…</p>

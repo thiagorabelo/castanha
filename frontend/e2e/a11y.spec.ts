@@ -108,6 +108,19 @@ test.describe('every screen passes axe @a11y', () => {
     await page.getByRole('button', { name: 'Enviar para a IA' }).click();
     await check(page, 'Avaliação pedida.');
 
+    // The two confirmations of the draft (spec 002, D-38).
+    for (const [action, title] of [
+      ['Publicar', 'Publicar a ideia?'],
+      ['Excluir rascunho', 'Excluir o rascunho?'],
+    ]) {
+      await page.getByRole('button', { name: action }).click();
+      const dialog = page.getByRole('dialog', { name: title });
+      await expect(dialog).toBeVisible();
+      await expectNoA11yViolations(page);
+      await dialog.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+
     // The author's published idea: no vote, with the reason.
     await page.goto(`/ideias/${published}`);
     await check(page, `Ideia publicada ${tag}`);

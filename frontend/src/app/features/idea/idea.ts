@@ -20,6 +20,7 @@ import { IdeasApi, errorMessage, isNotFound } from '../../core/ideas-api';
 import { Navigation } from '../../core/navigation';
 import { Notices } from '../../core/notices';
 import { SessionService } from '../../core/session';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { Crumb, PageBand } from '../../shared/page-band/page-band';
 import { StatusBadge } from '../../shared/status-badge';
 import { Curation } from '../curation/curation';
@@ -29,6 +30,13 @@ import { Comments } from './comments/comments';
 import { Prioritize } from './prioritize';
 import { VotePanel } from './vote-panel/vote-panel';
 
+interface Confirmation {
+  heading: string;
+  message: string;
+  confirmLabel: string;
+  action: () => Promise<void>;
+}
+
 /** The page of an idea (FR-054), with the curation (US5) and the prioritization by Management (US6). */
 @Component({
   selector: 'app-idea-page',
@@ -36,6 +44,7 @@ import { VotePanel } from './vote-panel/vote-panel';
     AiEvaluationPanel,
     Attachments,
     Comments,
+    ConfirmDialog,
     Curation,
     PageBand,
     Prioritize,
@@ -62,7 +71,21 @@ export class IdeaPage implements OnInit {
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   protected readonly date = formatDate;
-  /** The second row takes what is left, so a tall voting opens no gap before the attachments. */
+  /** What the open dialog asks (D-38). */
+  protected readonly confirming = signal<Confirmation | null>(null);
+  protected readonly publishing: Confirmation = {
+    heading: 'Publicar a ideia?',
+    message: 'Depois de publicada, ela não poderá mais ser editada nem excluída.',
+    confirmLabel: 'Publicar',
+    action: () => this.publish(),
+  };
+  protected readonly deleting: Confirmation = {
+    heading: 'Excluir o rascunho?',
+    message: 'Ele e os anexos serão apagados, sem volta.',
+    confirmLabel: 'Excluir',
+    action: () => this.remove(),
+  };
+  /** The second row takes what is left, so a tall panel opens no gap before the attachments. */
   protected readonly layout =
     'md:grid md:grid-cols-[18.125rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-11';
 
@@ -106,44 +129,47 @@ export class IdeaPage implements OnInit {
     this.idea.set(idea);
   }
 
-  /** The button is gone with the new status, so the focus goes to the top of the page. */
   protected prioritized(idea: IdeaDetail): void {
     this.idea.set(idea);
-    afterNextRender(() => this.band().focusTitle(), { injector: this.injector });
+    this.focusTitle();
   }
 
-  protected publish(): Promise<void> {
-    return this.act(
-      'Publicar a ideia? Depois de publicada, ela não poderá mais ser editada nem excluída.',
-      async (id) => {
-        this.idea.set(await this.api.publish(id));
-        this.announcer.announce('Ideia publicada. Ela está em avaliação.');
-      },
-    );
+  protected close(): void {
+    this.confirming.set(null);
+    this.error.set('');
   }
 
-  protected remove(): Promise<void> {
-    return this.act(
-      'Excluir o rascunho? Ele e os anexos serão apagados, sem volta.',
-      async (id) => {
-        await this.api.delete(id);
-        await this.router.navigate(['/minhas-ideias']);
-      },
-    );
-  }
-
-  private async act(question: string, action: (id: string) => Promise<void>): Promise<void> {
-    if (this.busy() || !window.confirm(question)) {
+  /** The dialog stays open while it is sent, and shows the refusal of the server. */
+  protected async run(confirmation: Confirmation): Promise<void> {
+    if (this.busy()) {
       return;
     }
     this.busy.set(true);
     this.error.set('');
     try {
-      await action(this.id());
+      await confirmation.action();
     } catch (error) {
       this.error.set(errorMessage(error));
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private async publish(): Promise<void> {
+    const idea = await this.api.publish(this.id());
+    this.close();
+    this.idea.set(idea);
+    this.announcer.announce('Ideia publicada. Ela está em avaliação.');
+    this.focusTitle();
+  }
+
+  private async remove(): Promise<void> {
+    await this.api.delete(this.id());
+    await this.router.navigate(['/minhas-ideias']);
+  }
+
+  /** The button that was used is gone with the new status. */
+  private focusTitle(): void {
+    afterNextRender(() => this.band().focusTitle(), { injector: this.injector });
   }
 }

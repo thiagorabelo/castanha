@@ -7,9 +7,11 @@ import { EVALUATION_CANCELLED } from '../../core/notices';
 import { SessionService } from '../../core/session';
 import { AiDisclaimer } from '../../shared/ai-disclaimer';
 import { AiProviderNotice } from '../../shared/ai-provider-notice';
+import { Meter } from '../../shared/meter';
 
 const FIRST_CHECK_MS = 5_000;
 const LAST_CHECK_MS = 60_000;
+const MAX_SCORE = 5;
 
 function inProgress(evaluation: AiEvaluation | null): boolean {
   return evaluation?.status === 'PENDING' || evaluation?.status === 'RUNNING';
@@ -18,9 +20,10 @@ function inProgress(evaluation: AiEvaluation | null): boolean {
 /** Only for the author and the Laboratório (FR-025). Follows a request until it finishes. */
 @Component({
   selector: 'app-ai-evaluation',
-  imports: [AiDisclaimer, AiProviderNotice],
+  imports: [AiDisclaimer, AiProviderNotice, Meter],
   template: `
-    <h2>Avaliação da IA</h2>
+    <h2 class="mt-0">Avaliação da IA</h2>
+    <p class="text-sm text-ink-soft">Só o autor e o Laboratório veem esta parte.</p>
     @if (cancelled()) {
       <p role="status" class="notice">{{ cancelledText }}</p>
     }
@@ -32,24 +35,28 @@ function inProgress(evaluation: AiEvaluation | null): boolean {
               <p class="notice">Esta avaliação se refere a uma versão anterior da ideia.</p>
             }
             <app-ai-disclaimer [text]="evaluation.disclaimer" />
-            <dl class="my-4 grid gap-4 sm:grid-cols-3">
+            <dl class="my-4 grid gap-3.5 md:grid-cols-3">
               @for (score of scores(); track score.label) {
-                <div class="border border-gray-300 p-4">
-                  <dt>{{ score.label }}</dt>
+                <div class="rounded-card bg-surface px-4.5 py-4">
+                  <dt class="font-semibold">{{ score.label }}</dt>
                   <dd>
-                    <span class="text-2xl font-bold">{{ score.value }}</span> de 5
-                    <span class="block text-gray-700">{{ score.meaning }}</span>
+                    <span class="text-[2.125rem] leading-tight font-extrabold">{{
+                      score.value
+                    }}</span>
+                    de {{ max }}
+                    <app-meter class="my-1.5" [value]="score.value" [max]="max" />
+                    <span class="block text-sm text-ink-soft">{{ score.meaning }}</span>
                   </dd>
                 </div>
               }
             </dl>
-            <h3 class="font-bold">Sugestões</h3>
-            <p class="break-words whitespace-pre-wrap">{{ evaluation.suggestions }}</p>
+            <h3 class="mt-6 mb-2.5 text-lg font-bold">Sugestões</h3>
+            <p class="wrap-anywhere whitespace-pre-wrap">{{ evaluation.suggestions }}</p>
             @if (evaluation.skipped_attachments.length) {
               <p>Anexos que a IA não considerou:</p>
               <ul>
                 @for (name of evaluation.skipped_attachments; track $index) {
-                  <li>{{ name }}</li>
+                  <li class="wrap-anywhere">{{ name }}</li>
                 }
               </ul>
             }
@@ -58,7 +65,7 @@ function inProgress(evaluation: AiEvaluation | null): boolean {
             <p>A avaliação falhou. Isso não afeta a ideia.</p>
           }
           @default {
-            <p>
+            <p class="rounded-field border border-line px-4 py-3">
               Avaliação pedida. Ela fica pendente até a IA responder, e você recebe um e-mail quando
               estiver pronta. Não é preciso esperar nesta página.
             </p>
@@ -97,6 +104,7 @@ export class AiEvaluationPanel implements OnInit {
   protected readonly cancelled = signal(false);
   protected readonly asking = signal(false);
   protected readonly error = signal('');
+  protected readonly max = MAX_SCORE;
   protected readonly cancelledText = EVALUATION_CANCELLED;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private delay = FIRST_CHECK_MS;
@@ -105,13 +113,17 @@ export class AiEvaluationPanel implements OnInit {
   protected readonly scores = computed(() => {
     const evaluation = this.evaluation();
     return [
-      { label: 'Custo', value: evaluation?.cost_score, meaning: '5 = muito barato' },
+      { label: 'Custo', value: evaluation?.cost_score ?? 0, meaning: '5 = muito barato' },
       {
         label: 'Viabilidade técnica',
-        value: evaluation?.feasibility_score,
+        value: evaluation?.feasibility_score ?? 0,
         meaning: '5 = muito viável',
       },
-      { label: 'Execução', value: evaluation?.execution_score, meaning: '5 = rápida de executar' },
+      {
+        label: 'Execução',
+        value: evaluation?.execution_score ?? 0,
+        meaning: '5 = rápida de executar',
+      },
     ];
   });
 

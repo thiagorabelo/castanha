@@ -226,27 +226,164 @@ describe('IdeaPage', () => {
     expect(() => buttonNamed(page, 'Priorizar')).toThrow();
   });
 
+  /** The confirmation of the system, not of the browser (D-38). */
+  function dialog() {
+    return page.querySelector<HTMLElement>('[role=dialog]');
+  }
+
+  /** The focus only moves inside the document. */
+  function attach() {
+    document.body.appendChild(harness.fixture.nativeElement);
+    onTestFinished(() => harness.fixture.nativeElement.remove());
+  }
+
   it('publishes after the confirmation', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await open(ideaDetail());
     await answerEvaluation(null);
+    attach();
     buttonNamed(page, 'Publicar').click();
+    await settle(harness.fixture);
+    expect(textOf(dialog()!.querySelector('h2')!)).toBe('Publicar a ideia?');
+    expect(textOf(dialog()!)).toContain('não poderá mais ser editada');
     TestBed.inject(HttpTestingController).verify();
-    expect(confirm.mock.calls[0][0]).toContain('não poderá mais ser editada');
-    confirm.mockReturnValue(true);
-    buttonNamed(page, 'Publicar').click();
+    buttonNamed(dialog()!, 'Publicar').click();
     (await nextRequest('POST', '/ideas/i1/publish')).flush(ideaDetail(PUBLISHED));
     await vi.waitFor(() => expect(textOf(page)).toContain('Em avaliação'));
     expect(() => buttonNamed(page, 'Publicar')).toThrow();
+    // The button that opened the dialog is gone.
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(page.querySelector('h1'));
   });
 
   it('deletes the draft after the confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await open(ideaDetail());
     await answerEvaluation(null);
     buttonNamed(page, 'Excluir rascunho').click();
+    await settle(harness.fixture);
+    expect(textOf(dialog()!.querySelector('h2')!)).toBe('Excluir o rascunho?');
+    expect(textOf(dialog()!)).toContain('Ele e os anexos serão apagados, sem volta.');
+    TestBed.inject(HttpTestingController).verify();
+    buttonNamed(dialog()!, 'Excluir').click();
     (await nextRequest('DELETE', '/ideas/i1')).flush(null, { status: 204, statusText: '' });
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/minhas-ideias'));
+  });
+
+  describe.each([
+    ['Publicar', 'Publicar', 'POST', '/ideas/i1/publish'],
+    ['Excluir rascunho', 'Excluir', 'DELETE', '/ideas/i1'],
+  ])('confirmation of "%s" (D-38)', (action, confirm, method, path) => {
+    it('sends nothing when the person gives up, and gives the focus back', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(null);
+      attach();
+      const button = buttonNamed(page, action);
+      button.focus();
+      button.click();
+      await settle(harness.fixture);
+      buttonNamed(dialog()!, 'Cancelar').click();
+      await settle(harness.fixture);
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(button);
+      TestBed.inject(HttpTestingController).verify();
+    });
+
+    it('shows the refusal of the server inside the dialog, once', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(null);
+      buttonNamed(page, action).click();
+      await settle(harness.fixture);
+      buttonNamed(dialog()!, confirm).click();
+      buttonNamed(dialog()!, confirm).click(); // a second click while it is sent
+      const refusal = { code: 'conflict', message: 'Recusado pelo servidor.' };
+      (await nextRequest(method, path)).flush(refusal, { status: 409, statusText: '' });
+      await settle(harness.fixture);
+      TestBed.inject(HttpTestingController).verify();
+      const alerts = [...page.querySelectorAll<HTMLElement>('[role=alert]')];
+      expect(alerts.map(textOf)).toEqual(['Recusado pelo servidor.']);
+      expect(dialog()!.contains(alerts[0])).toBe(true);
+      // Opened again, the old refusal is gone.
+      buttonNamed(dialog()!, 'Cancelar').click();
+      await settle(harness.fixture);
+      buttonNamed(page, action).click();
+      await settle(harness.fixture);
+      expect(page.querySelector('[role=alert]')).toBeNull();
+    });
+  });
+
+  it('puts "Próximo passo" right after the description of a draft (D-37, R206)', async () => {
+    await open(ideaDetail({ attachments: [attachment()] }));
+    await answerEvaluation(null);
+    const blocks = [
+      '[data-description]',
+      '[data-next-step]',
+      'app-attachments',
+      'app-ai-evaluation',
+    ].map((selector) => page.querySelector<HTMLElement>(selector)!);
+    expect(blocks).not.toContain(null);
+    const inPage = [...page.querySelectorAll('*')].filter((item) =>
+      blocks.includes(item as HTMLElement),
+    );
+    expect(inPage).toEqual(blocks);
+    expect(blocks[0].querySelector('a, button, [tabindex]')).toBeNull();
+    const actions = [...blocks[1].querySelectorAll<HTMLElement>('a, button')].map(textOf);
+    expect(actions).toEqual(['Publicar', 'Editar', 'Excluir rascunho']);
+    const publish = buttonNamed(blocks[1], 'Publicar');
+    const notice = page.querySelector<HTMLElement>(`#${publish.getAttribute('aria-describedby')}`)!;
+    expect(textOf(notice)).toContain('A avaliação da IA não é necessária.');
+    expect(page.querySelector('app-vote-panel')).toBeNull();
+  });
+
+  describe('evaluation of the AI', () => {
+    const panel = () => page.querySelector<HTMLElement>('app-ai-evaluation')!;
+
+    it('says who sees it, also before any evaluation (D-63)', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(null);
+      expect(textOf(panel())).toContain('Só o autor e o Laboratório veem esta parte.');
+    });
+
+    it('keeps the line breaks of the suggestions, as one text (D-31)', async () => {
+      const suggestions = 'Conte as pessoas.\n\n- Diga quem cuida.\n- Explique o piloto.';
+      await open(ideaDetail());
+      await answerEvaluation({ ...DONE, suggestions });
+      const text = [...panel().querySelectorAll('p')].find((p) => p.textContent === suggestions)!;
+      expect(text.classList).toContain('whitespace-pre-wrap');
+      expect(panel().querySelector('li')).toBeNull();
+    });
+
+    it('writes each score in number beside its bar (FR-217)', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(DONE);
+      const scores = [...panel().querySelectorAll<HTMLElement>('dl > div')];
+      const texts = scores.map((score) =>
+        [...score.querySelectorAll<HTMLElement>('dt, dd')].map(textOf),
+      );
+      expect(texts).toEqual([
+        ['Custo', '4 de 5 5 = muito barato'],
+        ['Viabilidade técnica', '0 de 5 5 = muito viável'],
+        ['Execução', '5 de 5 5 = rápida de executar'],
+      ]);
+      const widths = scores.map(
+        (score) => score.querySelector<HTMLElement>('app-meter [data-bar]')!.style.width,
+      );
+      expect(widths).toEqual(['80%', '0%', '100%']);
+    });
+
+    it('gives the disclaimer right before the scores (Princípio II)', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(DONE);
+      expect(panel().querySelector('app-ai-disclaimer + dl')).not.toBeNull();
+    });
+
+    it('names what was not considered and the external provider (D-78)', async () => {
+      await open(ideaDetail());
+      await answerEvaluation({ ...DONE, skipped_attachments: ['demo.mp4', 'foto.png'] });
+      expect(textOf(panel())).toContain('Anexos que a IA não considerou:');
+      expect([...panel().querySelectorAll('li')].map(textOf)).toEqual(['demo.mp4', 'foto.png']);
+      const again = buttonNamed(panel(), 'Enviar de novo para a IA');
+      const notice = page.querySelector<HTMLElement>(`#${again.getAttribute('aria-describedby')}`)!;
+      expect(textOf(notice)).toContain(CONFIG.ai_provider_notice);
+    });
   });
 
   it('reads in the order of R206: description, voting, attachments and the rest (D-21)', async () => {
@@ -327,12 +464,13 @@ describe('IdeaPage', () => {
     });
 
     it('a draft belongs to "Minhas ideias"; once published, to the catalog', async () => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
       await open(ideaDetail());
       await answerEvaluation(null);
       const title = ideaDetail().title;
       expect(top()).toEqual([title, 'Início / Minhas ideias / Rascunho', '/minhas-ideias']);
       buttonNamed(page, 'Publicar').click();
+      await settle(harness.fixture);
+      buttonNamed(dialog()!, 'Publicar').click();
       (await nextRequest('POST', '/ideas/i1/publish')).flush(ideaDetail(PUBLISHED));
       await settle(harness.fixture);
       expect(top()).toEqual([title, 'Início / Catálogo / Ideia', '/ideias']);

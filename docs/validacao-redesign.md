@@ -16,7 +16,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E2 | Início | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E3 | Catálogo | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E4 | Ideia: descrição, votação, anexos e discussão | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
-| E5 | Rascunho e avaliação da IA | — | — |
+| E5 | Rascunho e avaliação da IA | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E6 | Cadastrar ideia e Editar rascunho | — | — |
 | E7 | Minhas ideias | — | — |
 | E8 | Curadoria e Decisão da Gestão | — | — |
@@ -182,3 +182,33 @@ que resolve cada item:
 | `styles` | 28,78 kB | 30,13 kB |
 | Total inicial | 400,47 kB | 408,86 kB |
 | Transferência estimada | 103,21 kB | 104,73 kB |
+
+## E5 — Rascunho e avaliação da IA (T368)
+
+**Data**: 2026-12-28 · sobre o commit `ae2f963`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363, em dois grupos com bancos separados, e os 9 de desempenho |
+| Vitest | 299 passaram (26 arquivos); eram 282 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 45 passaram: 44 em 3,0 min, com 4 processos, e 1 repetido sozinho; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- No E2E, "the Laboratório grants Management…" (`us5-curation.spec.ts`) falhou na execução com 4
+  processos, porque `us6-dashboard.spec.ts` deu o perfil Gestão ao mesmo `gestor1` ao mesmo tempo.
+  Repetido sozinho, passou. Os dois arquivos não devem rodar juntos.
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Dos testes anteriores, mudaram só `idea.spec.ts` e `us1-idea.spec.ts`, como previsto na tabela do
+  `tasks.md`. Em `idea.spec.ts` foram três, e não dois: "a draft belongs to "Minhas ideias"…" também
+  publicava pela janela do navegador (D-38).
+- O rascunho já não estava em `LAYOUT_PENDING`; a lista não mudou.
+- Com a IA ligada no `ai-stub`, axe e rolagem lateral foram conferidos em 1280, 768 e 320 px com a
+  avaliação ausente, pendente, pronta, desatualizada e com falha, e nas duas janelas: nenhum problema.
+
+| Tamanho | E4 | E5 |
+|---------|---:|---:|
+| `main` | 378,73 kB | 380,64 kB |
+| `styles` | 30,13 kB | 30,39 kB |
+| Total inicial | 408,86 kB | 411,02 kB |
+| Transferência estimada | 104,73 kB | 105,16 kB |

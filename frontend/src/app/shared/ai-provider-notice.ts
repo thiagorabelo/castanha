@@ -7,7 +7,7 @@ import { SessionService } from '../core/session';
   selector: 'app-ai-provider-notice',
   host: { class: 'block' },
   template: `
-    <p>
+    <p class="text-sm text-ink-soft">
       O título, a descrição e os anexos que a IA consegue ler são enviados ao serviço de IA do TRE e
       também a um provedor externo ao TRE. {{ config()?.ai_provider_notice }}
     </p>
