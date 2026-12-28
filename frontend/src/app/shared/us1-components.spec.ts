@@ -43,6 +43,16 @@ describe('US1 shared components', () => {
     expect(notice.querySelector('button, input')).toBeNull();
   });
 
+  it('has a title of its own, with the whole warning below it (D-40)', async () => {
+    const { page } = await render();
+    const notice = page.querySelector<HTMLElement>('#aviso')!;
+    expect(textOf(notice.querySelector('h3')!)).toBe('Não inclua dados pessoais');
+    expect(textOf(notice.querySelector('p')!)).toBe(
+      'Não inclua seu nome nem outros dados pessoais, seus ou de outras pessoas, no título, ' +
+        'na descrição ou nos anexos. O que você escrever aparece como está.',
+    );
+  });
+
   it('shows the disclaimer of the API', async () => {
     const { page } = await render();
     expect(textOf(page.querySelector('app-ai-disclaimer')!)).toContain('Gerada por IA.');
@@ -56,7 +66,7 @@ describe('US1 shared components', () => {
       const described = input.getAttribute('aria-describedby')!.split(' ');
       expect(described).toContain('aviso');
       const text = described.map((id) => textOf(page.querySelector(`#${id}`)!)).join(' ');
-      expect(text).toContain('até 5 anexos');
+      expect(text).toContain('Até 5 anexos');
       expect(text).toContain('20 MB');
       expect(text).toContain('200 MB');
       expect(text).toContain('PDF');

@@ -17,7 +17,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E3 | Catálogo | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E4 | Ideia: descrição, votação, anexos e discussão | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E5 | Rascunho e avaliação da IA | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
-| E6 | Cadastrar ideia e Editar rascunho | — | — |
+| E6 | Cadastrar ideia e Editar rascunho | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E7 | Minhas ideias | — | — |
 | E8 | Curadoria e Decisão da Gestão | — | — |
 | E9 | Painel da Gestão | — | — |
@@ -80,7 +80,7 @@ que resolve cada item:
 | Todas | área de toque de "Entrar", "Sair" e do menu | E1 (resolvido) |
 | Catálogo | área de toque da caixa e das páginas | E3 (resolvido) |
 | Ideia publicada | área de toque das estrelas e de "Voltar ao catálogo" | E4 (resolvido) |
-| Cadastrar ideia e Editar rascunho | área de toque da caixa da IA | E6 |
+| Cadastrar ideia e Editar rascunho | área de toque da caixa da IA | E6 (resolvido) |
 | Painel da Gestão | rolagem lateral em 320 px | E9 |
 | Página restrita e Página não encontrada | área de toque de "Voltar ao catálogo" | E12 |
 
@@ -212,3 +212,28 @@ que resolve cada item:
 | `styles` | 30,13 kB | 30,39 kB |
 | Total inicial | 408,86 kB | 411,02 kB |
 | Transferência estimada | 104,73 kB | 105,16 kB |
+
+## E6 — Cadastrar ideia e Editar rascunho (T378)
+
+**Data**: 2026-12-28 · sobre o commit `ac71828`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram |
+| Vitest | 325 passaram (27 arquivos); eram 299 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 46 passaram em 2,7 min, com 2 processos; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Dos testes anteriores, mudou só `us1-components.spec.ts`, como previsto na tabela do `tasks.md`.
+- Cadastrar ideia e Editar rascunho saíram de `LAYOUT_PENDING`.
+- O teste por teclado em 320 px mostrou o anel de foco cortado quando o Tab rola a página até um
+  elemento na borda da janela. Uma margem de rolagem em `styles.css` resolve em todas as telas.
+
+| Tamanho | E5 | E6 |
+|---------|---:|---:|
+| `main` | 380,64 kB | 385,03 kB |
+| `styles` | 30,39 kB | 31,69 kB |
+| Total inicial | 411,02 kB | 416,71 kB |
+| Transferência estimada | 105,16 kB | 106,13 kB |

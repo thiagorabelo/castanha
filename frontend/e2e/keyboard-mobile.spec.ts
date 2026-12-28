@@ -232,6 +232,74 @@ test('an idea is voted, seen and commented with the keyboard only', async ({ pag
   await expect(main.locator('li[data-comment]')).toContainText('Comentário pelo celular');
 });
 
+test('an idea is registered with the keyboard only', async ({ page }) => {
+  const title = `Cadastro pelo teclado ${Date.now()}`;
+  await signIn(page, 'servidor1');
+  await page.setViewportSize(PHONE);
+  await page.goto('/ideias/nova');
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Antes de escrever');
+  await page.waitForLoadState('networkidle');
+
+  // The notices come first and are only read: the order of the stops is the one on the screen.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // "Pular para o conteúdo"
+  await expect(main).toBeFocused();
+  const field = main.getByLabel('Título');
+  const save = main.getByRole('button', { name: 'Salvar rascunho' });
+  const cancel = main.getByRole('button', { name: 'Cancelar' });
+  for (const target of [
+    main.getByRole('link', { name: 'Início' }),
+    main.getByRole('link', { name: 'Minhas ideias' }),
+    field,
+    main.getByLabel('Descrição'),
+    main.locator('input[type=file]'),
+    main.getByRole('checkbox', { name: /Pedir avaliação da IA/ }),
+    save,
+    cancel,
+  ]) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, target);
+  }
+
+  // The missing title is pointed out in its own field.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(main).toContainText('Informe o título.');
+  await expectFocus(page, field);
+  await page.keyboard.type(title);
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Texto da ideia.');
+
+  // Escape gives up leaving: the text and the focus stay.
+  await tabTo(page, cancel);
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Descartar o que não foi salvo?' });
+  const discard = dialog.getByRole('button', { name: 'Descartar' });
+  await expectFocus(page, discard);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, dialog.getByRole('button', { name: 'Continuar editando' }));
+  await page.keyboard.press('Tab');
+  await expectFocus(page, discard);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expectFocus(page, cancel);
+  await expect(field).toHaveValue(title);
+
+  await page.keyboard.press('Shift+Tab');
+  await expectFocus(page, save);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/ideias\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+
+  // Nothing to lose: "Cancelar" leaves without asking.
+  await page.goto(`${page.url()}/editar`);
+  await expect(field).toHaveValue(title);
+  await cancel.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/minhas-ideias');
+});
+
 test('a draft is published with the keyboard only', async ({ page }) => {
   await signIn(page, 'servidor1');
   const data = { title: `Rascunho pelo teclado ${Date.now()}`, description: 'Texto da ideia.' };

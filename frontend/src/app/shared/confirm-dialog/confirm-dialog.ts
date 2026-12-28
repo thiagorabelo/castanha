@@ -55,7 +55,9 @@ let nextId = 0;
           <button type="submit" class="button" [attr.aria-disabled]="busy()">
             {{ confirmLabel() }}
           </button>
-          <button type="button" class="button-secondary" (click)="cancel()">Cancelar</button>
+          <button type="button" class="button-secondary" (click)="cancel()">
+            {{ cancelLabel() }}
+          </button>
         </p>
       </form>
     </app-modal>
@@ -65,6 +67,8 @@ export class ConfirmDialog {
   readonly heading = input.required<string>();
   readonly message = input.required<string>();
   readonly confirmLabel = input('Confirmar');
+  /** The button that gives up, for a dialog that is already about cancelling (R207). */
+  readonly cancelLabel = input('Cancelar');
   readonly justification = input<JustificationMode>('none');
   /** FR-063: while the author is not revealed, next to the justification, with no click. */
   readonly reminder = input(false);

@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { expectNoA11yViolations } from './a11y';
-import { api, signIn, type Username } from './support/session';
+import { api, attachImage, signIn, type Username } from './support/session';
 
 // T147 (FR-093, SC-010): axe on every screen of the catalog, including its errors, empty states and
 // dialogs, and on the emergency panel. The journeys in us*.spec.ts check the same screens along
@@ -86,9 +86,20 @@ test.describe('every screen passes axe @a11y', () => {
     });
     await check(page, 'Os metadados do vídeo são mantidos');
 
-    // A file refused by the server (HTML disguised as PNG).
+    // "Cancelar" asks, because of the video (spec 002, D-59).
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    const discarding = page.getByRole('dialog', { name: 'Descartar o que não foi salvo?' });
+    await expect(discarding).toBeVisible();
+    await expectNoA11yViolations(page);
+    await discarding.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(discarding).toHaveCount(0);
+
+    // A draft with an attachment already sent; then a file refused by the server (HTML disguised
+    // as PNG).
+    await attachImage(page, draft, 'planta.png');
     await page.goto(`/ideias/${draft}/editar`);
     await expect(page.getByLabel('Título')).toHaveValue(`Rascunho ${tag}`);
+    await check(page, 'Anexos já enviados');
     await page.getByRole('checkbox', { name: /Pedir avaliação da IA/ }).uncheck();
     await page.locator('input[type=file]').setInputFiles({
       name: 'teste.png',

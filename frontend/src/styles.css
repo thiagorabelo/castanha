@@ -67,6 +67,11 @@
     box-shadow: 0 0 0 6px var(--color-focus-ring);
   }
 
+  /* Room for the whole ring when Tab scrolls the page to an element at the edge of the window. */
+  :where(a, button, input, select, textarea, summary) {
+    scroll-margin-block: 0.5rem;
+  }
+
   main:focus {
     outline: none;
     box-shadow: none;
