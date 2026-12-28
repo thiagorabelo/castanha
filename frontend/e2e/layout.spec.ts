@@ -1,8 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
+import { expectNoA11yViolations } from './a11y';
 import { api, signIn } from './support/session';
 
-// What every screen shares: letter, colors and no request to other addresses (spec 002).
+// What every screen shares: letter, colors, top, scrolling and no request to other addresses
+// (spec 002).
 
 const PUBLIC_SCREENS = [
   '/',
@@ -168,5 +170,237 @@ test('the colors of the theme reach the minimum contrast (FR-221, FR-222)', asyn
     const background = await color(back);
     const best = Math.max(...ring.map((part) => contrast(part, background)));
     expect.soft(best, `focus on ${back}`).toBeGreaterThanOrEqual(3);
+  }
+});
+
+// Stage E1: the same top on every screen.
+
+const PHONE = { width: 320, height: 720 };
+const COMPUTER = { width: 1280, height: 720 };
+
+/** A published idea of servidor1 and a draft of the person signed in on the page. */
+async function ideasFor(page: Page, browser: Browser): Promise<{ draft: string; idea: string }> {
+  const data = { title: `Ideia do topo ${Date.now()}`, description: 'Para conferir o topo.' };
+  const draft = (await (await api(page, 'POST', '/ideas', data)).json()).id;
+  const author = await (await browser.newContext()).newPage();
+  await signIn(author, 'servidor1');
+  const idea = (await (await api(author, 'POST', '/ideas', data)).json()).id;
+  await api(author, 'POST', `/ideas/${idea}/publish`);
+  await author.context().close();
+  return { draft, idea };
+}
+
+test.describe('top of the screens', () => {
+  test('the header and the band start at the same place everywhere (SC-202)', async ({
+    page,
+    browser,
+  }) => {
+    await signIn(page, 'lab1');
+    const { draft, idea } = await ideasFor(page, browser);
+    const screens = [
+      '/ideias',
+      '/ideias/nova',
+      `/ideias/${idea}`,
+      `/ideias/${draft}`,
+      `/ideias/${draft}/editar`,
+      '/minhas-ideias',
+      '/painel',
+      '/perfis',
+      '/privacidade',
+      '/sair',
+      '/acesso-recusado?motivo=dominio',
+      '/sem-permissao',
+      '/pagina-que-nao-existe',
+    ];
+    for (const size of [COMPUTER, PHONE]) {
+      await page.setViewportSize(size);
+      const tops: Record<string, unknown> = {};
+      for (const path of screens) {
+        await open(page, path);
+        tops[path] = await page.evaluate(() => {
+          const place = (element: Element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return { x, y, width, height };
+          };
+          const band = place(document.querySelector('app-page-band')!);
+          return {
+            header: place(document.querySelector('header')!),
+            controls: [...document.querySelectorAll('header a, header button')].map(place),
+            band: { x: band.x, y: band.y, width: band.width }, // a long title makes it taller
+          };
+        });
+      }
+      for (const path of screens) {
+        expect(tops[path], `${path} at ${size.width} px`).toEqual(tops['/ideias']);
+      }
+    }
+  });
+
+  test('there is only one menu when the window is enlarged with it open', async ({ page }) => {
+    await signIn(page, 'servidor1');
+    const menu = page.getByRole('navigation', { name: 'Principal' });
+    const button = page.getByRole('button', { name: 'Menu' });
+    await expect(button).toBeHidden();
+    await page.setViewportSize(PHONE);
+    await expect(menu).toBeHidden();
+    const closed = await button.boundingBox();
+    await button.click();
+    await expect(menu).toBeVisible();
+    expect(await button.boundingBox()).toEqual(closed); // it opens below, without moving the button
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expectNoA11yViolations(page); // with the menu open, touch area included
+
+    await page.setViewportSize(COMPUTER);
+    await expect(button).toBeHidden();
+    await expect(menu).toHaveCount(1);
+    await expect(menu).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sair', exact: true })).toHaveCount(1);
+  });
+
+  test('a visitor sees "Entrar" and no "Menu" on the phone', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    for (const path of PUBLIC_SCREENS) {
+      await open(page, path);
+      const header = page.getByRole('banner');
+      await expect(header.getByRole('link', { name: 'Entrar' })).toBeInViewport();
+      await expect(header.getByRole('button')).toHaveCount(0);
+    }
+  });
+
+  test('the footer is at the end of the window on short screens (FR-211)', async ({ page }) => {
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 1400 });
+      for (const path of ['/sair', '/pagina-que-nao-existe']) {
+        await open(page, path);
+        const footer = (await page.getByRole('contentinfo').boundingBox())!;
+        expect(footer.y + footer.height, `${path} at ${width} px`).toBeCloseTo(1400, 0);
+      }
+    }
+  });
+
+  for (const [kind, name] of [
+    [
+      'of many words',
+      'Maria Aparecida dos Santos Albuquerque Cavalcante de Vasconcelos e Silva Neto',
+    ],
+    ['of a single word', 'W'.repeat(120)],
+  ]) {
+    test(`a long name ${kind} breaks without covering anything`, async ({ page }) => {
+      await signIn(page, 'servidor1');
+      await page.route('**/api/v1/me', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), name, is_lab: true } });
+      });
+      await open(page, '/ideias');
+      for (const size of [COMPUTER, PHONE]) {
+        await page.setViewportSize(size);
+        if (size === PHONE) {
+          await page.getByRole('button', { name: 'Menu' }).click();
+        }
+        await expect(page.getByRole('banner').getByText(name)).toBeVisible();
+        const problems = await page.evaluate((text) => {
+          const header = document.querySelector('header')!;
+          const parts = [...header.querySelectorAll('a, button, span')].filter(
+            (part) =>
+              part.checkVisibility() && (part.tagName !== 'SPAN' || part.textContent === text),
+          );
+          const found: string[] = [];
+          parts.forEach((part, index) => {
+            const box = part.getBoundingClientRect();
+            if (part.scrollWidth > part.clientWidth + 1 && part.clientWidth > 0) {
+              found.push(`${part.textContent} is cut`);
+            }
+            if (box.left < 0 || box.right > document.documentElement.clientWidth + 0.5) {
+              found.push(`${part.textContent} is out of the window`);
+            }
+            for (const other of parts.slice(index + 1)) {
+              const next = other.getBoundingClientRect();
+              const apart =
+                box.right <= next.left + 0.5 ||
+                next.right <= box.left + 0.5 ||
+                box.bottom <= next.top + 0.5 ||
+                next.bottom <= box.top + 0.5;
+              if (!apart) {
+                found.push(`${part.textContent} covers ${other.textContent}`);
+              }
+            }
+          });
+          return found;
+        }, name);
+        expect(problems, `${size.width} px`).toEqual([]);
+      }
+    });
+  }
+
+  test('a title without spaces breaks inside the band', async ({ page }) => {
+    await signIn(page, 'servidor1');
+    const data = { title: 'Título comum', description: 'Texto.' };
+    const { id } = await (await api(page, 'POST', '/ideas', data)).json();
+    const title = 'W'.repeat(150);
+    await page.route(`**/api/v1/ideas/${id}`, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), title } });
+    });
+    await open(page, `/ideias/${id}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    for (const size of [COMPUTER, PHONE]) {
+      await page.setViewportSize(size);
+      const extra = await page.evaluate(() => {
+        const heading = document.querySelector('h1')!;
+        const root = document.documentElement;
+        return [heading.scrollWidth - heading.clientWidth, root.scrollWidth - root.clientWidth];
+      });
+      expect(Math.max(...extra), `${size.width} px`).toBeLessThanOrEqual(0);
+    }
+    await api(page, 'DELETE', `/ideas/${id}`);
+  });
+});
+
+test('each screen opens at the top, and "back" resumes the list (D-93)', async ({ page }) => {
+  await signIn(page, 'servidor1');
+  const data = { title: `Ideia da rolagem ${Date.now()}`, description: 'Texto.\n'.repeat(60) };
+  const detail = await (await api(page, 'POST', '/ideas', data)).json();
+  await api(page, 'DELETE', `/ideas/${detail.id}`);
+
+  // A full page of the catalog that arrives well after the navigation, as on a slow network.
+  const items = Array.from({ length: 20 }, (_, index) => ({
+    id: `rolagem-${index}`,
+    title: `Ideia ${index} da lista`,
+    status: 'IN_REVIEW',
+    published_at: '2026-12-18T15:00:00Z',
+    average: null,
+    vote_count: 0,
+    author: null,
+    is_hidden: false,
+  }));
+  await page.route(/\/api\/v1\/ideas\?/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.fulfill({ json: { items, count: items.length } });
+  });
+  await page.route(/\/api\/v1\/ideas\/rolagem-\d+$/, (route) =>
+    route.fulfill({ json: { ...detail, ...items[15] } }),
+  );
+
+  const scrolled = () => page.evaluate(() => Math.round(scrollY));
+  for (const size of [COMPUTER, PHONE]) {
+    await page.setViewportSize(size);
+    await page.goto('/ideias');
+    const link = page.getByRole('link', { name: 'Ideia 15 da lista' });
+    await link.scrollIntoViewIfNeeded();
+    const before = await scrolled();
+    expect(before).toBeGreaterThan(200);
+
+    await link.click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ideia 15 da lista');
+    await expect.poll(scrolled).toBe(0);
+    await expect(page.getByRole('banner')).toBeInViewport();
+
+    await page.goBack();
+    await expect(link).toBeVisible();
+    await expect.poll(scrolled, `back at ${size.width} px`).toBe(before);
+
+    // Whoever moves on their own is not pulled back.
+    await page.mouse.wheel(0, -100);
+    await expect.poll(scrolled).toBe(before - 100);
   }
 });

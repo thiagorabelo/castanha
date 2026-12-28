@@ -1,10 +1,11 @@
 import {
   Component,
-  ElementRef,
+  DestroyRef,
   Injector,
   OnInit,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   signal,
@@ -16,8 +17,10 @@ import { Announcer } from '../../core/announcer';
 import { IdeaDetail } from '../../core/api.types';
 import { STATUS_LABELS, formatDate, formatSize } from '../../core/format';
 import { IdeasApi, errorMessage, isNotFound } from '../../core/ideas-api';
+import { Navigation } from '../../core/navigation';
 import { Notices } from '../../core/notices';
 import { SessionService } from '../../core/session';
+import { Crumb, PageBand } from '../../shared/page-band/page-band';
 import { Curation } from '../curation/curation';
 import { AiEvaluationPanel } from './ai-evaluation';
 import { Comments } from './comments/comments';
@@ -27,7 +30,7 @@ import { VotePanel } from './vote-panel/vote-panel';
 /** The page of an idea (FR-054), with the curation (US5) and the prioritization by Management (US6). */
 @Component({
   selector: 'app-idea-page',
-  imports: [AiEvaluationPanel, Comments, Curation, Prioritize, RouterLink, VotePanel],
+  imports: [AiEvaluationPanel, Comments, Curation, PageBand, Prioritize, RouterLink, VotePanel],
   templateUrl: './idea.html',
 })
 export class IdeaPage implements OnInit {
@@ -36,7 +39,8 @@ export class IdeaPage implements OnInit {
   private readonly session = inject(SessionService);
   private readonly announcer = inject(Announcer);
   private readonly injector = inject(Injector);
-  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+  private readonly navigation = inject(Navigation);
+  private readonly band = viewChild.required(PageBand);
 
   readonly id = input.required<string>();
 
@@ -49,6 +53,14 @@ export class IdeaPage implements OnInit {
   protected readonly date = formatDate;
   protected readonly size = formatSize;
 
+  protected readonly isDraft = computed(() => this.idea()?.status === 'DRAFT');
+  /** A draft is reached from "Minhas ideias"; anything else, from the catalog (D-03). */
+  protected readonly path = computed<Crumb[]>(() => [
+    this.isDraft()
+      ? { label: 'Minhas ideias', url: '/minhas-ideias' }
+      : { label: 'Catálogo', url: '/ideias' },
+  ]);
+
   /** The server decides; this only avoids a request that would be refused. */
   protected readonly seesEvaluation = computed(
     () => this.idea()?.content_version != null || !!this.session.me()?.is_lab,
@@ -58,6 +70,16 @@ export class IdeaPage implements OnInit {
   protected readonly curates = computed(
     () => !!this.session.me()?.is_lab && this.idea()?.status !== 'DRAFT',
   );
+
+  constructor() {
+    // While it loads, no section is marked: the address does not tell if this is a draft.
+    effect(() => {
+      const known = this.idea() || this.loadError();
+      const section = this.isDraft() ? '/minhas-ideias' : '/ideias';
+      this.navigation.sectionOfPage.set(known ? section : null);
+    });
+    inject(DestroyRef).onDestroy(() => this.navigation.sectionOfPage.set(null));
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -74,7 +96,7 @@ export class IdeaPage implements OnInit {
   /** The button is gone with the new status, so the focus goes to the top of the page. */
   protected prioritized(idea: IdeaDetail): void {
     this.idea.set(idea);
-    afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.band().focusTitle(), { injector: this.injector });
   }
 
   protected publish(): Promise<void> {

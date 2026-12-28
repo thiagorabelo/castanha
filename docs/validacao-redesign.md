@@ -12,7 +12,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | Etapa | Tela ou parte | Suítes | Aprovação visual |
 |-------|---------------|--------|------------------|
 | E0 | Base: tema, letra, imagem, classes comuns e verificações | passaram em 2026-12-27 | aprovada pelo responsável em 2026-12-27 |
-| E1 | Cabeçalho, menu, faixa de título, rodapé e avisos gerais | — | — |
+| E1 | Cabeçalho, menu, faixa de título, rodapé e avisos gerais | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E2 | Início | — | — |
 | E3 | Catálogo | — | — |
 | E4 | Ideia: descrição, votação, anexos e discussão | — | — |
@@ -77,9 +77,35 @@ que resolve cada item:
 
 | Tela | Falta | Etapa |
 |------|-------|-------|
-| Todas | área de toque de "Entrar", "Sair" e do menu | E1 |
+| Todas | área de toque de "Entrar", "Sair" e do menu | E1 (resolvido) |
 | Catálogo | área de toque da caixa e das páginas | E3 |
 | Ideia publicada | área de toque das estrelas e de "Voltar ao catálogo" | E4 |
 | Cadastrar ideia e Editar rascunho | área de toque da caixa da IA | E6 |
 | Painel da Gestão | rolagem lateral em 320 px | E9 |
 | Página restrita e Página não encontrada | área de toque de "Voltar ao catálogo" | E12 |
+
+## E1 — Topo, rodapé e avisos gerais (T326)
+
+**Data**: 2026-12-28 · sobre o commit `dd010dd`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram |
+| Vitest | 213 passaram (18 arquivos); eram 181 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 37 passaram em 2,3 min, com 2 processos; 9 são novos, em `layout.spec.ts` e `keyboard-mobile.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Dos testes anteriores, mudaram só `app.spec.ts` e `privacy.spec.ts`, como previsto na tabela do
+  `tasks.md`.
+- A opção de rolagem do Angular age antes de a lista chegar da API: sozinha, "voltar" parava no alto. A
+  retomada depois que a lista é desenhada está em `core/scroll-restoration.ts` (T322).
+- `LAYOUT_PENDING` não dispensa mais nenhuma tela por causa do cabeçalho ou do rodapé.
+
+| Tamanho | E0 | E1 |
+|---------|---:|---:|
+| `main` | 356,90 kB | 366,09 kB |
+| `styles` | 20,76 kB | 22,74 kB |
+| Total inicial | 377,66 kB | 388,83 kB |
+| Transferência estimada | 98,14 kB | 100,74 kB |

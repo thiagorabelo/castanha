@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { SessionService } from '../../core/session';
+import { PageBand } from '../../shared/page-band/page-band';
 
 /**
  * The confirmation before leaving, also for the emergency panel (FR-009, ADR 0008). Public, because
@@ -11,23 +12,26 @@ import { SessionService } from '../../core/session';
  */
 @Component({
   selector: 'app-sign-out',
+  imports: [PageBand],
   template: `
-    <h1>Sair do Castanha?</h1>
-    <p>
-      Sair encerra também a sua conta institucional (login único do TRE-PI) neste navegador e as
-      sessões abertas com ela em outros sistemas.
-    </p>
-    <p>Antes de confirmar, salve o que estiver fazendo nesses sistemas.</p>
-    <form
-      method="post"
-      action="/oidc/logout/"
-      class="my-6 flex flex-wrap gap-3"
-      (submit)="addCsrfToken(token)"
-    >
-      <input #token type="hidden" name="csrfmiddlewaretoken" />
-      <button type="submit" class="button">Confirmar</button>
-      <button type="button" class="button-secondary" (click)="cancel()">Cancelar</button>
-    </form>
+    <app-page-band heading="Sair do Castanha?" current="Sair" />
+    <div class="wrap pt-6 pb-14">
+      <p>
+        Sair encerra também a sua conta institucional (login único do TRE-PI) neste navegador e as
+        sessões abertas com ela em outros sistemas.
+      </p>
+      <p>Antes de confirmar, salve o que estiver fazendo nesses sistemas.</p>
+      <form
+        method="post"
+        action="/oidc/logout/"
+        class="my-6 flex flex-wrap gap-3"
+        (submit)="addCsrfToken(token)"
+      >
+        <input #token type="hidden" name="csrfmiddlewaretoken" />
+        <button type="submit" class="button">Confirmar</button>
+        <button type="button" class="button-secondary" (click)="cancel()">Cancelar</button>
+      </form>
+    </div>
   `,
 })
 export class SignOut {

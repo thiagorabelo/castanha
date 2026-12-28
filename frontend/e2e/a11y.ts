@@ -39,11 +39,10 @@ const SCREENS: { name: string; path: RegExp; shows?: string }[] = [
 
 /**
  * Screens not redesigned yet, with the stage of specs/002-redesign-interface/tasks.md that solves
- * each one (`*` is every screen). They are excused only from the listed checks; axe at 1280 px always runs. The list only
+ * each one. They are excused only from the listed checks; axe at 1280 px always runs. The list only
  * shrinks: it is empty at the end of the redesign.
  */
 const LAYOUT_PENDING: { screen: string; stage: string; checks: LayoutCheck[] }[] = [
-  { screen: '*', stage: 'E1', checks: ['touch-frame'] }, // "Entrar", "Sair" and the menu
   { screen: 'catalog', stage: 'E3', checks: ['touch'] }, // checkbox and pages
   { screen: 'idea-published', stage: 'E4', checks: ['touch'] }, // stars and "Voltar ao catálogo"
   { screen: 'idea-editor', stage: 'E6', checks: ['touch'] }, // checkbox of the AI
@@ -135,7 +134,7 @@ export async function expectNoA11yViolations(page: Page): Promise<void> {
   }
 
   const screen = await screenOf(page);
-  const excused = LAYOUT_PENDING.filter((item) => item.screen === screen || item.screen === '*');
+  const excused = LAYOUT_PENDING.filter((item) => item.screen === screen);
   const applies = (check: LayoutCheck) => !excused.some((item) => item.checks.includes(check));
   const original = page.viewportSize()!;
   try {

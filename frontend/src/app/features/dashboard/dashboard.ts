@@ -8,6 +8,7 @@ import { STATUS_LABELS, formatAverage } from '../../core/format';
 import { errorMessage } from '../../core/ideas-api';
 import { SessionService } from '../../core/session';
 import { AiDisclaimer } from '../../shared/ai-disclaimer';
+import { PageBand } from '../../shared/page-band/page-band';
 import { Prioritize } from '../idea/prioritize';
 
 const PAGE_SIZE = 20;
@@ -30,183 +31,189 @@ function day(iso: string): string {
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [AiDisclaimer, Prioritize, RouterLink],
+  imports: [AiDisclaimer, PageBand, Prioritize, RouterLink],
   template: `
-    <h1>Painel da Gestão</h1>
-    @if (error()) {
-      <p role="alert" class="error">{{ error() }}</p>
-    }
-
-    <section aria-labelledby="participacao">
-      <h2 id="participacao">Participação no período</h2>
-      <form class="my-4 flex flex-wrap items-end gap-4" novalidate (submit)="choose($event)">
-        <div class="flex flex-col gap-1">
-          <label for="periodo-de" class="font-bold">De</label>
-          <input
-            #start
-            id="periodo-de"
-            type="date"
-            class="field"
-            required
-            [value]="period().from"
-            [attr.aria-invalid]="periodError() ? true : null"
-            [attr.aria-describedby]="periodError() ? 'erro-periodo' : null"
-          />
-        </div>
-        <div class="flex flex-col gap-1">
-          <label for="periodo-ate" class="font-bold">Até</label>
-          <input
-            #end
-            id="periodo-ate"
-            type="date"
-            class="field"
-            required
-            [value]="period().to"
-            [attr.aria-invalid]="periodError() ? true : null"
-            [attr.aria-describedby]="periodError() ? 'erro-periodo' : null"
-          />
-        </div>
-        <button type="submit" class="button">Ver período</button>
-      </form>
-      @if (periodError()) {
-        <p id="erro-periodo" role="alert" class="error">{{ periodError() }}</p>
+    <app-page-band heading="Painel da Gestão" current="Painel da Gestão" />
+    <div class="wrap pt-6 pb-14">
+      @if (error()) {
+        <p role="alert" class="error">{{ error() }}</p>
       }
-      @if (participation(); as numbers) {
-        <dl class="my-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          @for (entry of participationEntries(numbers); track entry.label) {
-            <div class="border border-gray-300 p-4">
-              <dt>{{ entry.label }}</dt>
-              <dd class="text-2xl font-bold">{{ entry.value }}</dd>
-            </div>
-          }
-        </dl>
-        <p class="text-gray-700">
-          Participantes distintos são os servidores que publicaram, votaram ou comentaram no
-          período. Um voto conta na data da última alteração.
-        </p>
-      } @else if (!error()) {
-        <p>Carregando…</p>
-      }
-    </section>
 
-    <section aria-labelledby="status">
-      <h2 id="status">Ideias por status</h2>
-      @if (counts(); as counts) {
-        <table class="my-4 border-collapse">
-          <thead>
-            <tr>
-              <th scope="col" class="border border-gray-300 px-3 py-2 text-left">Status</th>
-              <th scope="col" class="border border-gray-300 px-3 py-2 text-right">Ideias</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (status of statuses; track status) {
-              <tr>
-                <th scope="row" class="border border-gray-300 px-3 py-2 text-left font-normal">
-                  {{ labels[status] }}
-                </th>
-                <td class="border border-gray-300 px-3 py-2 text-right">
-                  {{ counts[status] ?? 0 }}
-                </td>
-              </tr>
+      <section aria-labelledby="participacao">
+        <h2 id="participacao">Participação no período</h2>
+        <form class="my-4 flex flex-wrap items-end gap-4" novalidate (submit)="choose($event)">
+          <div class="flex flex-col gap-1">
+            <label for="periodo-de" class="font-bold">De</label>
+            <input
+              #start
+              id="periodo-de"
+              type="date"
+              class="field"
+              required
+              [value]="period().from"
+              [attr.aria-invalid]="periodError() ? true : null"
+              [attr.aria-describedby]="periodError() ? 'erro-periodo' : null"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="periodo-ate" class="font-bold">Até</label>
+            <input
+              #end
+              id="periodo-ate"
+              type="date"
+              class="field"
+              required
+              [value]="period().to"
+              [attr.aria-invalid]="periodError() ? true : null"
+              [attr.aria-describedby]="periodError() ? 'erro-periodo' : null"
+            />
+          </div>
+          <button type="submit" class="button">Ver período</button>
+        </form>
+        @if (periodError()) {
+          <p id="erro-periodo" role="alert" class="error">{{ periodError() }}</p>
+        }
+        @if (participation(); as numbers) {
+          <dl class="my-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            @for (entry of participationEntries(numbers); track entry.label) {
+              <div class="border border-gray-300 p-4">
+                <dt>{{ entry.label }}</dt>
+                <dd class="text-2xl font-bold">{{ entry.value }}</dd>
+              </div>
             }
-          </tbody>
-        </table>
-      } @else if (!error()) {
-        <p>Carregando…</p>
-      }
-    </section>
+          </dl>
+          <p class="text-gray-700">
+            Participantes distintos são os servidores que publicaram, votaram ou comentaram no
+            período. Um voto conta na data da última alteração.
+          </p>
+        } @else if (!error()) {
+          <p>Carregando…</p>
+        }
+      </section>
 
-    <section aria-labelledby="ranking">
-      <h2 #rankingHeading id="ranking" tabindex="-1">Ranking das ideias</h2>
-      <p>
-        Ideias publicadas e não ocultadas, da maior para a menor média de estrelas; no empate, vem
-        antes a que tem mais votos.
-      </p>
-      <app-ai-disclaimer [text]="disclaimer()" />
-      <p class="text-gray-700">
-        Notas da IA de 0 a 5: custo (5 = muito barato), viabilidade técnica (5 = muito viável) e
-        execução (5 = rápida de executar).
-      </p>
-      @if (ranking(); as ranking) {
-        @if (ranking.count) {
-          <div class="overflow-x-auto" tabindex="0" role="group" aria-label="Tabela do ranking">
-            <table class="my-4 w-full border-collapse">
-              <thead>
+      <section aria-labelledby="status">
+        <h2 id="status">Ideias por status</h2>
+        @if (counts(); as counts) {
+          <table class="my-4 border-collapse">
+            <thead>
+              <tr>
+                <th scope="col" class="border border-gray-300 px-3 py-2 text-left">Status</th>
+                <th scope="col" class="border border-gray-300 px-3 py-2 text-right">Ideias</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (status of statuses; track status) {
                 <tr>
-                  <th scope="col" class="border border-gray-300 px-3 py-2 text-right">Posição</th>
-                  <th scope="col" class="border border-gray-300 px-3 py-2 text-left">Ideia</th>
-                  <th scope="col" class="border border-gray-300 px-3 py-2 text-left">Comunidade</th>
-                  <th scope="col" class="border border-gray-300 px-3 py-2 text-left">
-                    Notas da IA
+                  <th scope="row" class="border border-gray-300 px-3 py-2 text-left font-normal">
+                    {{ labels[status] }}
                   </th>
-                  @if (managing()) {
-                    <th scope="col" class="border border-gray-300 px-3 py-2 text-left">Ação</th>
-                  }
+                  <td class="border border-gray-300 px-3 py-2 text-right">
+                    {{ counts[status] ?? 0 }}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                @for (item of ranking.items; track item.id; let index = $index) {
+              }
+            </tbody>
+          </table>
+        } @else if (!error()) {
+          <p>Carregando…</p>
+        }
+      </section>
+
+      <section aria-labelledby="ranking">
+        <h2 #rankingHeading id="ranking" tabindex="-1">Ranking das ideias</h2>
+        <p>
+          Ideias publicadas e não ocultadas, da maior para a menor média de estrelas; no empate, vem
+          antes a que tem mais votos.
+        </p>
+        <app-ai-disclaimer [text]="disclaimer()" />
+        <p class="text-gray-700">
+          Notas da IA de 0 a 5: custo (5 = muito barato), viabilidade técnica (5 = muito viável) e
+          execução (5 = rápida de executar).
+        </p>
+        @if (ranking(); as ranking) {
+          @if (ranking.count) {
+            <div class="overflow-x-auto" tabindex="0" role="group" aria-label="Tabela do ranking">
+              <table class="my-4 w-full border-collapse">
+                <thead>
                   <tr>
-                    <td class="border border-gray-300 px-3 py-2 text-right">
-                      {{ offset() + index + 1 }}
-                    </td>
-                    <td class="border border-gray-300 px-3 py-2">
-                      <a class="font-bold" [routerLink]="['/ideias', item.id]">{{ item.title }}</a>
-                      <span class="block text-gray-700">
-                        {{ labels[item.status] }} ·
-                        @if (item.author) {
-                          Autor: {{ item.author.name }}
-                        } @else {
-                          Autor não revelado
-                        }
-                      </span>
-                    </td>
-                    <td class="border border-gray-300 px-3 py-2">{{ rating(item) }}</td>
-                    <td class="border border-gray-300 px-3 py-2">
-                      @if (item.ai; as ai) {
-                        Custo {{ ai.cost_score }} · Viabilidade técnica {{ ai.feasibility_score }} ·
-                        Execução {{ ai.execution_score }}
-                      } @else {
-                        sem avaliação da IA
-                      }
-                    </td>
+                    <th scope="col" class="border border-gray-300 px-3 py-2 text-right">Posição</th>
+                    <th scope="col" class="border border-gray-300 px-3 py-2 text-left">Ideia</th>
+                    <th scope="col" class="border border-gray-300 px-3 py-2 text-left">
+                      Comunidade
+                    </th>
+                    <th scope="col" class="border border-gray-300 px-3 py-2 text-left">
+                      Notas da IA
+                    </th>
                     @if (managing()) {
-                      <td class="border border-gray-300 px-3 py-2">
-                        @if (prioritizable(item)) {
-                          <app-prioritize
-                            [idea]="item"
-                            [named]="true"
-                            (prioritized)="afterPrioritizing()"
-                          />
-                        }
-                      </td>
+                      <th scope="col" class="border border-gray-300 px-3 py-2 text-left">Ação</th>
                     }
                   </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <nav aria-label="Páginas do ranking" class="my-4 flex items-center gap-6">
-            @if (page() > 1) {
-              <button type="button" class="button-secondary" (click)="goTo(page() - 1)">
-                Anterior
-              </button>
-            }
-            <span>Página {{ page() }} de {{ pages() }}</span>
-            @if (page() < pages()) {
-              <button type="button" class="button-secondary" (click)="goTo(page() + 1)">
-                Próxima
-              </button>
-            }
-          </nav>
-        } @else {
-          <p>Nenhuma ideia publicada ainda.</p>
+                </thead>
+                <tbody>
+                  @for (item of ranking.items; track item.id; let index = $index) {
+                    <tr>
+                      <td class="border border-gray-300 px-3 py-2 text-right">
+                        {{ offset() + index + 1 }}
+                      </td>
+                      <td class="border border-gray-300 px-3 py-2">
+                        <a class="font-bold" [routerLink]="['/ideias', item.id]">{{
+                          item.title
+                        }}</a>
+                        <span class="block text-gray-700">
+                          {{ labels[item.status] }} ·
+                          @if (item.author) {
+                            Autor: {{ item.author.name }}
+                          } @else {
+                            Autor não revelado
+                          }
+                        </span>
+                      </td>
+                      <td class="border border-gray-300 px-3 py-2">{{ rating(item) }}</td>
+                      <td class="border border-gray-300 px-3 py-2">
+                        @if (item.ai; as ai) {
+                          Custo {{ ai.cost_score }} · Viabilidade técnica
+                          {{ ai.feasibility_score }} · Execução {{ ai.execution_score }}
+                        } @else {
+                          sem avaliação da IA
+                        }
+                      </td>
+                      @if (managing()) {
+                        <td class="border border-gray-300 px-3 py-2">
+                          @if (prioritizable(item)) {
+                            <app-prioritize
+                              [idea]="item"
+                              [named]="true"
+                              (prioritized)="afterPrioritizing()"
+                            />
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <nav aria-label="Páginas do ranking" class="my-4 flex items-center gap-6">
+              @if (page() > 1) {
+                <button type="button" class="button-secondary" (click)="goTo(page() - 1)">
+                  Anterior
+                </button>
+              }
+              <span>Página {{ page() }} de {{ pages() }}</span>
+              @if (page() < pages()) {
+                <button type="button" class="button-secondary" (click)="goTo(page() + 1)">
+                  Próxima
+                </button>
+              }
+            </nav>
+          } @else {
+            <p>Nenhuma ideia publicada ainda.</p>
+          }
+        } @else if (!error()) {
+          <p>Carregando…</p>
         }
-      } @else if (!error()) {
-        <p>Carregando…</p>
-      }
-    </section>
+      </section>
+    </div>
   `,
 })
 export class Dashboard implements OnInit {

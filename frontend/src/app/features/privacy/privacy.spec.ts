@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { CONFIG, httpProviders } from '../../../testing/session';
 import { PublicConfig } from '../../core/api.types';
@@ -7,7 +8,7 @@ import { Privacy } from './privacy';
 
 describe('Privacy', () => {
   async function text(config: Partial<PublicConfig> | null = {}): Promise<string> {
-    TestBed.configureTestingModule({ providers: httpProviders });
+    TestBed.configureTestingModule({ providers: [...httpProviders, provideRouter([])] });
     TestBed.inject(SessionService).config.set(config && { ...CONFIG, ...config });
     const fixture = TestBed.createComponent(Privacy);
     await fixture.whenStable();

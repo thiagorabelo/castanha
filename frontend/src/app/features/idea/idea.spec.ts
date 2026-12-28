@@ -15,6 +15,7 @@ import {
 } from '../../../testing/ideas';
 import { CONFIG, httpProviders, person } from '../../../testing/session';
 import { IdeaDetail } from '../../core/api.types';
+import { Navigation } from '../../core/navigation';
 import { Notices } from '../../core/notices';
 import { SessionService } from '../../core/session';
 import { IdeaPage } from './idea';
@@ -246,5 +247,51 @@ describe('IdeaPage', () => {
     buttonNamed(page, 'Excluir rascunho').click();
     (await nextRequest('DELETE', '/ideas/i1')).flush(null, { status: 204, statusText: '' });
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/minhas-ideias'));
+  });
+
+  describe('top of the screen (D-02, D-03)', () => {
+    /** Title, path and section of the menu. */
+    function top() {
+      const trail = page.querySelector<HTMLElement>('nav[aria-label="Você está em"]')!;
+      return [
+        textOf(page.querySelector('h1')!),
+        textOf(trail),
+        TestBed.inject(Navigation).section(),
+      ];
+    }
+
+    async function start() {
+      TestBed.configureTestingModule({
+        providers: [
+          ...httpProviders,
+          provideRouter([{ path: 'ideias/:id', component: IdeaPage }], withComponentInputBinding()),
+        ],
+      });
+      TestBed.inject(SessionService).me.set(person());
+      harness = await RouterTestingHarness.create('/ideias/i1');
+      page = harness.routeNativeElement!;
+      return nextRequest('GET', '/ideas/i1');
+    }
+
+    it('marks no section while the idea loads, and the catalog if it is not found', async () => {
+      const request = await start();
+      expect(top()).toEqual(['Ideia', 'Início / Catálogo / Ideia', null]);
+      request.flush({}, { status: 404, statusText: '' });
+      await settle(harness.fixture);
+      expect(textOf(page)).toContain('Não encontramos esta ideia.');
+      expect(top()).toEqual(['Ideia', 'Início / Catálogo / Ideia', '/ideias']);
+    });
+
+    it('a draft belongs to "Minhas ideias"; once published, to the catalog', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await open(ideaDetail());
+      await answerEvaluation(null);
+      const title = ideaDetail().title;
+      expect(top()).toEqual([title, 'Início / Minhas ideias / Rascunho', '/minhas-ideias']);
+      buttonNamed(page, 'Publicar').click();
+      (await nextRequest('POST', '/ideas/i1/publish')).flush(ideaDetail(PUBLISHED));
+      await settle(harness.fixture);
+      expect(top()).toEqual([title, 'Início / Catálogo / Ideia', '/ideias']);
+    });
   });
 });

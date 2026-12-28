@@ -13,8 +13,8 @@ import { AccountNotice } from './account-notice';
   imports: [AccountNotice],
   host: { '(window:focus)': 'check(false)' },
   template: `
-    <div role="alert" class="border-b-4 border-amber-600 bg-amber-50 px-4 py-4 text-gray-900">
-      <div class="mx-auto max-w-5xl space-y-2">
+    <div role="alert" class="bg-warn py-4">
+      <div class="wrap space-y-2">
         <p class="font-bold">Sua sessão terminou.</p>
         <p>
           O que você escreveu continua nesta página. Entre de novo em outra aba, volte para esta e
@@ -24,7 +24,7 @@ import { AccountNotice } from './account-notice';
         @if (stillSignedOut()) {
           <p class="font-bold">Ainda não encontramos sua nova entrada. Entre pela outra aba.</p>
         }
-        <p class="flex flex-wrap gap-3">
+        <p class="flex flex-wrap gap-3 pt-2">
           <a class="button" target="_blank" [href]="loginUrl">Entrar em outra aba</a>
           <button type="button" class="button-secondary" (click)="check(true)">
             Já entrei de novo

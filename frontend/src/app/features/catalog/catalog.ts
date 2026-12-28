@@ -6,6 +6,7 @@ import { IdeaStatus, IdeaSummary, Paged } from '../../core/api.types';
 import { STATUS_LABELS, formatAverage, formatDate } from '../../core/format';
 import { CatalogQuery, IdeasApi, errorMessage } from '../../core/ideas-api';
 import { SessionService } from '../../core/session';
+import { PageBand } from '../../shared/page-band/page-band';
 
 const PAGE_SIZE = 20;
 const STATUSES = Object.keys(STATUS_LABELS).filter((status) => status !== 'DRAFT') as IdeaStatus[];
@@ -34,104 +35,110 @@ function queryOf(params: Params, isLab: boolean): CatalogQuery {
  */
 @Component({
   selector: 'app-catalog',
-  imports: [RouterLink],
+  imports: [PageBand, RouterLink],
   template: `
-    <h1>Catálogo de ideias</h1>
-    <p><a class="button" routerLink="/ideias/nova">Cadastrar ideia</a></p>
-
-    <form role="search" class="my-4 flex flex-wrap items-end gap-4" (submit)="search($event, text)">
-      <div class="flex flex-col gap-1">
-        <label for="busca" class="font-bold">Buscar</label>
-        <input
-          #text
-          id="busca"
-          type="search"
-          maxlength="200"
-          class="field"
-          autocomplete="off"
-          [value]="query().q"
-        />
-      </div>
-      <button type="submit" class="button">Buscar</button>
-      <div class="flex flex-col gap-1">
-        <label for="status" class="font-bold">Status</label>
-        <select
-          id="status"
-          class="field"
-          [value]="query().status"
-          (change)="go({ status: $any($event.target).value })"
-        >
-          <option value="">Todos</option>
-          @for (status of statuses; track status) {
-            <option [value]="status" [selected]="status === query().status">
-              {{ labels[status] }}
-            </option>
-          }
-        </select>
-      </div>
-      <div class="flex flex-col gap-1">
-        <label for="ordem" class="font-bold">Ordenar por</label>
-        <select
-          id="ordem"
-          class="field"
-          [value]="query().sort"
-          (change)="go({ sort: $any($event.target).value })"
-        >
-          @for (sort of sorts; track sort[0]) {
-            <option [value]="sort[0]" [selected]="sort[0] === query().sort">{{ sort[1] }}</option>
-          }
-        </select>
-      </div>
-      @if (isLab()) {
-        <div class="flex items-center gap-2 py-2">
+    <app-page-band heading="Catálogo de ideias" current="Catálogo">
+      <a class="button" routerLink="/ideias/nova">Cadastrar ideia</a>
+    </app-page-band>
+    <div class="wrap pt-6 pb-14">
+      <form
+        role="search"
+        class="my-4 flex flex-wrap items-end gap-4"
+        (submit)="search($event, text)"
+      >
+        <div class="flex flex-col gap-1">
+          <label for="busca" class="font-bold">Buscar</label>
           <input
-            id="ocultadas"
-            type="checkbox"
-            class="size-5"
-            [checked]="query().include_hidden"
-            (change)="go({ ocultadas: $any($event.target).checked ? 1 : '' })"
+            #text
+            id="busca"
+            type="search"
+            maxlength="200"
+            class="field"
+            autocomplete="off"
+            [value]="query().q"
           />
-          <label for="ocultadas" class="font-bold">Mostrar também as ocultadas</label>
         </div>
+        <button type="submit" class="button">Buscar</button>
+        <div class="flex flex-col gap-1">
+          <label for="status" class="font-bold">Status</label>
+          <select
+            id="status"
+            class="field"
+            [value]="query().status"
+            (change)="go({ status: $any($event.target).value })"
+          >
+            <option value="">Todos</option>
+            @for (status of statuses; track status) {
+              <option [value]="status" [selected]="status === query().status">
+                {{ labels[status] }}
+              </option>
+            }
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="ordem" class="font-bold">Ordenar por</label>
+          <select
+            id="ordem"
+            class="field"
+            [value]="query().sort"
+            (change)="go({ sort: $any($event.target).value })"
+          >
+            @for (sort of sorts; track sort[0]) {
+              <option [value]="sort[0]" [selected]="sort[0] === query().sort">{{ sort[1] }}</option>
+            }
+          </select>
+        </div>
+        @if (isLab()) {
+          <div class="flex items-center gap-2 py-2">
+            <input
+              id="ocultadas"
+              type="checkbox"
+              class="size-5"
+              [checked]="query().include_hidden"
+              (change)="go({ ocultadas: $any($event.target).checked ? 1 : '' })"
+            />
+            <label for="ocultadas" class="font-bold">Mostrar também as ocultadas</label>
+          </div>
+        }
+      </form>
+
+      <p role="status" class="font-bold">{{ summary() }}</p>
+
+      @if (error()) {
+        <p role="alert" class="error">{{ error() }}</p>
+      } @else if (!result()) {
+        <p>Carregando…</p>
+      } @else if (result()!.count) {
+        <ul class="!list-none !space-y-0 divide-y divide-gray-300 !pl-0">
+          @for (idea of result()!.items; track idea.id) {
+            <li class="py-3">
+              <a class="text-lg font-bold" [routerLink]="['/ideias', idea.id]">{{ idea.title }}</a>
+              <p class="!my-0 text-gray-700">
+                {{ labels[idea.status] }}
+                @if (idea.published_at) {
+                  · Publicada em {{ date(idea.published_at) }}
+                }
+                · {{ rating(idea) }}
+                @if (idea.author) {
+                  · Autor: {{ idea.author.name }}
+                }
+                @if (idea.is_hidden) {
+                  · <strong>Ocultada pela moderação</strong>
+                }
+              </p>
+            </li>
+          }
+        </ul>
+        <nav aria-label="Páginas do catálogo" class="my-4 flex gap-6">
+          @if (page() > 1) {
+            <a [routerLink]="[]" [queryParams]="params({ pagina: page() - 1 })">Anterior</a>
+          }
+          @if (page() < pages()) {
+            <a [routerLink]="[]" [queryParams]="params({ pagina: page() + 1 })">Próxima</a>
+          }
+        </nav>
       }
-    </form>
-
-    <p role="status" class="font-bold">{{ summary() }}</p>
-
-    @if (error()) {
-      <p role="alert" class="error">{{ error() }}</p>
-    } @else if (!result()) {
-      <p>Carregando…</p>
-    } @else if (result()!.count) {
-      <ul class="!list-none !space-y-0 divide-y divide-gray-300 !pl-0">
-        @for (idea of result()!.items; track idea.id) {
-          <li class="py-3">
-            <a class="text-lg font-bold" [routerLink]="['/ideias', idea.id]">{{ idea.title }}</a>
-            <p class="!my-0 text-gray-700">
-              {{ labels[idea.status] }}
-              @if (idea.published_at) {
-                · Publicada em {{ date(idea.published_at) }}
-              }
-              · {{ rating(idea) }}
-              @if (idea.author) {
-                · Autor: {{ idea.author.name }}
-              }
-              @if (idea.is_hidden) {
-                · <strong>Ocultada pela moderação</strong>
-              }
-            </p>
-          </li>
-        }
-      </ul>
-      <nav aria-label="Páginas do catálogo" class="my-4 flex gap-6">
-        @if (page() > 1) {
-          <a [routerLink]="[]" [queryParams]="params({ pagina: page() - 1 })">Anterior</a>
-        }
-        @if (page() < pages()) {
-          <a [routerLink]="[]" [queryParams]="params({ pagina: page() + 1 })">Próxima</a>
-        }
-      </nav>
-    }
+    </div>
   `,
 })
 export class Catalog {

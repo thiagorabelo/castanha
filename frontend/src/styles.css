@@ -51,6 +51,11 @@
 }
 
 @layer base {
+  /* The place of the scroll bar is always kept, so the top does not move between screens. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     @apply bg-white text-base leading-[1.55] text-ink;
   }
@@ -83,8 +88,7 @@
     @apply my-3 list-disc space-y-1 pl-6;
   }
 
-  main a,
-  footer a {
+  main a {
     @apply text-brand underline;
   }
 

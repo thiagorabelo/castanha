@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -9,6 +9,7 @@ import { CONFIG, httpProviders, person } from '../../testing/session';
 import { App } from '../app';
 import { BrowserNavigation } from './browser-navigation';
 import { authGuard, dashboardGuard, labGuard } from './guards';
+import { errorMessage } from './ideas-api';
 import { SessionService } from './session';
 
 @Component({
@@ -164,5 +165,11 @@ describe('core', () => {
     expect(page.querySelector('[role=alert]')).toBeNull();
     page.querySelector<HTMLButtonElement>('#send')!.click();
     expect(backend.expectOne('/api/v1/echo').request.body).toEqual({ text: 'Uma ideia longa' });
+  });
+
+  it('calls the system Castanha when the connection fails (D-88)', () => {
+    expect(errorMessage(new HttpErrorResponse({ status: 0 }))).toBe(
+      'Não foi possível falar com o Castanha. Confira sua conexão e tente de novo.',
+    );
   });
 });

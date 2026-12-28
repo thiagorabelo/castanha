@@ -8,6 +8,7 @@ import { IdeasApi, errorMessage, isNotFound } from '../../core/ideas-api';
 import { EVALUATION_CANCELLED, Notices } from '../../core/notices';
 import { AiProviderNotice } from '../../shared/ai-provider-notice';
 import { FileUpload } from '../../shared/file-upload';
+import { Crumb, PageBand } from '../../shared/page-band/page-band';
 import { PrivacyNotice } from '../../shared/privacy-notice';
 
 /**
@@ -17,7 +18,7 @@ import { PrivacyNotice } from '../../shared/privacy-notice';
  */
 @Component({
   selector: 'app-idea-editor',
-  imports: [AiProviderNotice, FileUpload, PrivacyNotice, RouterLink],
+  imports: [AiProviderNotice, FileUpload, PageBand, PrivacyNotice, RouterLink],
   templateUrl: './idea-editor.html',
 })
 export class IdeaEditor implements OnInit {
@@ -29,6 +30,9 @@ export class IdeaEditor implements OnInit {
 
   /** From the address; absent when registering. */
   readonly id = input<string>();
+
+  protected readonly heading = computed(() => (this.id() ? 'Editar rascunho' : 'Cadastrar ideia'));
+  protected readonly path: Crumb[] = [{ label: 'Minhas ideias', url: '/minhas-ideias' }];
 
   protected readonly idea = signal<IdeaDetail | null>(null);
   protected readonly attachments = signal<Attachment[]>([]);
