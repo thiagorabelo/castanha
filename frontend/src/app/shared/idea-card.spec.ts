@@ -87,6 +87,23 @@ describe('IdeaCard (R209)', () => {
     expect(textOf(await render({}))).not.toContain('Ocultada');
   });
 
+  describe('step of the life cycle (D-67, D-68)', () => {
+    it('is shown when the screen asks for it, before the score', async () => {
+      const page = await render({ status: 'PRIORITIZED' }, { showProgress: true });
+      expect(textOf(page)).toMatch(/Painel de filas.*Etapa 4 de 6.*Sem avaliações/);
+    });
+
+    it('is not shown when the screen does not ask', async () => {
+      expect(textOf(await render({ status: 'PRIORITIZED' }))).not.toContain('Etapa');
+    });
+
+    it('is not shown for an archived idea', async () => {
+      const page = await render({ status: 'ARCHIVED' }, { showProgress: true });
+      expect(textOf(page)).toContain('Arquivada');
+      expect(textOf(page)).not.toContain('Etapa');
+    });
+  });
+
   it('does not cut a title of 150 characters without spaces', async () => {
     const link = (await render({ title: 'W'.repeat(150) })).querySelector('a')!;
     expect(link.textContent!.trim()).toBe('W'.repeat(150));

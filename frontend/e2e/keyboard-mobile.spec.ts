@@ -350,3 +350,35 @@ test('a draft is published with the keyboard only', async ({ page }) => {
   await expect(main).toContainText('Em avaliação');
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
+
+test('a draft is found and edited with the keyboard only', async ({ page }) => {
+  await signIn(page, 'servidor1');
+  const data = { title: `Rascunho a continuar ${Date.now()}`, description: 'Texto da ideia.' };
+  await api(page, 'POST', '/ideas', data);
+  await page.setViewportSize(PHONE);
+  await page.goto('/minhas-ideias');
+  const main = page.getByRole('main');
+  const title = main.getByRole('link', { name: data.title, exact: true });
+  await expect(title).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // "Pular para o conteúdo"
+  await expect(main).toBeFocused();
+  for (const name of ['Início', 'Cadastrar ideia']) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, main.getByRole('link', { name }));
+  }
+
+  // The title comes before the button that goes straight to the form (D-66).
+  await tabTo(page, title);
+  await page.keyboard.press('Tab');
+  // The browser puts a space before the part of the name that only the screen reader hears.
+  const goOn = main.getByRole('link', {
+    name: new RegExp(`^Continuar editando ?: ${data.title}$`),
+  });
+  await expectFocus(page, goOn);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/ideias\/[0-9a-f-]{36}\/editar$/);
+  await expect(main.getByLabel('Título')).toHaveValue(data.title);
+});

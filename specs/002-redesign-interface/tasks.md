@@ -258,13 +258,13 @@ A tabela do plan.md tem as mesmas mudanças. `features/access/access.spec.ts` n�
 
 **Diferenças**: D-45, D-46, D-66 a D-68, D-84. Depende da E3.
 
-- [ ] T380 [P] [US3] Criar `frontend/src/app/shared/progress-steps.spec.ts` com cada status de [data-model.md](./data-model.md#etapa-do-ciclo-de-vida-d-67-d-68): "Etapa N de 6" em texto e nada para arquivada e rascunho, sem usar lista (D-68)
-- [ ] T381 [US3] Ampliar `frontend/src/app/features/my-ideas/my-ideas.spec.ts`, sem mudar os testes atuais: seções "Rascunhos" e "Publicadas", cada uma só quando tem ideias, na ordem da API (D-45, D-84, [data-model.md](./data-model.md#minhas-ideias-d-45-d-84)); sem "Autor" (D-46); aviso e "Continuar editando" que abre a edição, depois do link do título (D-66); nota, votos e etapa (D-67); "Mostrando as N mais recentes, de M." (D-84)
-- [ ] T382 [US5] Retirar `/minhas-ideias` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e abrir "Continuar editando" só com o teclado em 320 px em `frontend/e2e/keyboard-mobile.spec.ts`
-- [ ] T383 [US3] Criar `frontend/src/app/shared/progress-steps.ts` e a opção de etapa em `frontend/src/app/shared/idea-card.ts` (depende de T380, T340) (D-67, D-68)
-- [ ] T384 [US3] Refazer `frontend/src/app/features/my-ideas/my-ideas.ts`, com espera, erro e vazio, e remover `frontend/src/app/shared/idea-list.ts`, que fica sem uso (depende de T383, T381, T382) (D-45, D-46, D-66 a D-68, D-84, FR-216)
-- [ ] T385 [US3] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T380 a T384)
-- [ ] T386 [US3] **Aprovação visual do responsável**: só rascunhos, só publicadas, os dois, nenhuma ideia, arquivada e ocultada, comparados com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T385)
+- [X] T380 [P] [US3] Criar `frontend/src/app/shared/progress-steps.spec.ts` com cada status de [data-model.md](./data-model.md#etapa-do-ciclo-de-vida-d-67-d-68): "Etapa N de 6" em texto e nada para arquivada e rascunho, sem usar lista (D-68)
+- [X] T381 [US3] Ampliar `frontend/src/app/features/my-ideas/my-ideas.spec.ts`, sem mudar os testes atuais: seções "Rascunhos" e "Publicadas", cada uma só quando tem ideias, na ordem da API (D-45, D-84, [data-model.md](./data-model.md#minhas-ideias-d-45-d-84)); sem "Autor" (D-46); aviso e "Continuar editando" que abre a edição, depois do link do título (D-66); nota, votos e etapa (D-67); "Mostrando as N mais recentes, de M." (D-84)
+- [X] T382 [US5] Retirar `/minhas-ideias` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e abrir "Continuar editando" só com o teclado em 320 px em `frontend/e2e/keyboard-mobile.spec.ts`
+- [X] T383 [US3] Criar `frontend/src/app/shared/progress-steps.ts` e a opção de etapa em `frontend/src/app/shared/idea-card.ts` (depende de T380, T340) (D-67, D-68)
+- [X] T384 [US3] Refazer `frontend/src/app/features/my-ideas/my-ideas.ts`, com espera, erro e vazio, e remover `frontend/src/app/shared/idea-list.ts`, que fica sem uso (depende de T383, T381, T382) (D-45, D-46, D-66 a D-68, D-84, FR-216)
+- [X] T385 [US3] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T380 a T384)
+- [X] T386 [US3] **Aprovação visual do responsável**: só rascunhos, só publicadas, os dois, nenhuma ideia, arquivada e ocultada, comparados com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T385)
 
 ---
 

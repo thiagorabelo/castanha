@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { IdeaSummary } from '../core/api.types';
 import { formatDate } from '../core/format';
+import { ProgressSteps } from './progress-steps';
 import { ScoreBadge } from './score-badge';
 import { Stars } from './stars';
 import { StatusBadge } from './status-badge';
@@ -15,7 +16,7 @@ import { StatusBadge } from './status-badge';
  */
 @Component({
   selector: 'app-idea-card',
-  imports: [NgTemplateOutlet, RouterLink, ScoreBadge, Stars, StatusBadge],
+  imports: [NgTemplateOutlet, ProgressSteps, RouterLink, ScoreBadge, Stars, StatusBadge],
   host: { class: 'block h-full' },
   template: `
     <div
@@ -36,18 +37,23 @@ import { StatusBadge } from './status-badge';
       } @else {
         <h2 class="my-0 text-xl"><ng-container [ngTemplateOutlet]="title" /></h2>
       }
-      <div class="mt-auto flex items-center gap-3.5">
-        <app-score-badge [average]="idea().average" [votes]="idea().vote_count" />
-        <div class="min-w-0 text-sm text-ink-soft">
-          @if (idea().average !== null) {
-            <app-stars class="text-base" [average]="idea().average!" />
-          }
-          @if (idea().published_at) {
-            <p class="my-0">Publicada em {{ date(idea().published_at!) }}</p>
-          }
-          @if (showAuthor() && idea().author) {
-            <p class="my-0">Autor: {{ idea().author!.name }}</p>
-          }
+      <div class="mt-auto flex flex-col gap-3.5">
+        @if (showProgress()) {
+          <app-progress-steps [status]="idea().status" />
+        }
+        <div class="flex items-center gap-3.5">
+          <app-score-badge [average]="idea().average" [votes]="idea().vote_count" />
+          <div class="min-w-0 text-sm text-ink-soft">
+            @if (idea().average !== null) {
+              <app-stars class="text-base" [average]="idea().average!" />
+            }
+            @if (idea().published_at) {
+              <p class="my-0">Publicada em {{ date(idea().published_at!) }}</p>
+            }
+            @if (showAuthor() && idea().author) {
+              <p class="my-0">Autor: {{ idea().author!.name }}</p>
+            }
+          </div>
         </div>
       </div>
     </div>
@@ -66,6 +72,8 @@ export class IdeaCard {
   /** The one right below the title before the cards, so that no level is skipped. */
   readonly headingLevel = input<2 | 3>(2);
   readonly showAuthor = input(false, { transform: booleanAttribute });
+  /** The step of the life cycle, for the author to follow (D-67). */
+  readonly showProgress = input(false, { transform: booleanAttribute });
 
   protected readonly date = formatDate;
 }

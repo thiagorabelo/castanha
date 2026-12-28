@@ -18,7 +18,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E4 | Ideia: descrição, votação, anexos e discussão | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E5 | Rascunho e avaliação da IA | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E6 | Cadastrar ideia e Editar rascunho | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
-| E7 | Minhas ideias | — | — |
+| E7 | Minhas ideias | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E8 | Curadoria e Decisão da Gestão | — | — |
 | E9 | Painel da Gestão | — | — |
 | E10 | Perfis | — | — |
@@ -237,3 +237,34 @@ que resolve cada item:
 | `styles` | 30,39 kB | 31,69 kB |
 | Total inicial | 411,02 kB | 416,71 kB |
 | Transferência estimada | 105,16 kB | 106,13 kB |
+
+## E7 — Minhas ideias (T385)
+
+**Data**: 2026-12-28 · sobre o commit `a92c432`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363, em dois grupos com bancos separados, e os 9 de desempenho |
+| Vitest | 343 passaram (28 arquivos); eram 325 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 47 passaram, em duas partes simultâneas de até 2,6 min, com 2 processos cada; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- No E2E, o teste novo falhou na primeira execução: ele não previa o espaço que o navegador põe antes
+  dos dois-pontos no nome de "Continuar editando". Corrigido o teste, `keyboard-mobile.spec.ts` e
+  `layout.spec.ts` foram repetidos inteiros e passaram.
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Nenhum teste anterior mudou: só houve acréscimos.
+- "Minhas ideias" não estava em `LAYOUT_PENDING`; a lista não mudou.
+- O modelo não mostra o status nos rascunhos. O selo "Rascunho" continua, porque a tela atual já o
+  escreve e um teste atual o exige.
+- Com respostas simuladas da API, axe, rolagem lateral e área de toque foram conferidos com só
+  rascunhos, só publicadas (com arquivada e ocultada), os dois, nenhuma ideia, lista limitada, títulos
+  de 150 letras sem espaço e erro: nenhum problema.
+
+| Tamanho | E6 | E7 |
+|---------|---:|---:|
+| `main` | 385,03 kB | 387,31 kB |
+| `styles` | 31,69 kB | 32,12 kB |
+| Total inicial | 416,71 kB | 419,43 kB |
+| Transferência estimada | 106,13 kB | 106,72 kB |
