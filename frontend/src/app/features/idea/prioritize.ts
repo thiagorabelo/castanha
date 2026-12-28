@@ -16,7 +16,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
   selector: 'app-prioritize',
   imports: [ConfirmDialog],
   template: `
-    <button type="button" class="button-secondary" (click)="open.set(true)">
+    <button type="button" class="button" (click)="open.set(true)">
       Priorizar
       @if (named()) {
         <span class="sr-only">{{ idea().title }}</span>

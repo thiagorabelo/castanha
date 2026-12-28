@@ -226,6 +226,31 @@ describe('IdeaPage', () => {
     expect(() => buttonNamed(page, 'Priorizar')).toThrow();
   });
 
+  describe('decision of Management (D-64)', () => {
+    const decision = () =>
+      page.querySelector<HTMLElement>('section[aria-labelledby=decisao-da-gestao]');
+
+    it('puts the button in a panel that says who sees it', async () => {
+      await open(
+        ideaDetail({ ...PUBLISHED, content_version: null, can_prioritize: true }),
+        person({ is_management: true }),
+      );
+      expect(textOf(decision()!.querySelector('h2#decisao-da-gestao')!)).toBe('Decisão da Gestão');
+      expect(textOf(decision()!)).toContain('Só a Gestão vê esta parte.');
+      expect(buttonNamed(decision()!, 'Priorizar')).toBeTruthy();
+    });
+
+    it('has no panel when the server does not allow it, even for Management', async () => {
+      await open(
+        ideaDetail({ ...PUBLISHED, content_version: null, can_prioritize: false }),
+        person({ is_management: true }),
+      );
+      expect(decision()).toBeNull();
+      expect(textOf(page)).not.toContain('Decisão da Gestão');
+      expect(textOf(page)).not.toContain('Só a Gestão vê esta parte.');
+    });
+  });
+
   /** The confirmation of the system, not of the browser (D-38). */
   function dialog() {
     return page.querySelector<HTMLElement>('[role=dialog]');

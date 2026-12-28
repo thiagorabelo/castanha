@@ -186,6 +186,16 @@ O SC-208 se aplica também a elas.
 | D-93 | Todas | Hoje, ao trocar de tela, a página pode abrir já rolada, com o topo escondido. | Toda tela abre no alto. Ao voltar, o navegador retoma a posição anterior | Aceita (recomendação) |
 | D-94 | Cadastro | A D-42 tira "Até 10.000 caracteres" da dica, e a D-58 impede o contador de falar. O leitor de tela ficaria sem o limite. | Manter o limite dos dois campos na descrição lida pelo leitor de tela, sem texto visível a mais | Aceita (recomendação) |
 
+## 6. Encontradas na E8
+
+Acrescentadas em 2026-12-28, como pede o FR-205, e decididas no mesmo dia pelo responsável.
+O SC-208 se aplica também a elas.
+
+| Nº | Tela | Hoje | No modelo | Recomendação | Decisão |
+|----|------|------|-----------|--------------|---------|
+| D-95 | Ideia | Na Curadoria, "Arquivar" vem antes de "Levar à gestão" e de "Marcar como priorizada": é a ordem alfabética dos códigos da API. | "Arquivar" vem depois da ação que leva a ideia adiante. | Modelo, ordenando só na tela | Modelo (2026-12-28) |
+| D-96 | Ideia | No histórico, a data vem antes da mudança: "20/12/2026 · Rascunho → Em avaliação · por …". | A mudança vem primeiro; a data fica embaixo, junto de quem a fez. | Modelo | Modelo (2026-12-28) |
+
 ## O que não é diferença a decidir
 
 - No modelo, todos veem "Painel da Gestão", "Perfis", "Priorizar" e "Mostrar também as ocultadas".

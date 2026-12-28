@@ -109,6 +109,7 @@
   }
 
   .button,
+  .button-brand,
   .button-secondary,
   .button-danger {
     @apply inline-block min-h-11 cursor-pointer rounded-full border-2 px-5 py-2 text-center font-bold no-underline;
@@ -120,6 +121,11 @@
 
   .button:hover {
     background-color: color-mix(in srgb, var(--color-accent) 90%, var(--color-on-accent));
+  }
+
+  /* The main action where there are several of them, or where it is not the one of the screen. */
+  .button-brand {
+    @apply border-transparent bg-brand text-white hover:bg-brand-soft;
   }
 
   .button-secondary {

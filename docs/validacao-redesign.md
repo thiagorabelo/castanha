@@ -19,7 +19,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E5 | Rascunho e avaliação da IA | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E6 | Cadastrar ideia e Editar rascunho | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E7 | Minhas ideias | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
-| E8 | Curadoria e Decisão da Gestão | — | — |
+| E8 | Curadoria e Decisão da Gestão | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E9 | Painel da Gestão | — | — |
 | E10 | Perfis | — | — |
 | E11 | Privacidade | — | — |
@@ -268,3 +268,39 @@ que resolve cada item:
 | `styles` | 31,69 kB | 32,12 kB |
 | Total inicial | 416,71 kB | 419,43 kB |
 | Transferência estimada | 106,13 kB | 106,72 kB |
+
+## E8 — Curadoria e Decisão da Gestão (T392)
+
+**Data**: 2026-12-28 · sobre o commit `cc976b2`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363, em dois grupos com bancos separados, e os 9 de desempenho |
+| Vitest | 351 passaram (28 arquivos); eram 343 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 48 passaram: 47 em duas partes simultâneas de até 2,4 min, com 2 processos cada, e `us6-dashboard.spec.ts` depois, sozinho; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- As suítes foram repetidas inteiras depois da D-95 e da D-96; os números são os da segunda execução.
+- No backend, os testes que usam anexos precisam ficar no mesmo grupo: o bucket de testes é um só, e cada
+  um deles o esvazia. Na primeira execução, com eles nos dois grupos, 3 falharam por isso.
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Nenhum teste anterior mudou, nem `us5-curation.spec.ts`: só houve acréscimos.
+- A Curadoria já não estava em `LAYOUT_PENDING`; a lista não mudou.
+- O teste por teclado mostrou um defeito que já existia: depois de mudar o status, o foco se perdia em
+  vez de ir para o título "Curadoria". Corrigido. Só o teste no navegador o reproduz; o teste unitário
+  acrescentado passa também sem a correção.
+- `styles.css` ganhou `.button-brand`, o botão verde cheio do modelo, que o Painel e Perfis também usam.
+- "Priorizar" passou a ser o botão principal (laranja), também no Painel, que usa o mesmo componente.
+- "Arquivar" passou a vir depois da ação que leva a ideia adiante (D-95), e a data do histórico, depois
+  da mudança (D-96). As duas diferenças foram encontradas nesta etapa e decididas pelo responsável.
+- Com respostas simuladas da API, axe, rolagem lateral e área de toque foram conferidos em 1280, 768 e
+  320 px em cada status, com ideia ocultada e com a Decisão da Gestão, e em 1280 e 320 px em três das
+  janelas: nenhum problema.
+
+| Tamanho | E7 | E8 |
+|---------|---:|---:|
+| `main` | 387,31 kB | 388,18 kB |
+| `styles` | 32,12 kB | 32,56 kB |
+| Total inicial | 419,43 kB | 420,74 kB |
+| Transferência estimada | 106,72 kB | 106,92 kB |

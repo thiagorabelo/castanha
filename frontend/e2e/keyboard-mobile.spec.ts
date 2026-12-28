@@ -382,3 +382,75 @@ test('a draft is found and edited with the keyboard only', async ({ page }) => {
   await expect(page).toHaveURL(/\/ideias\/[0-9a-f-]{36}\/editar$/);
   await expect(main.getByLabel('Título')).toHaveValue(data.title);
 });
+
+test('the status of an idea is changed with the keyboard only', async ({ page, browser }) => {
+  const author = await (await browser.newContext()).newPage();
+  await signIn(author, 'servidor1');
+  const data = { title: `Curadoria pelo teclado ${Date.now()}`, description: 'Texto da ideia.' };
+  const { id } = await (await api(author, 'POST', '/ideas', data)).json();
+  await api(author, 'POST', `/ideas/${id}/publish`);
+  await author.context().close();
+
+  await signIn(page, 'lab1');
+  await page.setViewportSize(PHONE);
+  await page.goto(`/ideias/${id}`);
+  const main = page.getByRole('main');
+  const history = main.locator('[data-history]');
+  await expect(history).toContainText('Rascunho → Em avaliação');
+  await page.waitForLoadState('networkidle');
+
+  // The order of the stops is the one on the screen, and hiding is the last (D-63).
+  const action = (name: string) => main.getByRole('button', { name, exact: true });
+  const close = action('Encerrar a avaliação');
+  await tabTo(page, close);
+  for (const name of ['Levar à gestão', 'Ocultar a ideia']) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, action(name));
+  }
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expectFocus(page, close);
+
+  // Giving up with Escape changes nothing and goes back to the button.
+  await page.keyboard.press('Enter');
+  const closing = page.getByRole('dialog', { name: 'Encerrar a avaliação?' });
+  const confirm = closing.getByRole('button', { name: 'Confirmar' });
+  await expectFocus(page, confirm);
+  await page.keyboard.press('Escape');
+  await expect(closing).toHaveCount(0);
+  await expectFocus(page, close);
+  await expect(history.getByRole('listitem')).toHaveCount(1);
+
+  await page.keyboard.press('Enter');
+  await expectFocus(page, confirm);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, closing.getByRole('button', { name: 'Cancelar' }));
+  await page.keyboard.press('Tab');
+  await expectFocus(page, confirm);
+  await page.keyboard.press('Enter');
+  await expect(history).toContainText('Em avaliação → Avaliação encerrada');
+
+  // The button is gone: the focus goes to the title of the panel, before the new actions.
+  await expectFocus(page, main.getByRole('heading', { name: 'Curadoria', exact: true }));
+  const undo = action('Desfazer a última mudança');
+  for (const target of [action('Levar à gestão'), action('Arquivar'), undo]) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, target);
+  }
+
+  // The justification that is missing is pointed out in its field.
+  await page.keyboard.press('Enter');
+  const undoing = page.getByRole('dialog', { name: 'Desfazer a última mudança?' });
+  const reason = undoing.getByLabel('Justificativa (obrigatória)');
+  await expectFocus(page, reason);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(undoing).toContainText('Informe a justificativa.');
+  await expectFocus(page, reason);
+  await page.keyboard.type('Encerrada por engano.');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(undoing).toHaveCount(0);
+  await expect(history).toContainText('Encerrada por engano.');
+  await expect(close).toBeVisible();
+});

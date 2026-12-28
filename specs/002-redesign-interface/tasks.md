@@ -276,13 +276,13 @@ A tabela do plan.md tem as mesmas mudanças. `features/access/access.spec.ts` n�
 
 **Diferenças**: D-32, D-63 (Curadoria), D-64, D-81. Depende da E4.
 
-- [ ] T387 [P] [US4] Ampliar `frontend/src/app/features/curation/curation.spec.ts`, sem mudar os testes atuais: "Só o Laboratório vê esta parte." (D-63) e "(Laboratório de Inovação, autor da ideia)" no histórico (D-81), se ainda não houver teste
-- [ ] T388 [P] [US4] Ampliar `frontend/src/app/features/idea/idea.spec.ts`: quadro "Decisão da Gestão", com "Só a Gestão vê esta parte.", só quando `can_prioritize` (D-64). `prioritize.spec.ts` não muda: a mensagem mantém o título da ideia (D-32)
-- [ ] T389 [US5] Retirar de `LAYOUT_PENDING` o item da página com a Curadoria ou a Decisão da Gestão em `frontend/e2e/a11y.ts` e acrescentar a `frontend/e2e/keyboard-mobile.spec.ts` uma mudança de status, com a janela, só com o teclado em 320 px
-- [ ] T390 [P] [US4] Refazer `frontend/src/app/features/curation/curation.ts`: quadro, botões com os mesmos nomes, ação de ocultar com a variação própria e histórico (depende de T387, T389) (D-63, D-81)
-- [ ] T391 [P] [US4] Criar o quadro da Gestão em `frontend/src/app/features/idea/idea.html` e o visual de `frontend/src/app/features/idea/prioritize.ts` (depende de T388, T389) (D-32, D-64)
-- [ ] T392 [US4] Rodar todas as suítes (regra 6), com `frontend/e2e/us5-curation.spec.ts` sem alteração, e registrar em `docs/validacao-redesign.md` (depende de T387 a T391)
-- [ ] T393 [US4] **Aprovação visual do responsável**: Curadoria em cada status, com ideia ocultada e as janelas, como `lab1`, e Decisão da Gestão como `gestor1`, comparadas com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T392)
+- [X] T387 [P] [US4] Ampliar `frontend/src/app/features/curation/curation.spec.ts`, sem mudar os testes atuais: "Só o Laboratório vê esta parte." (D-63) e "(Laboratório de Inovação, autor da ideia)" no histórico (D-81), se ainda não houver teste
+- [X] T388 [P] [US4] Ampliar `frontend/src/app/features/idea/idea.spec.ts`: quadro "Decisão da Gestão", com "Só a Gestão vê esta parte.", só quando `can_prioritize` (D-64). `prioritize.spec.ts` não muda: a mensagem mantém o título da ideia (D-32)
+- [X] T389 [US5] Retirar de `LAYOUT_PENDING` o item da página com a Curadoria ou a Decisão da Gestão em `frontend/e2e/a11y.ts` e acrescentar a `frontend/e2e/keyboard-mobile.spec.ts` uma mudança de status, com a janela, só com o teclado em 320 px
+- [X] T390 [P] [US4] Refazer `frontend/src/app/features/curation/curation.ts`: quadro, botões com os mesmos nomes, ação de ocultar com a variação própria e histórico (depende de T387, T389) (D-63, D-81)
+- [X] T391 [P] [US4] Criar o quadro da Gestão em `frontend/src/app/features/idea/idea.html` e o visual de `frontend/src/app/features/idea/prioritize.ts` (depende de T388, T389) (D-32, D-64)
+- [X] T392 [US4] Rodar todas as suítes (regra 6), com `frontend/e2e/us5-curation.spec.ts` sem alteração, e registrar em `docs/validacao-redesign.md` (depende de T387 a T391)
+- [X] T393 [US4] **Aprovação visual do responsável**: Curadoria em cada status, com ideia ocultada e as janelas, como `lab1`, e Decisão da Gestão como `gestor1`, comparadas com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T392)
 
 ---
 
