@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { api, signIn } from './support/session';
+import { api, attachImage, signIn } from './support/session';
 
 // The journeys with the keyboard only, at the width of a phone (spec 002, SC-204).
 
@@ -157,4 +157,77 @@ test('the catalog is searched, filtered and opened with the keyboard only', asyn
   }
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Primeira ideia ${tag}`);
+});
+
+test('an idea is voted, seen and commented with the keyboard only', async ({ page, browser }) => {
+  const author = await (await browser.newContext()).newPage();
+  await signIn(author, 'servidor1');
+  const data = { title: `Ideia pelo teclado ${Date.now()}`, description: 'Texto da ideia.' };
+  const { id } = await (await api(author, 'POST', '/ideas', data)).json();
+  await attachImage(author, id, 'planta.png');
+  await api(author, 'POST', `/ideas/${id}/publish`);
+  await author.context().close();
+
+  await signIn(page, 'servidor2');
+  await page.setViewportSize(PHONE);
+  await page.goto(`/ideias/${id}`);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('radio')).toHaveCount(5);
+  await page.waitForLoadState('networkidle');
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // "Pular para o conteúdo"
+  await expect(main).toBeFocused();
+  for (const name of ['Início', 'Catálogo']) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, main.getByRole('link', { name }));
+  }
+
+  // The radio is visually hidden: the ring is drawn on the star, its label.
+  await page.keyboard.press('Tab');
+  await expect(main.getByRole('radio').first()).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(main).toContainText('Sua nota: 2 de 5');
+  const star = main.locator('[role=radiogroup] label', { hasText: '2 estrelas' });
+  await expect(star.getByRole('radio')).toBeFocused();
+  await expect(star).toBeInViewport({ ratio: 1 });
+  await expect(star).toHaveCSS('outline-style', 'solid');
+
+  // The names open and close with the native control.
+  const voters = main.locator('summary', { hasText: 'Quem avaliou' });
+  const name = main.getByText('Servidor Dois', { exact: true });
+  await expect(voters).toBeVisible();
+  await expect(name).toBeHidden();
+  await page.keyboard.press('Tab');
+  await expectFocus(page, voters);
+  await page.keyboard.press('Enter');
+  await expect(name).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(name).toBeHidden();
+
+  const square = main.getByRole('button', { name: /^Abrir a imagem/ });
+  await page.keyboard.press('Tab');
+  await expectFocus(page, square);
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  const close = dialog.getByRole('button', { name: 'Fechar' });
+  const download = dialog.getByRole('link', { name: /^Baixar/ });
+  await expectFocus(page, close);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, download);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, close);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expectFocus(page, square);
+
+  await page.keyboard.press('Tab');
+  await expectFocus(page, main.getByRole('link', { name: /^Baixar/ }));
+  await page.keyboard.press('Tab');
+  await expect(main.getByLabel('Seu comentário')).toBeFocused();
+  await page.keyboard.type('Comentário pelo celular, sem mouse.');
+  await page.keyboard.press('Tab');
+  await expectFocus(page, main.getByRole('button', { name: 'Comentar' }));
+  await page.keyboard.press('Enter');
+  await expect(main.locator('li[data-comment]')).toContainText('Comentário pelo celular');
 });

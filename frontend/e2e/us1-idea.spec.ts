@@ -103,7 +103,7 @@ test('from the draft to the publication, with the keyboard only @a11y', async ({
   expect(body.attachments[0].name).toMatch(/^anexo-[0-9a-f]{8}\.pdf$/);
   await expect(other.getByRole('main')).not.toContainText('Avaliação da IA');
   const download = other.waitForEvent('download');
-  await other.getByRole('link', { name: /^anexo-/ }).click();
+  await other.getByRole('link', { name: /^Baixar anexo-/ }).click();
   expect((await download).suggestedFilename()).toBe(body.attachments[0].name);
   await expectNoA11yViolations(other);
   await context.close();

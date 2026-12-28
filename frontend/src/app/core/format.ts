@@ -18,11 +18,10 @@ export function formatDate(iso: string): string {
   return DATE.format(new Date(iso));
 }
 
+/** Whole KB, at least 1, below 1000 KB; from there on, MB with one decimal at most (D-30). */
 export function formatSize(bytes: number): string {
-  const kilobytes = bytes / 1024;
-  return kilobytes < 1000
-    ? `${NUMBER.format(Math.max(kilobytes, 0.1))} KB`
-    : `${NUMBER.format(kilobytes / 1024)} MB`;
+  const kilobytes = Math.max(Math.round(bytes / 1024), 1);
+  return kilobytes < 1000 ? `${kilobytes} KB` : `${NUMBER.format(bytes / 1024 / 1024)} MB`;
 }
 
 const AVERAGE = new Intl.NumberFormat('pt-BR', {

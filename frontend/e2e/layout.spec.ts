@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { expectNoA11yViolations } from './a11y';
-import { api, signIn } from './support/session';
+import { api, attachImage, signIn } from './support/session';
 
 // What every screen shares: letter, colors, top, scrolling and no request to other addresses
 // (spec 002).
@@ -383,6 +383,99 @@ test('the whole card is clickable, and its texts break inside it (D-15)', async 
     await card.click({ position: { x: width - 8, y: height - 8 } });
     await expect(page).toHaveURL('/ideias/cartao-1');
   }
+});
+
+test.describe('page of the idea (R206)', () => {
+  /** A published idea of servidor1 with an image, open for servidor2, who may vote. */
+  async function openIdea(page: Page, browser: Browser): Promise<void> {
+    const author = await (await browser.newContext()).newPage();
+    await signIn(author, 'servidor1');
+    const data = {
+      title: `Ideia com imagem ${Date.now()}`,
+      description: 'Um texto da ideia.\n'.repeat(4),
+    };
+    const { id } = await (await api(author, 'POST', '/ideas', data)).json();
+    await attachImage(author, id, 'planta.png');
+    await api(author, 'POST', `/ideas/${id}/publish`);
+    await author.context().close();
+    await signIn(page, 'servidor2', `/ideias/${id}`);
+    await expect(page.getByRole('radio')).toHaveCount(5);
+    await page.waitForLoadState('networkidle');
+  }
+
+  const placeOf = async (page: Page, selector: string) =>
+    (await page.locator(selector).boundingBox())!;
+
+  test('the voting is on the left of the description and, on the phone, right after it', async ({
+    page,
+    browser,
+  }) => {
+    await openIdea(page, browser);
+    const main = page.getByRole('main');
+
+    let voting = await placeOf(page, 'app-vote-panel');
+    let description = await placeOf(page, '[data-description]');
+    let attachments = await placeOf(page, 'app-attachments');
+    const band = await placeOf(page, 'app-page-band');
+    expect(voting.x + voting.width).toBeLessThan(description.x);
+    expect(voting.y).toBeLessThanOrEqual(band.y + band.height); // it goes up over the band
+    expect(attachments.x).toBe(description.x);
+    // A voting taller than the description opens no gap before the attachments.
+    expect(voting.height).toBeGreaterThan(description.height);
+    expect(attachments.y - (description.y + description.height)).toBeLessThan(60);
+
+    // Tab goes from the path to the voting, and from it to the attachments.
+    await main.getByRole('link', { name: 'Catálogo' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(main.getByRole('radio').first()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(main.getByRole('button', { name: /^Abrir a imagem/ })).toBeFocused();
+
+    await page.setViewportSize(PHONE);
+    voting = await placeOf(page, 'app-vote-panel');
+    description = await placeOf(page, '[data-description]');
+    attachments = await placeOf(page, 'app-attachments');
+    expect(voting.x).toBe(description.x);
+    expect(voting.y).toBeGreaterThanOrEqual(description.y + description.height);
+    expect(attachments.y).toBeGreaterThanOrEqual(voting.y + voting.height);
+  });
+
+  test('an image opens whole in a dialog, without being downloaded @a11y', async ({
+    page,
+    browser,
+  }) => {
+    await openIdea(page, browser);
+    let downloads = 0;
+    page.on('download', () => downloads++);
+    await page.getByRole('button', { name: /^Abrir a imagem anexo-/ }).click();
+    const dialog = page.getByRole('dialog', { name: /^anexo-.*\.png$/ });
+    const image = dialog.getByRole('img', { name: /^Imagem anexada: anexo-/ });
+    await expect(image).toBeVisible();
+    await expect
+      .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(dialog.getByRole('link', { name: /^Baixar/ })).toBeVisible();
+    await expectNoA11yViolations(page);
+    await dialog.getByRole('button', { name: 'Fechar' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(downloads).toBe(0);
+  });
+
+  test('a video the browser cannot play says so and keeps "Baixar"', async ({ page, browser }) => {
+    // The answer of the API is changed: no video file is kept in the repository.
+    await page.route(/\/api\/v1\/ideas\/[0-9a-f-]{36}$/, async (route) => {
+      const response = await route.fetch();
+      const idea = await response.json();
+      const video = { name: 'anexo-1.mov', kind: 'VIDEO', mime_type: 'video/quicktime' };
+      const attachments = idea.attachments.map((item: object) => ({ ...item, ...video }));
+      await route.fulfill({ response, json: { ...idea, attachments } });
+    });
+    await openIdea(page, browser);
+    await page.getByRole('button', { name: 'Abrir o vídeo anexo-1.mov' }).click();
+    const dialog = page.getByRole('dialog', { name: 'anexo-1.mov' });
+    await expect(dialog.getByRole('alert')).toContainText('não conseguiu mostrar este arquivo');
+    await expect(dialog.getByRole('link', { name: 'Baixar anexo-1.mov' })).toBeVisible();
+  });
 });
 
 test('each screen opens at the top, and "back" resumes the list (D-93)', async ({ page }) => {

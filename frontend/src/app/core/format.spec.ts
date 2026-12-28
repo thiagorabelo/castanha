@@ -1,4 +1,4 @@
-import { formatCount, formatNumber, formatVotes } from './format';
+import { formatCount, formatNumber, formatSize, formatVotes } from './format';
 
 describe('counts (D-92, R209)', () => {
   it('writes the votes in the singular, in the plural and with the thousands separator', () => {
@@ -17,5 +17,18 @@ describe('counts (D-92, R209)', () => {
   it('writes a number alone', () => {
     expect(formatNumber(999)).toBe('999');
     expect(formatNumber(1202)).toBe('1.202');
+  });
+});
+
+describe('size of the attachment (D-30)', () => {
+  it.each([
+    [1, '1 KB'],
+    [842_035, '822 KB'],
+    [999 * 1024, '999 KB'],
+    [999.7 * 1024, '1 MB'],
+    [1.2 * 1024 * 1024, '1,2 MB'],
+    [20 * 1024 * 1024, '20 MB'],
+  ])('writes %d bytes as %s', (bytes, text) => {
+    expect(formatSize(bytes)).toBe(text);
   });
 });

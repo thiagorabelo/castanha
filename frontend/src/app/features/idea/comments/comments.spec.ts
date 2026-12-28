@@ -105,6 +105,23 @@ describe('Comments', () => {
     expect(textOf(fourth as HTMLElement)).toContain('em resposta a Pessoa c');
   });
 
+  it('offers "Responder" before "Ocultar comentário" (D-33)', async () => {
+    await open([comment({ id: 'a' })], {}, person({ is_lab: true }));
+    const names = [...items()[0].querySelectorAll('button')].map(textOf);
+    expect(names).toEqual(['Responder a Pessoa a', 'Ocultar comentário de Pessoa a']);
+  });
+
+  it('names no one when answering a hidden comment, not even in hidden text (D-35)', async () => {
+    await open([comment({ id: 'a', hidden: true, author: null, text: null })]);
+    buttonNamed(page, 'Responder a um comentário ocultado').click();
+    await settle(fixture);
+    const field = page.querySelector<HTMLTextAreaElement>('li[data-comment="a"] textarea')!;
+    expect(textOf(page.querySelector<HTMLElement>(`label[for="${field.id}"]`)!)).toBe(
+      'Sua resposta a um comentário ocultado',
+    );
+    expect(page.innerHTML).not.toContain('Pessoa a');
+  });
+
   it('puts nothing on the comments of the author of the idea (FR-042)', async () => {
     const author = { id: 'u-author', name: 'Quem Escreveu' };
     await open([comment({ id: 'a', author }), comment({ id: 'b' })], { author: null });

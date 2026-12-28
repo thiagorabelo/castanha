@@ -249,6 +249,50 @@ describe('IdeaPage', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/minhas-ideias'));
   });
 
+  it('reads in the order of R206: description, voting, attachments and the rest (D-21)', async () => {
+    await open(
+      ideaDetail({ ...PUBLISHED, attachments: [attachment()], can_prioritize: true }),
+      person({ is_lab: true, is_management: true }),
+    );
+    const blocks = [
+      '[data-description]',
+      'app-vote-panel',
+      'app-attachments',
+      'app-prioritize',
+      'app-curation',
+      'app-ai-evaluation',
+      'app-comments',
+    ].map((selector) => page.querySelector(selector)!);
+    expect(blocks).not.toContain(null);
+    const inPage = [...page.querySelectorAll('*')].filter((item) => blocks.includes(item));
+    expect(inPage).toEqual(blocks);
+    // Something to act on here would come before the voting, which is on its left (R206).
+    expect(blocks[0].querySelector('a, button, input, select, textarea, [tabindex]')).toBeNull();
+  });
+
+  describe('secrecy of the author (D-62)', () => {
+    const SECRET = 'O nome do autor fica em sigilo durante a avaliação.';
+    const author = { id: '9', name: 'Servidor Nove' };
+
+    it.each([
+      ['in review, unknown', { status: 'IN_REVIEW', author: null }, true],
+      ['in review, already revealed', { status: 'IN_REVIEW', author }, false],
+      ['review closed', { status: 'REVIEW_CLOSED', author }, false],
+      ['closed without the name', { status: 'ARCHIVED', author: null }, false],
+    ] as const)('%s', async (_name, overrides, told) => {
+      await open(ideaDetail({ ...PUBLISHED, content_version: null, ...overrides }));
+      expect(textOf(page).includes(SECRET)).toBe(told);
+      expect(textOf(page).includes('Autor: ')).toBe(!!overrides.author);
+    });
+  });
+
+  it('marks a hidden idea beside the status, besides the notice (D-65)', async () => {
+    await open(ideaDetail({ ...PUBLISHED, content_version: null, is_hidden: true }));
+    const marks = [...page.querySelectorAll('strong')].map(textOf);
+    expect(marks.slice(0, 2)).toEqual(['Em avaliação', 'Ocultada pela moderação']);
+    expect(textOf(page)).toContain('Esta ideia foi ocultada pela moderação e não aparece');
+  });
+
   describe('top of the screen (D-02, D-03)', () => {
     /** Title, path and section of the menu. */
     function top() {

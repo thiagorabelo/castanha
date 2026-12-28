@@ -48,7 +48,8 @@ test('voting with the keyboard only, in 1 s, with names but no stars @a11y', asy
   await other.keyboard.press('ArrowRight');
   await other.keyboard.press('ArrowRight');
   await expect(main).toContainText('Sua nota: 3 de 5', { timeout: 1000 });
-  await expect(main).toContainText('3,0 de 5 · 1 avaliação');
+  await expect(main).toContainText('3,0 de 5');
+  await expect(main).toContainText(/1 voto(?!s)/);
   expect(Date.now() - started).toBeLessThan(1500);
   await expect(group.getByRole('radio', { name: '3 estrelas' })).toBeChecked();
   await expect(main).toContainText('Servidor Dois');
@@ -57,7 +58,8 @@ test('voting with the keyboard only, in 1 s, with names but no stars @a11y', asy
   // Changing the vote does not count twice, and the stars never reach other people.
   await other.keyboard.press('ArrowRight');
   await expect(main).toContainText('Sua nota: 4 de 5');
-  await expect(main).toContainText('4,0 de 5 · 1 avaliação');
+  await expect(main).toContainText('4,0 de 5');
+  await expect(main).toContainText(/1 voto(?!s)/);
   const voters = await (await api(other, 'GET', `/ideas/${id}/voters`)).json();
   expect(voters.items).toEqual([expect.objectContaining({ name: 'Servidor Dois' })]);
   expect(JSON.stringify(voters)).not.toContain('stars');
@@ -67,7 +69,8 @@ test('voting with the keyboard only, in 1 s, with names but no stars @a11y', asy
   const lab = await labContext.newPage();
   await signIn(lab, 'lab1', `/ideias/${id}`);
   await expect(lab.getByRole('main')).toContainText('Servidor Dois');
-  await expect(lab.getByRole('main')).toContainText('4,0 de 5 · 1 avaliação');
+  await expect(lab.getByRole('main')).toContainText('4,0 de 5');
+  await expect(lab.getByRole('main')).toContainText(/1 voto(?!s)/);
   await expect(lab.getByRole('main')).toContainText('Quem integra o Laboratório');
   await expect(lab.getByRole('radio')).toHaveCount(0);
   const detail = await (await api(lab, 'GET', `/ideas/${id}`)).json();

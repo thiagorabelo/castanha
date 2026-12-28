@@ -2,9 +2,10 @@ import { Component, OnInit, computed, effect, inject, input, output, signal } fr
 
 import { Announcer } from '../../../core/announcer';
 import { IdeaDetail, VoteBlockReason, VoteResult, Voter } from '../../../core/api.types';
-import { formatAverage } from '../../../core/format';
+import { formatAverage, formatNumber, formatVotes } from '../../../core/format';
 import { IdeasApi, errorMessage } from '../../../core/ideas-api';
 import { StarRating } from '../../../shared/star-rating/star-rating';
+import { Stars } from '../../../shared/stars';
 
 const BLOCKED: Record<VoteBlockReason, string> = {
   VOTING_CLOSED: 'A votação desta ideia está encerrada.',
@@ -18,57 +19,74 @@ const BLOCKED: Record<VoteBlockReason, string> = {
 /** Average, count, names and the stars (FR-030 to FR-037, FR-054, FR-101). */
 @Component({
   selector: 'app-vote-panel',
-  imports: [StarRating],
+  imports: [StarRating, Stars],
+  host: { class: 'block' },
   template: `
-    <h2>Avaliação da comunidade</h2>
-    <p id="aviso-voto">
-      O nome de quem avalia é visível a todos. A nota de cada pessoa não: só a média e o número de
-      avaliações aparecem, e só você vê a sua nota.
-    </p>
-    <p>
+    <section
+      aria-labelledby="avaliacao-comunidade"
+      class="rounded-card bg-aside p-6 max-md:p-5 md:shadow-raised"
+    >
+      <h2 id="avaliacao-comunidade" class="mt-0 text-xl">Avaliação da comunidade</h2>
       @if (count() > 0) {
-        <span class="text-2xl font-bold">{{ average() }}</span> de 5 ·
-        {{ count() === 1 ? '1 avaliação' : count() + ' avaliações' }}
+        <p class="mb-0">
+          <span class="text-[3.25rem] leading-none font-extrabold">{{ average() }}</span> de 5
+        </p>
+        <p class="mt-0">
+          <app-stars [average]="averageValue()!" />
+          {{ votes() }}
+        </p>
       } @else {
-        Sem avaliações
+        <p>Sem avaliações</p>
       }
-    </p>
 
-    @if (idea().can_vote) {
-      <!-- Not disabled while sending: that would drop the focus of someone using the arrow keys. -->
-      <app-star-rating label="Sua nota" [value]="myVote()" (rated)="rate($event)" />
-      @if (myVote()) {
-        <p>Sua nota: {{ myVote() }} de 5. Escolha outra estrela para mudar.</p>
-      }
-    } @else {
-      @if (myVote()) {
-        <p>Sua nota: {{ myVote() }} de 5.</p>
-      }
-      @if (idea().vote_block_reason; as reason) {
-        <p class="notice">{{ blocked[reason] }}</p>
-      }
-    }
-    @if (error()) {
-      <p role="alert" class="error">{{ error() }}</p>
-    }
-
-    <h3 class="mt-4 font-bold">Quem avaliou</h3>
-    @if (voters(); as voters) {
-      @if (voters.items.length) {
-        <ul>
-          @for (voter of voters.items; track voter.id) {
-            <li>{{ voter.name }}</li>
-          }
-        </ul>
-        @if (voters.count > voters.items.length) {
-          <p>Mostrando {{ voters.items.length }} de {{ voters.count }} pessoas.</p>
+      @if (idea().can_vote) {
+        <!-- Not disabled while sending: that would drop the focus of someone using the arrow keys. -->
+        <app-star-rating label="Sua nota" [value]="myVote()" (rated)="rate($event)" />
+        @if (myVote()) {
+          <p>Sua nota: {{ myVote() }} de 5. Escolha outra estrela para mudar.</p>
         }
       } @else {
-        <p>Ninguém avaliou ainda.</p>
+        @if (myVote()) {
+          <p>Sua nota: {{ myVote() }} de 5.</p>
+        }
+        @if (idea().vote_block_reason; as reason) {
+          <p>{{ blocked[reason] }}</p>
+        }
       }
-    } @else if (votersFailed()) {
-      <p>Não foi possível carregar os nomes agora.</p>
-    }
+      @if (error()) {
+        <p role="alert" class="error">{{ error() }}</p>
+      }
+
+      @if (secret()) {
+        <p>O nome do autor fica em sigilo durante a avaliação.</p>
+      }
+      <p id="aviso-voto" class="mt-3.5 mb-2 text-sm">
+        O nome de quem avalia é visível a todos. A nota de cada pessoa não: só você vê a sua.
+      </p>
+
+      @if (voters(); as voters) {
+        @if (voters.items.length) {
+          <details>
+            <summary class="min-h-11 cursor-pointer content-center font-bold underline">
+              Quem avaliou
+            </summary>
+            <ul role="list" class="my-0 list-none pl-0 wrap-anywhere">
+              @for (voter of voters.items; track voter.id) {
+                <li>{{ voter.name }}</li>
+              }
+            </ul>
+            @if (voters.count > voters.items.length) {
+              <p class="mb-0 text-sm">
+                Mostrando {{ number(voters.items.length) }} de {{ number(voters.count) }} pessoas.
+              </p>
+            }
+          </details>
+        }
+      }
+      @if (votersFailed()) {
+        <p class="mb-0">Não foi possível carregar os nomes agora.</p>
+      }
+    </section>
   `,
 })
 export class VotePanel implements OnInit {
@@ -80,6 +98,7 @@ export class VotePanel implements OnInit {
   readonly refreshed = output<IdeaDetail>();
 
   protected readonly blocked = BLOCKED;
+  protected readonly number = formatNumber;
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly voters = signal<{ items: Voter[]; count: number } | null>(null);
@@ -90,10 +109,18 @@ export class VotePanel implements OnInit {
 
   protected readonly myVote = computed(() => this.result()?.my_vote ?? this.idea().my_vote);
   protected readonly count = computed(() => this.result()?.vote_count ?? this.idea().vote_count);
+  protected readonly votes = computed(() => formatVotes(this.count()));
+  protected readonly averageValue = computed(() =>
+    this.result() ? this.result()!.average : this.idea().average,
+  );
   protected readonly average = computed(() => {
-    const value = this.result() ? this.result()!.average : this.idea().average;
+    const value = this.averageValue();
     return value === null ? '' : formatAverage(value);
   });
+  /** Only while the author is not known to whoever is looking (D-62). */
+  protected readonly secret = computed(
+    () => this.idea().status === 'IN_REVIEW' && !this.idea().author,
+  );
 
   constructor() {
     // A fresher idea (after a refusal, for example) wins over the last answer.
@@ -134,9 +161,8 @@ export class VotePanel implements OnInit {
 
   private announce(result: VoteResult): void {
     const stars = result.my_vote === 1 ? '1 estrela' : `${result.my_vote} estrelas`;
-    const total = result.vote_count === 1 ? '1 avaliação' : `${result.vote_count} avaliações`;
     this.announcer.announce(
-      `Sua nota foi registrada: ${stars}. Média ${formatAverage(result.average ?? 0)}, ${total}.`,
+      `Sua nota foi registrada: ${stars}. Média ${formatAverage(result.average ?? 0)}, ${formatVotes(result.vote_count)}.`,
     );
   }
 

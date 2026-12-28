@@ -15,14 +15,16 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Announcer } from '../../core/announcer';
 import { IdeaDetail } from '../../core/api.types';
-import { STATUS_LABELS, formatDate, formatSize } from '../../core/format';
+import { formatDate } from '../../core/format';
 import { IdeasApi, errorMessage, isNotFound } from '../../core/ideas-api';
 import { Navigation } from '../../core/navigation';
 import { Notices } from '../../core/notices';
 import { SessionService } from '../../core/session';
 import { Crumb, PageBand } from '../../shared/page-band/page-band';
+import { StatusBadge } from '../../shared/status-badge';
 import { Curation } from '../curation/curation';
 import { AiEvaluationPanel } from './ai-evaluation';
+import { Attachments } from './attachments/attachments';
 import { Comments } from './comments/comments';
 import { Prioritize } from './prioritize';
 import { VotePanel } from './vote-panel/vote-panel';
@@ -30,7 +32,17 @@ import { VotePanel } from './vote-panel/vote-panel';
 /** The page of an idea (FR-054), with the curation (US5) and the prioritization by Management (US6). */
 @Component({
   selector: 'app-idea-page',
-  imports: [AiEvaluationPanel, Comments, Curation, PageBand, Prioritize, RouterLink, VotePanel],
+  imports: [
+    AiEvaluationPanel,
+    Attachments,
+    Comments,
+    Curation,
+    PageBand,
+    Prioritize,
+    RouterLink,
+    StatusBadge,
+    VotePanel,
+  ],
   templateUrl: './idea.html',
 })
 export class IdeaPage implements OnInit {
@@ -49,9 +61,10 @@ export class IdeaPage implements OnInit {
   protected readonly loadError = signal('');
   protected readonly error = signal('');
   protected readonly busy = signal(false);
-  protected readonly labels = STATUS_LABELS;
   protected readonly date = formatDate;
-  protected readonly size = formatSize;
+  /** The second row takes what is left, so a tall voting opens no gap before the attachments. */
+  protected readonly layout =
+    'md:grid md:grid-cols-[18.125rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-11';
 
   protected readonly isDraft = computed(() => this.idea()?.status === 'DRAFT');
   /** A draft is reached from "Minhas ideias"; anything else, from the catalog (D-03). */

@@ -3,74 +3,72 @@
   [path]="path()"
   [current]="isDraft() ? 'Rascunho' : 'Ideia'"
 />
-<div class="wrap pt-6 pb-14">
+<div class="wrap pb-14">
   @if (loadError()) {
-    <p role="alert" class="error">{{ loadError() }}</p>
-    <p><a routerLink="/ideias">Voltar ao catálogo</a></p>
-  } @else if (idea(); as idea) {
-    @for (notice of notices; track $index) {
-      <p role="status" class="notice">{{ notice }}</p>
-    }
+    <p role="alert" class="error mt-6">{{ loadError() }}</p>
     <p>
-      <strong>{{ labels[idea.status] }}</strong>
-      @if (idea.published_at) {
-        · Publicada em {{ date(idea.published_at) }}
-      }
-      @if (idea.author) {
-        · Autor: {{ idea.author.name }}
-      }
+      <a class="inline-flex min-h-11 items-center" routerLink="/ideias">Voltar ao catálogo</a>
     </p>
-    @if (idea.is_hidden) {
-      <p class="notice">Esta ideia foi ocultada pela moderação e não aparece no catálogo.</p>
-    }
-    @if (idea.editable) {
-      <p>Só você vê este rascunho.</p>
-    }
-
-    <h2>Descrição</h2>
-    <p class="break-words whitespace-pre-wrap">{{ idea.description }}</p>
-
-    @if (idea.attachments.length) {
-      <h2>Anexos</h2>
-      <ul>
-        @for (attachment of idea.attachments; track attachment.id) {
-          <li>
-            <a [href]="attachment.download_url" download>{{ attachment.name }}</a>
-            ({{ size(attachment.size_bytes) }})
-            @if (attachment.kind === 'IMAGE') {
-              <img
-                class="mt-2 max-h-80 max-w-full border border-gray-300"
-                loading="lazy"
-                [src]="attachment.download_url"
-                [alt]="'Imagem anexada: ' + attachment.name"
-              />
-            }
-          </li>
+  } @else if (idea(); as idea) {
+    <!--
+      The order here is the order of reading (R206): on the computer only the grid puts the voting
+      on the left. Nothing in the description may receive the focus, or Tab would skip back.
+    -->
+    <div [class]="isDraft() ? '' : layout">
+      <section data-description class="pt-6 md:col-start-2 md:row-start-1">
+        @for (notice of notices; track $index) {
+          <p role="status" class="notice">{{ notice }}</p>
         }
-      </ul>
-    }
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 wrap-anywhere">
+          <app-status-badge [status]="idea.status" />
+          @if (idea.is_hidden) {
+            <strong class="badge bg-white text-danger inset-ring-2 inset-ring-danger"
+              >Ocultada pela moderação</strong
+            >
+          }
+          @if (idea.published_at) {
+            <span>Publicada em {{ date(idea.published_at) }}</span>
+          }
+          @if (idea.author) {
+            <span>Autor: {{ idea.author.name }}</span>
+          }
+          @if (idea.editable) {
+            <span>Só você vê este rascunho.</span>
+          }
+        </div>
+        @if (idea.is_hidden) {
+          <p class="notice">Esta ideia foi ocultada pela moderação e não aparece no catálogo.</p>
+        }
+        <h2 class="mt-5.5">Descrição</h2>
+        <p class="mb-0 wrap-anywhere whitespace-pre-wrap">{{ idea.description }}</p>
+      </section>
 
-    @if (idea.can_prioritize) {
-      <div class="my-4">
-        <app-prioritize [idea]="idea" (prioritized)="prioritized($event)" />
+      @if (!isDraft()) {
+        <app-vote-panel
+          class="max-md:mt-7 md:col-start-1 md:row-span-2 md:row-start-1 md:-mt-14 md:self-start"
+          [idea]="idea"
+          (refreshed)="show($event)"
+        />
+      }
+
+      <div class="mt-9 space-y-9 md:col-start-2 md:row-start-2">
+        @if (idea.attachments.length) {
+          <app-attachments [attachments]="idea.attachments" />
+        }
+        @if (idea.can_prioritize) {
+          <app-prioritize class="block" [idea]="idea" (prioritized)="prioritized($event)" />
+        }
+        @if (curates()) {
+          <app-curation class="block" [idea]="idea" (refreshed)="show($event)" />
+        }
+        @if (seesEvaluation()) {
+          <app-ai-evaluation class="block" [idea]="idea" />
+        }
+        @if (!isDraft()) {
+          <app-comments [idea]="idea" (refreshed)="show($event)" />
+        }
       </div>
-    }
-
-    @if (curates()) {
-      <app-curation [idea]="idea" (refreshed)="show($event)" />
-    }
-
-    @if (idea.status !== 'DRAFT') {
-      <app-vote-panel [idea]="idea" (refreshed)="show($event)" />
-    }
-
-    @if (seesEvaluation()) {
-      <app-ai-evaluation [idea]="idea" />
-    }
-
-    @if (idea.status !== 'DRAFT') {
-      <app-comments [idea]="idea" (refreshed)="show($event)" />
-    }
+    </div>
 
     @if (idea.editable) {
       <h2>Próximo passo</h2>
@@ -103,6 +101,6 @@
       <p role="alert" class="error">{{ error() }}</p>
     }
   } @else {
-    <p>Carregando…</p>
+    <p class="mt-6">Carregando…</p>
   }
 </div>

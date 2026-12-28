@@ -43,7 +43,6 @@ const SCREENS: { name: string; path: RegExp; shows?: string }[] = [
  * shrinks: it is empty at the end of the redesign.
  */
 const LAYOUT_PENDING: { screen: string; stage: string; checks: LayoutCheck[] }[] = [
-  { screen: 'idea-published', stage: 'E4', checks: ['touch'] }, // stars and "Voltar ao catálogo"
   { screen: 'idea-editor', stage: 'E6', checks: ['touch'] }, // checkbox of the AI
   { screen: 'dashboard', stage: 'E9', checks: ['scroll'] }, // table of the ranking, at 320 px
   { screen: 'forbidden', stage: 'E12', checks: ['touch'] }, // "Voltar ao catálogo"

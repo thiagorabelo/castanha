@@ -15,7 +15,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E1 | Cabeçalho, menu, faixa de título, rodapé e avisos gerais | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E2 | Início | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E3 | Catálogo | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
-| E4 | Ideia: descrição, votação, anexos e discussão | — | — |
+| E4 | Ideia: descrição, votação, anexos e discussão | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E5 | Rascunho e avaliação da IA | — | — |
 | E6 | Cadastrar ideia e Editar rascunho | — | — |
 | E7 | Minhas ideias | — | — |
@@ -79,7 +79,7 @@ que resolve cada item:
 |------|-------|-------|
 | Todas | área de toque de "Entrar", "Sair" e do menu | E1 (resolvido) |
 | Catálogo | área de toque da caixa e das páginas | E3 (resolvido) |
-| Ideia publicada | área de toque das estrelas e de "Voltar ao catálogo" | E4 |
+| Ideia publicada | área de toque das estrelas e de "Voltar ao catálogo" | E4 (resolvido) |
 | Cadastrar ideia e Editar rascunho | área de toque da caixa da IA | E6 |
 | Painel da Gestão | rolagem lateral em 320 px | E9 |
 | Página restrita e Página não encontrada | área de toque de "Voltar ao catálogo" | E12 |
@@ -155,3 +155,30 @@ que resolve cada item:
 | `styles` | 23,97 kB | 28,78 kB |
 | Total inicial | 390,81 kB | 400,47 kB |
 | Transferência estimada | 101,28 kB | 103,21 kB |
+
+## E4 — Ideia: descrição, votação, anexos e discussão (T359)
+
+**Data**: 2026-12-28 · sobre o commit `8bb57b5`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363, em dois grupos com bancos separados, e os 9 de desempenho |
+| Vitest | 282 passaram (25 arquivos); eram 254 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 44 passaram, em duas partes simultâneas de 2,3 min, com 2 processos cada; 4 são novos, em `layout.spec.ts` e `keyboard-mobile.spec.ts` |
+
+- No E2E, 2 dos 44 testes falharam na primeira execução com `ENOENT`, porque as duas partes usavam a
+  mesma pasta `test-results`. Repetidos sozinhos, passaram.
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Dos testes anteriores, mudaram só `vote-panel.spec.ts`, `us2-vote.spec.ts` e `us1-idea.spec.ts`, como
+  previsto na tabela do `tasks.md`. `us3-comments.spec.ts` e `star-rating.spec.ts` não mudaram.
+- A ideia publicada saiu de `LAYOUT_PENDING`.
+- O rascunho continua em uma coluna, com "Próximo passo" no fim, até a E5 (D-37).
+
+| Tamanho | E3 | E4 |
+|---------|---:|---:|
+| `main` | 371,69 kB | 378,73 kB |
+| `styles` | 28,78 kB | 30,13 kB |
+| Total inicial | 400,47 kB | 408,86 kB |
+| Transferência estimada | 103,21 kB | 104,73 kB |
