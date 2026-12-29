@@ -11,39 +11,6 @@ const WIDTHS = [PHONE, 640, 768, DESKTOP];
 /** Minimum touch area on the phone, in pixels (FR-225). */
 const TOUCH = 44;
 
-/**
- * - `axe-phone`: axe at 320 px;
- * - `scroll`: no horizontal scrolling of the page;
- * - `touch`: touch area inside `<main>`;
- * - `touch-frame`: touch area of what is around it (header, notices and footer).
- */
-type LayoutCheck = 'axe-phone' | 'scroll' | 'touch' | 'touch-frame';
-
-/** Every screen, by address and, on the idea page, by what is on it. The first match counts. */
-const SCREENS: { name: string; path: RegExp; shows?: string }[] = [
-  { name: 'home', path: /^\/$/ },
-  { name: 'catalog', path: /^\/ideias$/ },
-  { name: 'idea-editor', path: /^\/ideias\/(nova|[^/]+\/editar)$/ },
-  { name: 'idea-curation', path: /^\/ideias\/[^/]+$/, shows: 'app-curation, app-prioritize' },
-  { name: 'idea-draft', path: /^\/ideias\/[^/]+$/, shows: 'text="Só você vê este rascunho."' },
-  { name: 'idea-published', path: /^\/ideias\/[^/]+$/ },
-  { name: 'my-ideas', path: /^\/minhas-ideias$/ },
-  { name: 'dashboard', path: /^\/painel$/ },
-  { name: 'roles', path: /^\/perfis$/ },
-  { name: 'privacy', path: /^\/privacidade$/ },
-  { name: 'sign-out', path: /^\/sair$/ },
-  { name: 'access-refused', path: /^\/acesso-recusado$/ },
-  { name: 'forbidden', path: /^\/sem-permissao$/ },
-  { name: 'not-found', path: /./ },
-];
-
-/**
- * Screens not redesigned yet, with the stage of specs/002-redesign-interface/tasks.md that solves
- * each one. They are excused only from the listed checks; axe at 1280 px always runs. The list only
- * shrinks: it is empty at the end of the redesign.
- */
-const LAYOUT_PENDING: { screen: string; stage: string; checks: LayoutCheck[] }[] = [];
-
 async function expectAxe(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
@@ -51,16 +18,6 @@ async function expectAxe(page: Page): Promise<void> {
 
 async function resize(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 720 });
-}
-
-async function screenOf(page: Page): Promise<string> {
-  const path = new URL(page.url()).pathname;
-  for (const { name, path: pattern, shows } of SCREENS) {
-    if (pattern.test(path) && (!shows || (await page.locator(shows).count()) > 0)) {
-      return name;
-    }
-  }
-  throw new Error(`no screen for ${path}`);
 }
 
 async function pageOverflow(page: Page): Promise<number> {
@@ -122,34 +79,24 @@ async function smallTargets(page: Page): Promise<{ inMain: string[]; around: str
  */
 export async function expectNoA11yViolations(page: Page): Promise<void> {
   await expectAxe(page);
-  if (new URL(page.url()).pathname.startsWith('/admin')) {
+  const { pathname } = new URL(page.url());
+  if (pathname.startsWith('/admin')) {
     return;
   }
 
-  const screen = await screenOf(page);
-  const excused = LAYOUT_PENDING.filter((item) => item.screen === screen);
-  const applies = (check: LayoutCheck) => !excused.some((item) => item.checks.includes(check));
   const original = page.viewportSize()!;
   try {
-    if (applies('scroll')) {
-      for (const width of WIDTHS) {
-        await resize(page, width);
-        expect(await pageOverflow(page), `${screen}: scrolls at ${width} px`).toBeLessThanOrEqual(
-          0,
-        );
-      }
+    for (const width of WIDTHS) {
+      await resize(page, width);
+      expect(await pageOverflow(page), `${pathname}: scrolls at ${width} px`).toBeLessThanOrEqual(
+        0,
+      );
     }
     await resize(page, PHONE);
     const small = await smallTargets(page);
-    if (applies('touch')) {
-      expect(small.inMain, `${screen}: touch area`).toEqual([]);
-    }
-    if (applies('touch-frame')) {
-      expect(small.around, `${screen}: touch area around the content`).toEqual([]);
-    }
-    if (applies('axe-phone')) {
-      await expectAxe(page);
-    }
+    expect(small.inMain, `${pathname}: touch area`).toEqual([]);
+    expect(small.around, `${pathname}: touch area around the content`).toEqual([]);
+    await expectAxe(page);
   } finally {
     await page.setViewportSize(original);
   }

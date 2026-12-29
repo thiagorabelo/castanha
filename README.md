@@ -6,17 +6,19 @@ orientação da IA, e a comunidade vota e comenta. Durante a votação, ninguém
 o autor. O Laboratório faz a curadoria e a moderação, e a Gestão acompanha um painel e prioriza
 ideias.
 
-- Especificação, plano e decisões: [specs/001-catalogo-ideias-mvp/](specs/001-catalogo-ideias-mvp/)
+- Especificação, plano e decisões do sistema: [specs/001-catalogo-ideias-mvp/](specs/001-catalogo-ideias-mvp/)
+- Especificação, plano e decisões da interface: [specs/002-redesign-interface/](specs/002-redesign-interface/)
 - Registros de arquitetura: [docs/adr/](docs/adr/)
 - Procedimento de incidentes e uso do painel de emergência: [docs/incidentes.md](docs/incidentes.md)
 - Resultado da validação do MVP: [docs/validacao-mvp.md](docs/validacao-mvp.md)
+- Resultado da validação da interface: [docs/validacao-redesign.md](docs/validacao-redesign.md)
 
 ## Visão geral
 
 | Parte | Tecnologia | Onde |
 |-------|------------|------|
 | API REST (`/api/v1`) | Django 5.2 + Django Ninja, Python 3.14 | `backend/` |
-| Interface | Angular 21 + Tailwind, servida por nginx na mesma origem | `frontend/` |
+| Interface | Angular 21 + Tailwind, com componentes próprios, servida por nginx na mesma origem ([ADR 0010](docs/adr/0010-interface-propria-com-tailwind.md)) | `frontend/` |
 | Banco e busca | PostgreSQL 18, com full-text search nativo ([ADR 0001](docs/adr/0001-busca-postgresql-fts.md)) | serviço `db` |
 | Tarefas assíncronas | Celery + Redis: IA (fila `ai`), e-mails e limpezas (fila `celery`) | `worker`, `worker-ai`, `beat` |
 | Anexos | object storage S3 (Silo), entregues só pelo backend ([ADR 0003](docs/adr/0003-entrega-de-anexos-pelo-backend.md)) | `silo`, `mc` |
@@ -27,12 +29,17 @@ ideias.
 O anonimato do autor é decidido por uma única política, verificada por uma suíte própria
 ([ADR 0004](docs/adr/0004-politica-de-anonimato.md)).
 
+As cores, a letra e as medidas da interface são variáveis do tema, em
+[frontend/src/styles.css](frontend/src/styles.css); nenhum componente escreve uma cor diretamente. A
+letra (Nunito, com licença SIL OFL em [frontend/public/fonts/OFL.txt](frontend/public/fonts/OFL.txt)) e
+a imagem da castanha são servidas pela própria aplicação: nenhuma tela faz pedidos a outros endereços.
+
 ```text
 backend/apps/   accounts, ideas, attachments, ai_evaluation, community, curation, dashboard,
                 notifications (um app Django por domínio)
 backend/tests/  unit, integration, contract, anonymity, performance
 frontend/src/   app/core, app/shared, app/features/<tela>
-frontend/e2e/   jornadas Playwright e verificação de acessibilidade (axe)
+frontend/e2e/   jornadas Playwright, acessibilidade (axe), larguras de tela e uso só com o teclado
 infra/          realm do Keycloak, configuração do nginx e servidor falso da IA
 ```
 
@@ -83,9 +90,15 @@ docker compose --profile test run --rm e2e                # jornadas E2E e axe
 Só a verificação de acessibilidade: troque o último comando por
 `docker compose --profile test run --rm e2e sh -c "npm ci && npx playwright test --config e2e/playwright.config.ts --grep @a11y"`.
 
+Em cada tela, o E2E confere o axe em 1280 e em 320 px, a ausência de rolagem lateral em 320, 640, 768 e
+1280 px e a área de toque de 44 por 44 px no celular (`e2e/a11y.ts`). Confere também o contraste das
+cores do tema, o topo igual em todas as telas e a ausência de pedidos externos (`e2e/layout.spec.ts`), e
+as jornadas só com o teclado em 320 px (`e2e/keyboard-mobile.spec.ts`).
+
 Uma mudança só pode ser integrada com todos os testes passando. O roteiro manual de validação
 (leitor de tela, roteiro eMAG, IA real e Keycloak de produção) está em
-[quickstart.md](specs/001-catalogo-ideias-mvp/quickstart.md).
+[quickstart.md](specs/001-catalogo-ideias-mvp/quickstart.md); o da interface, no
+[quickstart da spec 002](specs/002-redesign-interface/quickstart.md).
 
 ## Variáveis de ambiente
 
@@ -243,5 +256,9 @@ confirmar que ninguém altera o próprio e-mail no Keycloak: isso é risco aceit
 - [docs/incidentes.md](docs/incidentes.md): incidentes de segurança e de dados pessoais, e o passo a
   passo da TI no painel de emergência.
 - [docs/validacao-mvp.md](docs/validacao-mvp.md): resultado dos cenários de validação.
+- [docs/validacao-redesign.md](docs/validacao-redesign.md): suítes, medidas e aprovação de cada tela da
+  interface.
 - [specs/001-catalogo-ideias-mvp/](specs/001-catalogo-ideias-mvp/): especificação, plano, modelo de
   dados, contratos da API e roteiro de validação.
+- [specs/002-redesign-interface/](specs/002-redesign-interface/): especificação, plano, contrato da
+  interface e diferenças decididas em relação ao modelo visual.

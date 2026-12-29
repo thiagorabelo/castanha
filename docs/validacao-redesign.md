@@ -24,7 +24,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E10 | Perfis | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E11 | Privacidade | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E12 | Sair, Acesso recusado, Página restrita e Página não encontrada | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
-| E13 | Fechamento | — | — |
+| E13 | Fechamento | passaram em 2026-12-29 | — |
 
 ## Ponto de partida (T301)
 
@@ -430,3 +430,175 @@ que resolve cada item:
 | `styles` | 35,47 kB | 35,68 kB |
 | Total inicial | 428,49 kB | 429,20 kB |
 | Transferência estimada | 108,22 kB | 108,35 kB |
+
+## E13 — Fechamento (T417 a T424)
+
+**Data**: 2026-12-29 · sobre o commit `9b716de`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1373 passaram: 1363 em dois grupos com bancos separados (482 e 881), 9 de desempenho e 1 de `test_layout.py`, repetido com eles |
+| Vitest | 379 passaram (28 arquivos) |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 52 passaram em 2,7 min, com 3 processos, sem repetição |
+
+- `git diff --stat main -- backend infra frontend/package.json frontend/package-lock.json
+  frontend/angular.json` não mostra nada (SC-205).
+- `LAYOUT_PENDING` foi removida de `frontend/e2e/a11y.ts` (T417). Todas as verificações valem agora em
+  todas as telas e larguras.
+
+### Estilos antigos (T418)
+
+Busca em `frontend/src/`: nenhuma cor em hexadecimal fora do tema, nenhuma cor padrão do Tailwind, nenhum
+`order-`, `*-reverse` ou `tabindex` positivo, nenhum endereço externo, nenhum componente ou variável de cor
+sem uso e nada dos quadros de demonstração ou dos dados de exemplo do modelo. O único resto era o atalho
+"Pular para o conteúdo", com `white` e `black` escritos em `app.css`: agora usa as variáveis do tema.
+
+### Tamanho e tempos (T423)
+
+| Tamanho | Partida (T301) | E12 | E13 |
+|---------|---------------:|----:|----:|
+| `main` | 356,90 kB | 393,51 kB | 393,54 kB |
+| `styles` | 18,91 kB | 35,68 kB | 35,68 kB |
+| Total inicial | 375,81 kB | 429,20 kB | 429,22 kB |
+| Transferência estimada | 97,44 kB | 108,35 kB | 108,38 kB |
+
+Desde o ponto de partida, a transferência estimada cresceu 10,94 kB, sem contar a letra e a imagem
+(56.934 bytes). Os limites de `frontend/angular.json` não mudaram.
+
+Tempos no navegador, do clique até a tela mostrar o resultado, com 5.694 ideias visíveis no Catálogo:
+
+| Ação | Limite | Medidas | Mediana | Maior |
+|------|-------:|--------:|--------:|------:|
+| Votar, com um clique: média, total e nome na tela (SC-002) | 1.000 ms | 8 | 208 ms | 289 ms |
+| Buscar (SC-009) | 2.000 ms | 6 | 129 ms | 267 ms |
+| Mudar a ordem (SC-009) | 2.000 ms | 6 | 81 ms | 92 ms |
+| Mudar o filtro (SC-009) | 2.000 ms | 6 | 62 ms | 81 ms |
+
+As medidas são no ambiente local, sem a rede do tribunal. As 5.000 ideias criadas por `seed_ideas` foram
+retiradas do banco de desenvolvimento depois delas. O cadastro em menos de 3 minutos (SC-001) é medido na
+conferência humana (T425).
+
+### Revisão de anonimato e segurança (T422)
+
+Arquivos de `frontend/src/app/` lidos quanto aos quatro pontos de atenção do plan.md:
+
+1. **Autor só pelo campo `author`**: o nome é escrito em três lugares, `idea.html`, `idea-card.ts` e
+   `dashboard.ts`, sempre dentro de uma condição sobre `author`. Com ele nulo, só o Painel diz "Autor não
+   revelado". O aviso de sigilo não diz nada sobre quem é o autor.
+2. **Comentário ocultado sem nome**: todo rótulo, visível ou não, passa por uma só função em
+   `comments.ts`, que escreve "um comentário ocultado" quando a API não envia o nome.
+3. **Nada acionável na descrição**: o bloco só tem textos e selos; um teste de `idea.spec.ts` recusa link,
+   botão ou `tabindex` nele.
+4. **Nenhum caminho novo de anexo**: imagem, vídeo e "Baixar" usam o `download_url` da API. Não há
+   `iframe`, `embed`, `object`, `innerHTML` nem anexo em nova aba; o PDF só é baixado.
+
+Nenhum problema encontrado.
+
+### Conferência das diferenças (T419)
+
+As 96 linhas de [diferencas.md](../specs/002-redesign-interface/diferencas.md) foram conferidas: as 94 do
+plano e as duas da E8. Cada uma foi vista na aplicação em execução, com um roteiro no navegador, como
+visitante, `servidor1`, `servidor2`, `lab1` ou `gestor1`. "Simulado" indica que a resposta da API foi
+trocada no navegador; "(teste)", que essa parte foi conferida só pelo teste indicado. Todas estão conforme
+a decisão.
+
+| Nº | O que foi visto | Teste que protege |
+|----|-----------------|-------------------|
+| D-01 | O logotipo leva ao Início | `app.spec.ts` |
+| D-02 | "Início / Catálogo / Ideia" acima do título | `page-band.spec.ts`, `idea.spec.ts` |
+| D-03 | Ideia marca "Catálogo"; cadastro e rascunho marcam "Minhas ideias" | `app.spec.ts`, `idea.spec.ts` |
+| D-04 | Item atual com fundo e sublinhado | `app.spec.ts`, `layout.spec.ts` |
+| D-05 | Em 320 px, "Menu" abre os itens, o nome e "Sair"; o visitante vê só "Entrar" | `app.spec.ts`, `layout.spec.ts`, `keyboard-mobile.spec.ts` |
+| D-06 | Início com a abertura e a castanha, sem a faixa | `home.spec.ts` |
+| D-07 | Quem entrou vê o menu e "Sair" também no Início e no Acesso recusado | `app.spec.ts` |
+| D-08 | Título "Toda ideia nasce de uma semente" | `home.spec.ts` |
+| D-09 | Texto de apresentação do modelo | `home.spec.ts` |
+| D-10 | Três blocos, com os textos do modelo | `home.spec.ts` |
+| D-11 | Frase mantida abaixo dos blocos, sem o título | `home.spec.ts` |
+| D-12 | "Entrar com a conta institucional", também na falha de entrada | `home.spec.ts` |
+| D-13 | Digitar não faz pedido à API; "Buscar" faz um | `catalog.spec.ts`, `us4-catalog.spec.ts` |
+| D-14 | Exemplo "Palavra do título ou da descrição" | `catalog.spec.ts` |
+| D-15 | Clicar no canto do cartão abre a ideia | `idea-card.spec.ts`, `layout.spec.ts` |
+| D-16 | Selo, votos e estrelas; "Nota … de 5" só para leitor de tela | `score-badge.spec.ts` |
+| D-17 | Autor no cartão só quando a API o envia | `catalog.spec.ts`, `idea-card.spec.ts` |
+| D-18 | "Ocultada pela moderação" no Catálogo e em "Minhas ideias" | `idea-card.spec.ts` |
+| D-19 | "… ideias encontradas. Mostrando 1 a 20 de …" | `catalog.spec.ts` |
+| D-20 | "Nenhuma ideia encontrada." | `catalog.spec.ts` |
+| D-21 | Votação à esquerda e logo depois da descrição na leitura | `idea.spec.ts`, `layout.spec.ts` |
+| D-22 | "4,0 de 5", estrelas e "1 voto" | `vote-panel.spec.ts`, `us2-vote.spec.ts` |
+| D-23 | "…só você vê a sua." | `vote-panel.spec.ts` |
+| D-24 | Nomes recolhidos, que abrem com um clique | `vote-panel.spec.ts` |
+| D-25 | Sem votos, só "Sem avaliações" | `vote-panel.spec.ts` |
+| D-26 | Com nota 4, quatro estrelas cheias e uma vazada | `star-rating.spec.ts`, `stars.spec.ts` |
+| D-27 | "1 estrela" a "5 estrelas" | `star-rating.spec.ts` |
+| D-28 | O quadrado abre a imagem inteira na janela | `attachments.spec.ts`, `layout.spec.ts` |
+| D-29 | "Baixar" ao lado do nome; o nome não é link | `attachments.spec.ts`, `us1-idea.spec.ts` |
+| D-30 | Tamanho em KB, sem casa decimal | `format.spec.ts`, `attachments.spec.ts` |
+| D-31 | Sugestões em um texto só, com as quebras de linha (resposta da IA simulada) | `idea.spec.ts` |
+| D-32 | A janela diz o título: "… passará de …" | nenhum para o título; `prioritize.spec.ts` confere o resto da janela |
+| D-33 | "Responder" antes de "Ocultar comentário" | `comments.spec.ts` |
+| D-34 | Dois níveis de recuo; os mais fundos dizem "em resposta a …" | `comments.spec.ts` |
+| D-35 | "Sua resposta a um comentário ocultado" | `comments.spec.ts` |
+| D-36 | "Escreva o comentário antes de enviar." | `comments.spec.ts` |
+| D-37 | "Próximo passo" à esquerda e logo depois da descrição | `idea.spec.ts`, `keyboard-mobile.spec.ts` |
+| D-38 | "Publicar a ideia?" e "Excluir o rascunho?" na janela do sistema | `idea.spec.ts`, `us1-idea.spec.ts` |
+| D-39 | Caixa da IA marcada | `idea-editor.spec.ts` |
+| D-40 | Título do modelo e frase atual | `us1-components.spec.ts` |
+| D-41 | Os dois avisos em "Antes de escrever" | `idea-editor.spec.ts` |
+| D-42 | Dica sem o limite | `idea-editor.spec.ts` |
+| D-43 | "Até 5 anexos, com até…" | `us1-components.spec.ts` |
+| D-44 | "Anexos já enviados" separados dos arquivos a enviar | `idea-editor.spec.ts` |
+| D-45 | "Rascunhos" e depois "Publicadas" | `my-ideas.spec.ts` |
+| D-46 | Nenhum "Autor:" | `my-ideas.spec.ts` |
+| D-47 | Barras com o número, sem tabela | `dashboard.spec.ts` |
+| D-48 | Lista numerada, com selo e barras da IA | `dashboard.spec.ts`, `us6-dashboard.spec.ts` |
+| D-49 | Frase com o desempate | `dashboard.spec.ts` |
+| D-50 | "Avaliação gerada automaticamente por IA…" | `dashboard.spec.ts` |
+| D-51 | "execução (5 = rápida)", "viabilidade técnica" e "Sem avaliação da IA" | `dashboard.spec.ts` |
+| D-52 | "Um voto conta na data da última alteração." | `dashboard.spec.ts` |
+| D-53 | "1.202" (total simulado) | `dashboard.spec.ts` |
+| D-54 | "Incluir pessoas" primeiro; cada perfil com a sua explicação | `roles.spec.ts` |
+| D-55 | Textos do modelo; a busca vazia lista todos | `roles.spec.ts` |
+| D-56 | "Castanha" nos motivos de recusa | `access.spec.ts` |
+| D-57 | "Voltar ao catálogo" com aparência de botão, ainda link | `access.spec.ts` |
+| D-58 | Contadores nos dois campos, sem fala | `idea-editor.spec.ts` |
+| D-59 | "Cancelar" sai direto sem nada escrito e pergunta se houver | `idea-editor.spec.ts` |
+| D-60 | "Salvar não publica" | `idea-editor.spec.ts` |
+| D-61 | "É opcional e serve só de orientação." | `idea-editor.spec.ts` |
+| D-62 | Aviso de sigilo só até o autor ser revelado | `idea.spec.ts` |
+| D-63 | Curadoria e IA dizem quem as vê | `curation.spec.ts`, `idea.spec.ts` |
+| D-64 | "Decisão da Gestão" só para a Gestão | `idea.spec.ts` |
+| D-65 | Selo junto do status, além do aviso | `idea.spec.ts` |
+| D-66 | Frase dos rascunhos e "Continuar editando", que abre a edição | `my-ideas.spec.ts` |
+| D-67 | Nota e votos nos cartões | `my-ideas.spec.ts`, `idea-card.spec.ts` |
+| D-68 | "Etapa 1 de 6"; arquivada sem a barra (teste) | `progress-steps.spec.ts`, `idea-card.spec.ts` |
+| D-69 | "…no total de … ideias publicadas e não ocultadas." | `dashboard.spec.ts` |
+| D-70 | "Nesta página", com seis atalhos | `privacy.spec.ts` |
+| D-71 | "Pular para o conteúdo" é a primeira parada do teclado; região falada presente | `app.spec.ts`, `privacy.spec.ts` (E2E) |
+| D-72 | "Sua sessão terminou.", com os dois botões | `core.spec.ts`, `a11y.spec.ts` |
+| D-73 | Fora do ar e falha de conexão simuladas | `app.spec.ts`, `catalog.spec.ts` |
+| D-74 | "Ver as ideias" | `home.spec.ts` |
+| D-75 | "Próxima" na primeira página; Catálogo vazio (teste) | `catalog.spec.ts` |
+| D-76 | "Sua nota: 4 de 5…", também com a votação encerrada | `vote-panel.spec.ts` |
+| D-77 | Aviso do Laboratório; painel de emergência e saída do Laboratório (teste) | `vote-panel.spec.ts` |
+| D-78 | Anexos não considerados, provedor externo e "Tentar de novo" em ideia publicada (respostas simuladas) | `idea.spec.ts` |
+| D-79 | Lembrete de sigilo no formulário de resposta | `comments.spec.ts` |
+| D-80 | "Seu texto não foi enviado:", com o texto | `comments.spec.ts` |
+| D-81 | "(Laboratório de Inovação, autor da ideia)" (histórico simulado) | `curation.spec.ts` |
+| D-82 | O sexto arquivo é recusado com aviso; arquivo grande (teste) | `us1-components.spec.ts` |
+| D-83 | "Enviando f1.png…" e "Esta ideia já foi publicada…" | `idea-editor.spec.ts` |
+| D-84 | "Mostrando as 100 mais recentes, de 712." | `my-ideas.spec.ts` |
+| D-85 | Páginas do ranking e erro das datas; Painel vazio (teste) | `dashboard.spec.ts` |
+| D-86 | "Mostrando 5 de 61. Refine a busca…" (total simulado) | `roles.spec.ts` |
+| D-87 | Aviso com a configuração indisponível | `privacy.spec.ts` |
+| D-88 | "Castanha" na Privacidade, no aviso de fora do ar, na falha de conexão e na aba | `access.spec.ts`, `app.spec.ts`, `core.spec.ts`, `privacy.spec.ts` |
+| D-89 | Janela com os textos decididos | `idea-editor.spec.ts`, `confirm-dialog.spec.ts` |
+| D-90 | A janela tem o nome do anexo; falha do vídeo (teste) | `attachments.spec.ts`, `layout.spec.ts` |
+| D-91 | Aviso em "Anexos já enviados" | `idea-editor.spec.ts` |
+| D-92 | "1.202 votos" (total simulado) | `format.spec.ts`, `score-badge.spec.ts` |
+| D-93 | A ideia abre no alto; "voltar" retoma a posição | `layout.spec.ts` |
+| D-94 | "Até 10.000 caracteres." na descrição do campo | `idea-editor.spec.ts` |
+| D-95 | "Arquivar" depois de "Levar à gestão" | `curation.spec.ts` |
+| D-96 | Mudança primeiro; data e pessoa embaixo | `curation.spec.ts` |

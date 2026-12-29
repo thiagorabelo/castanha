@@ -11,8 +11,8 @@
   top: -4rem;
   z-index: 10;
   padding: 0.5rem 1rem;
-  background: white;
-  color: black;
+  background: var(--color-white);
+  color: var(--color-ink);
 }
 
 .skip-link:focus {
