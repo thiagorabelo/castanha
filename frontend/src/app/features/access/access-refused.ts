@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SWITCH_ACCOUNT_URL } from '../../core/session';
 import { LoginLink } from '../../shared/login-link';
 import { PageBand } from '../../shared/page-band/page-band';
+import { AccessPanel } from './access-panel';
 
 /** The reasons that only the TI, or another account, can solve. */
 const REFUSED = ['dominio', 'cadastro', 'desativado'];
@@ -12,35 +13,35 @@ const REFUSED = ['dominio', 'cadastro', 'desativado'];
 /** Public page where the login ends when it is refused (FR-001, FR-107 to FR-109). */
 @Component({
   selector: 'app-access-refused',
-  imports: [LoginLink, PageBand, RouterLink],
+  imports: [AccessPanel, LoginLink, PageBand, RouterLink],
   template: `
     <app-page-band [heading]="title()" current="Acesso" />
-    <div class="wrap pt-6 pb-14">
+    <app-access-panel>
       @switch (reason()) {
         @case ('dominio') {
           <p>
-            O catálogo só aceita a conta institucional do TRE-PI, e a conta usada é de fora dele.
+            O Castanha só aceita a conta institucional do TRE-PI, e a conta usada é de fora dele.
           </p>
           <p>
             Esta tentativa foi registrada com o e-mail usado, a data e a hora. Veja como esse dado é
             tratado na <a routerLink="/privacidade">página de privacidade</a>.
           </p>
-          <p><a class="button" [href]="switchAccountUrl">Entrar com outra conta</a></p>
+          <p class="mt-6"><a class="button" [href]="switchAccountUrl">Entrar com outra conta</a></p>
         }
         @case ('cadastro') {
-          <p>O e-mail da sua conta já está ligado a outro cadastro do catálogo.</p>
+          <p>O e-mail da sua conta já está ligado a outro cadastro do Castanha.</p>
           <p>Procure a TI do TRE-PI, que pode liberar o e-mail para você entrar.</p>
         }
         @case ('desativado') {
-          <p>O seu cadastro no catálogo está desativado.</p>
-          <p>Procure a TI do TRE-PI se precisar voltar a usar o catálogo.</p>
+          <p>O seu cadastro no Castanha está desativado.</p>
+          <p>Procure a TI do TRE-PI se precisar voltar a usar o Castanha.</p>
         }
         @default {
           <p>Tente de novo em alguns minutos. Se o problema continuar, procure a TI do TRE-PI.</p>
-          <app-login-link />
+          <p class="mt-6"><app-login-link /></p>
         }
       }
-    </div>
+    </app-access-panel>
   `,
 })
 export class AccessRefused {

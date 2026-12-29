@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
@@ -61,6 +62,34 @@ describe('access pages', () => {
     expect(page.textContent).not.toMatch(/token|OIDC|erro \d|inexistente/i);
     expect(links(page)).toContain('/oidc/authenticate/');
   });
+
+  it.each([
+    ['dominio', 'O Castanha só aceita a conta institucional do TRE-PI'],
+    ['cadastro', 'já está ligado a outro cadastro do Castanha.'],
+    ['desativado', 'O seu cadastro no Castanha está desativado.'],
+    ['desativado', 'se precisar voltar a usar o Castanha.'],
+    ['falha', 'Tente de novo em alguns minutos.'],
+  ])('%s: the system is called Castanha (D-56)', async (reason, text) => {
+    const page = await visit(`/acesso-recusado?motivo=${reason}`);
+    expect(page.textContent?.replace(/\s+/g, ' ')).toContain(text);
+    expect(page.textContent).not.toMatch(/catálogo/i);
+  });
+
+  it('the title of the tab also says Castanha (D-88)', async () => {
+    await visit('/acesso-recusado?motivo=dominio');
+    expect(TestBed.inject(Title).getTitle()).toBe('Acesso ao Castanha');
+  });
+
+  it.each(['/sem-permissao', '/pagina-que-nao-existe'])(
+    '%s: "Voltar ao catálogo" looks like a button and is still a link (D-57)',
+    async (url) => {
+      const page = await visit(url);
+      const link = page.querySelector('a[href="/ideias"]')!;
+      expect(link.textContent?.trim()).toBe('Voltar ao catálogo');
+      expect(link.classList).toContain('button');
+      expect(link.getAttribute('role')).toBeNull();
+    },
+  );
 
   describe('/sair', () => {
     const button = (page: HTMLElement, name: string) =>

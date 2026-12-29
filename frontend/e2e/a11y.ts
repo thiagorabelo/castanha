@@ -42,10 +42,7 @@ const SCREENS: { name: string; path: RegExp; shows?: string }[] = [
  * each one. They are excused only from the listed checks; axe at 1280 px always runs. The list only
  * shrinks: it is empty at the end of the redesign.
  */
-const LAYOUT_PENDING: { screen: string; stage: string; checks: LayoutCheck[] }[] = [
-  { screen: 'forbidden', stage: 'E12', checks: ['touch'] }, // "Voltar ao catálogo"
-  { screen: 'not-found', stage: 'E12', checks: ['touch'] }, // "Voltar ao catálogo"
-];
+const LAYOUT_PENDING: { screen: string; stage: string; checks: LayoutCheck[] }[] = [];
 
 async function expectAxe(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();

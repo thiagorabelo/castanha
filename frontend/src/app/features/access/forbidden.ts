@@ -2,16 +2,17 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { PageBand } from '../../shared/page-band/page-band';
+import { AccessPanel } from './access-panel';
 
 @Component({
   selector: 'app-forbidden',
-  imports: [PageBand, RouterLink],
+  imports: [AccessPanel, PageBand, RouterLink],
   template: `
     <app-page-band heading="Página restrita" current="Página restrita" />
-    <div class="wrap pt-6 pb-14">
+    <app-access-panel>
       <p>Seu perfil não dá acesso a esta página.</p>
-      <p><a routerLink="/ideias">Voltar ao catálogo</a></p>
-    </div>
+      <p class="mt-6"><a class="button" routerLink="/ideias">Voltar ao catálogo</a></p>
+    </app-access-panel>
   `,
 })
 export class Forbidden {}

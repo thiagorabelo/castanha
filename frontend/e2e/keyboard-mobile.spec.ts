@@ -620,3 +620,33 @@ test('a part of the privacy page is reached with the keyboard only, without logi
   await page.keyboard.press('Tab');
   await expectFocus(page, page.getByRole('contentinfo').getByRole('link', { name: 'Privacidade' }));
 });
+
+test('leaving is given up with the keyboard only', async ({ page }) => {
+  await signIn(page, 'servidor1', '/minhas-ideias');
+  await page.setViewportSize(PHONE);
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveText('Minhas ideias');
+  await page.waitForLoadState('networkidle');
+
+  // "Sair" is the last item of the menu.
+  const button = page.getByRole('button', { name: 'Menu' });
+  await tabTo(page, button);
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await tabTo(page, page.getByRole('banner').getByRole('link', { name: 'Sair', exact: true }));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/sair');
+  await expect(title).toHaveText('Sair do Castanha?');
+
+  const main = page.getByRole('main');
+  const confirm = main.getByRole('button', { name: 'Confirmar' });
+  await tabTo(page, confirm);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, main.getByRole('button', { name: 'Cancelar' }));
+  await page.keyboard.press('Enter');
+
+  // Back to the previous screen, still signed in.
+  await expect(page).toHaveURL('/minhas-ideias');
+  await expect(title).toHaveText('Minhas ideias');
+  expect((await page.request.get('/api/v1/me')).status()).toBe(200);
+});

@@ -23,7 +23,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E9 | Painel da Gestão | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E10 | Perfis | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E11 | Privacidade | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
-| E12 | Sair, Acesso recusado, Página restrita e Página não encontrada | — | — |
+| E12 | Sair, Acesso recusado, Página restrita e Página não encontrada | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E13 | Fechamento | — | — |
 
 ## Ponto de partida (T301)
@@ -82,7 +82,7 @@ que resolve cada item:
 | Ideia publicada | área de toque das estrelas e de "Voltar ao catálogo" | E4 (resolvido) |
 | Cadastrar ideia e Editar rascunho | área de toque da caixa da IA | E6 (resolvido) |
 | Painel da Gestão | rolagem lateral em 320 px | E9 (resolvido) |
-| Página restrita e Página não encontrada | área de toque de "Voltar ao catálogo" | E12 |
+| Página restrita e Página não encontrada | área de toque de "Voltar ao catálogo" | E12 (resolvido) |
 
 ## E1 — Topo, rodapé e avisos gerais (T326)
 
@@ -400,3 +400,33 @@ que resolve cada item:
 | `styles` | 34,68 kB | 35,47 kB |
 | Total inicial | 426,20 kB | 428,49 kB |
 | Transferência estimada | 107,73 kB | 108,22 kB |
+
+## E12 — Sair, Acesso recusado, Página restrita e Página não encontrada (T415)
+
+**Data**: 2026-12-29 · sobre o commit `6b32229`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1362 em três grupos com bancos separados, 9 de desempenho e 1 de `test_layout.py` |
+| Vitest | 379 passaram (28 arquivos); eram 371 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 52 passaram em 2,8 min, com 3 processos, sem repetição; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Nenhum teste anterior mudou, e `e2e/access.spec.ts` está sem alteração. Em `access.spec.ts` houve só
+  acréscimos.
+- `LAYOUT_PENDING` está vazia.
+- Na primeira divisão do pytest em grupos simultâneos, 5 testes falharam, porque os grupos usavam ao mesmo
+  tempo o bucket de testes e o último pedido guardado pelo `ai-stub`. Com tudo que usa os dois em um só
+  grupo, todos passaram.
+- O quadro das quatro telas é um só componente, `features/access/access-panel.ts`.
+- As quatro telas, com os quatro motivos de recusa, foram vistas sem login ao lado do modelo em 1280, 768
+  e 320 px. O espaço entre parágrafos é o das outras telas, 12 px; no modelo são 18 px.
+
+| Tamanho | E11 | E12 |
+|---------|---:|----:|
+| `main` | 393,02 kB | 393,51 kB |
+| `styles` | 35,47 kB | 35,68 kB |
+| Total inicial | 428,49 kB | 429,20 kB |
+| Transferência estimada | 108,22 kB | 108,35 kB |

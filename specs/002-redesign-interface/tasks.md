@@ -345,11 +345,11 @@ A tabela do plan.md tem as mesmas mudanças. `features/access/access.spec.ts` n�
 
 **Diferenças**: D-56, D-57; D-88 no título da aba do acesso recusado.
 
-- [ ] T412 [US1] Ampliar `frontend/src/app/features/access/access.spec.ts`, sem mudar os testes atuais: "Castanha" no lugar de "catálogo" nos motivos (D-56) e no título da aba (D-88); "Voltar ao catálogo" com aparência de botão, ainda um link para `/ideias` (D-57)
-- [ ] T413 [US5] Retirar `/sair`, `/acesso-recusado`, `/sem-permissao` e os endereços desconhecidos de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e cancelar a saída só com o teclado em 320 px em `frontend/e2e/keyboard-mobile.spec.ts`
-- [ ] T414 [US1] Refazer `sign-out.ts`, `access-refused.ts`, `forbidden.ts` e `not-found.ts` em `frontend/src/app/features/access/` e o título da rota em `frontend/src/app/app.routes.ts` (depende de T412, T413) (D-56, D-57, D-88)
-- [ ] T415 [US1] Rodar todas as suítes (regra 6), com `frontend/e2e/access.spec.ts` sem alteração, e registrar em `docs/validacao-redesign.md` (depende de T412 a T414)
-- [ ] T416 [US1] **Aprovação visual do responsável**: as quatro telas, com os quatro motivos de recusa, comparadas com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T415)
+- [X] T412 [US1] Ampliar `frontend/src/app/features/access/access.spec.ts`, sem mudar os testes atuais: "Castanha" no lugar de "catálogo" nos motivos (D-56) e no título da aba (D-88); "Voltar ao catálogo" com aparência de botão, ainda um link para `/ideias` (D-57)
+- [X] T413 [US5] Retirar `/sair`, `/acesso-recusado`, `/sem-permissao` e os endereços desconhecidos de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e cancelar a saída só com o teclado em 320 px em `frontend/e2e/keyboard-mobile.spec.ts`
+- [X] T414 [US1] Refazer `sign-out.ts`, `access-refused.ts`, `forbidden.ts` e `not-found.ts` em `frontend/src/app/features/access/` e o título da rota em `frontend/src/app/app.routes.ts` (depende de T412, T413) (D-56, D-57, D-88)
+- [X] T415 [US1] Rodar todas as suítes (regra 6), com `frontend/e2e/access.spec.ts` sem alteração, e registrar em `docs/validacao-redesign.md` (depende de T412 a T414)
+- [X] T416 [US1] **Aprovação visual do responsável**: as quatro telas, com os quatro motivos de recusa, comparadas com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T415)
 
 ---
 

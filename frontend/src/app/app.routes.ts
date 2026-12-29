@@ -21,7 +21,7 @@ const inSection = (section: Section) => ({ section });
 export const routes: Routes = [
   // Public pages: they never start the login by themselves (contracts/api.md).
   { path: '', pathMatch: 'full', title: 'Início', component: Home },
-  { path: 'acesso-recusado', title: 'Acesso ao catálogo', component: AccessRefused },
+  { path: 'acesso-recusado', title: 'Acesso ao Castanha', component: AccessRefused },
   { path: 'sair', title: 'Sair', component: SignOut },
   { path: 'privacidade', title: 'Privacidade', component: Privacy },
 
