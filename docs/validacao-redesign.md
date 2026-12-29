@@ -22,7 +22,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E8 | Curadoria e Decisão da Gestão | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E9 | Painel da Gestão | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E10 | Perfis | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
-| E11 | Privacidade | — | — |
+| E11 | Privacidade | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E12 | Sair, Acesso recusado, Página restrita e Página não encontrada | — | — |
 | E13 | Fechamento | — | — |
 
@@ -370,3 +370,33 @@ que resolve cada item:
 | `styles` | 35,01 kB | 34,68 kB |
 | Total inicial | 425,30 kB | 426,20 kB |
 | Transferência estimada | 107,68 kB | 107,73 kB |
+
+## E11 — Privacidade (T410)
+
+**Data**: 2026-12-29 · sobre o commit `dbd8fad`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram |
+| Vitest | 371 passaram (28 arquivos); eram 366 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 51 passaram em 2,9 min, em uma só execução, sem repetição; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Dos testes anteriores, mudou só `e2e/privacy.spec.ts`, como previsto na tabela do `tasks.md`. Em
+  `privacy.spec.ts` houve só acréscimos; a função de preparação foi dividida em duas.
+- Privacidade já não estava em `LAYOUT_PENDING`; a lista não mudou.
+- "Catálogo" era o nome do sistema em oito trechos, e todos passaram a "Castanha" (D-88). Nenhuma outra
+  frase mudou.
+- Os atalhos são links, e não botões como no modelo; a aparência é a mesma.
+- Com a falha da configuração simulada, a tela foi vista em 1280, 768 e 320 px, e axe, rolagem lateral e
+  área de toque foram conferidos: nenhum problema. Isso foi feito antes do último ajuste, que só aumentou
+  o título "Nesta página" de 20 para 24 px, como no modelo. As suítes acima são posteriores a ele.
+
+| Tamanho | E10 | E11 |
+|---------|---:|----:|
+| `main` | 391,53 kB | 393,02 kB |
+| `styles` | 34,68 kB | 35,47 kB |
+| Total inicial | 426,20 kB | 428,49 kB |
+| Transferência estimada | 107,73 kB | 108,22 kB |

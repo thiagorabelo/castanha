@@ -586,3 +586,37 @@ test('a person is found in the roles with the keyboard only', async ({ page, bro
   // After the results come the members of the Laboratório.
   await tabTo(page, lab.getByRole('button', { name: /^Remover/ }).first());
 });
+
+test('a part of the privacy page is reached with the keyboard only, without login', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/privacidade');
+  const main = page.getByRole('main');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacidade');
+  await page.waitForLoadState('networkidle');
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // "Pular para o conteúdo"
+  await expect(main).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expectFocus(page, main.getByRole('link', { name: 'Início' }));
+
+  // The shortcuts come before the text (D-70).
+  const shortcuts = main.getByRole('navigation', { name: 'Nesta página' }).getByRole('link');
+  await expect(shortcuts).toHaveCount(6);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, shortcuts.first());
+  const last = shortcuts.filter({ hasText: 'Seus direitos e contato' });
+  await tabTo(page, last);
+
+  // Goes to the title of the part, in the same page.
+  await page.keyboard.press('Enter');
+  await expectFocus(page, main.getByRole('heading', { name: 'Seus direitos e contato' }));
+  await expect(page).toHaveURL(/\/privacidade(#.*)?$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacidade');
+
+  // The reading goes on from there: the next stop is already past the text.
+  await page.keyboard.press('Tab');
+  await expectFocus(page, page.getByRole('contentinfo').getByRole('link', { name: 'Privacidade' }));
+});

@@ -17,7 +17,7 @@ test('the footer leads to the privacy page, without login @a11y', async ({ page 
     'Laboratório de Inovação e a TI',
     'apagados 90 dias', // e-mails
     'apagado 90 dias depois da tentativa', // refusals (FR-107)
-    'enquanto o catálogo existir',
+    'enquanto o Castanha existir',
     'provedor externo ao TRE-PI', // AI
     'estilo do texto', // anonymity is not absolute
     'encarregado de dados', // FR-102

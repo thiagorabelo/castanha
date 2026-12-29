@@ -328,12 +328,12 @@ A tabela do plan.md tem as mesmas mudanças. `features/access/access.spec.ts` n�
 
 **Diferenças**: D-70, D-87; D-88 no texto da página.
 
-- [ ] T406 [US1] Ampliar `frontend/src/app/features/privacy/privacy.spec.ts`, sem mudar as verificações atuais: "Nesta página" com um atalho para cada parte, que leva o foco ao título dela sem sair da página, apesar do `<base href="/">` (D-70); "Castanha" onde "catálogo" é o nome do sistema (D-88); aviso de prazos não carregados (D-87)
-- [ ] T407 [P] [US1] Trocar em `frontend/e2e/privacy.spec.ts` "enquanto o catálogo existir" por "enquanto o Castanha existir" (D-88)
-- [ ] T408 [US5] Retirar `/privacidade` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e usar um atalho só com o teclado em 320 px em `frontend/e2e/keyboard-mobile.spec.ts`
-- [ ] T409 [US1] Refazer `frontend/src/app/features/privacy/privacy.html` e `privacy.ts`, com a lateral antes do texto no HTML e na tela; fora a D-88, nenhuma frase muda (depende de T406, T407, T408) (D-70, D-87, D-88)
-- [ ] T410 [US1] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T406 a T409)
-- [ ] T411 [US1] **Aprovação visual do responsável**: Privacidade, com e sem a configuração carregada, e os textos trocados pela D-88, comparados com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T410)
+- [X] T406 [US1] Ampliar `frontend/src/app/features/privacy/privacy.spec.ts`, sem mudar as verificações atuais: "Nesta página" com um atalho para cada parte, que leva o foco ao título dela sem sair da página, apesar do `<base href="/">` (D-70); "Castanha" onde "catálogo" é o nome do sistema (D-88); aviso de prazos não carregados (D-87)
+- [X] T407 [P] [US1] Trocar em `frontend/e2e/privacy.spec.ts` "enquanto o catálogo existir" por "enquanto o Castanha existir" (D-88)
+- [X] T408 [US5] Retirar `/privacidade` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e usar um atalho só com o teclado em 320 px em `frontend/e2e/keyboard-mobile.spec.ts`
+- [X] T409 [US1] Refazer `frontend/src/app/features/privacy/privacy.html` e `privacy.ts`, com a lateral antes do texto no HTML e na tela; fora a D-88, nenhuma frase muda (depende de T406, T407, T408) (D-70, D-87, D-88)
+- [X] T410 [US1] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T406 a T409)
+- [X] T411 [US1] **Aprovação visual do responsável**: Privacidade, com e sem a configuração carregada, e os textos trocados pela D-88, comparados com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T410)
 
 ---
 
