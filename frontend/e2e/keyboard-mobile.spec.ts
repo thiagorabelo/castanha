@@ -528,3 +528,61 @@ test('the dashboard is read with the keyboard only', async ({ page, browser }) =
     await expectFocus(page, titles.first());
   }
 });
+
+test('a person is found in the roles with the keyboard only', async ({ page, browser }) => {
+  // servidor2 must have signed in once to be found. Nobody's roles change here.
+  const other = await (await browser.newContext()).newPage();
+  await signIn(other, 'servidor2');
+  await other.context().close();
+
+  await signIn(page, 'lab1');
+  await page.setViewportSize(PHONE);
+  await page.goto('/perfis');
+  const main = page.getByRole('main');
+  const lab = main.getByRole('region', { name: 'Laboratório de Inovação' });
+  await expect(lab).toContainText('lab1@tre-pi.example');
+  await page.waitForLoadState('networkidle');
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // "Pular para o conteúdo"
+  await expect(main).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expectFocus(page, main.getByRole('link', { name: 'Início' }));
+
+  // The search comes first (D-54), and its results before the members.
+  const field = main.getByLabel('Buscar servidor por nome ou login');
+  const search = main.getByRole('button', { name: 'Buscar' });
+  await page.keyboard.press('Tab');
+  await expectFocus(page, field);
+  await page.keyboard.type('servidor2');
+  await page.keyboard.press('Tab');
+  await expectFocus(page, search);
+  await page.keyboard.press('Enter');
+  const row = main.locator('[data-results] li', { hasText: 'servidor2@tre-pi.example' });
+  await expect(row).toHaveCount(1);
+  await expectFocus(page, search);
+
+  const include = row.getByRole('button', { name: 'Incluir Servidor Dois no Laboratório' });
+  const grant = row.getByRole('button', { name: 'Conceder Gestão a Servidor Dois' });
+  await tabTo(page, include);
+  await page.keyboard.press('Tab');
+  await expectFocus(page, grant);
+
+  // Giving up, with Escape or with the button, changes nothing and goes back to the action.
+  const dialog = page.getByRole('dialog', { name: 'Conceder o perfil Gestão?' });
+  await page.keyboard.press('Enter');
+  await expectFocus(page, dialog.getByRole('button', { name: 'Confirmar' }));
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expectFocus(page, grant);
+  await page.keyboard.press('Enter');
+  await expectFocus(page, dialog.getByRole('button', { name: 'Confirmar' }));
+  await page.keyboard.press('Tab');
+  await expectFocus(page, dialog.getByRole('button', { name: 'Cancelar' }));
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expectFocus(page, grant);
+
+  // After the results come the members of the Laboratório.
+  await tabTo(page, lab.getByRole('button', { name: /^Remover/ }).first());
+});

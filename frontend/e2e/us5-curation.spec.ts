@@ -187,13 +187,13 @@ test('the Laboratório grants Management and cannot remove its last member @a11y
   ).toHaveLength(1);
 
   const main = page.getByRole('main');
-  await expect(main).toContainText('já entraram no catálogo ao menos uma vez');
+  await expect(main).toContainText('já entraram no Castanha ao menos uma vez');
   await expectNoA11yViolations(page);
 
   await page.getByLabel('Buscar servidor por nome ou login').fill('gestor1');
   await page.getByRole('button', { name: 'Buscar' }).click();
   const row = page.locator('[data-results] li', { hasText: 'gestor1@tre-pi.example' });
-  await row.getByRole('button', { name: 'Conceder o perfil Gestão a Gestor Um' }).click();
+  await row.getByRole('button', { name: 'Conceder Gestão a Gestor Um' }).click();
   const granting = page.getByRole('dialog', { name: 'Conceder o perfil Gestão?' });
   await expectNoA11yViolations(page);
   await granting.getByRole('button', { name: 'Confirmar' }).click();

@@ -311,12 +311,12 @@ A tabela do plan.md tem as mesmas mudanças. `features/access/access.spec.ts` n�
 
 **Diferenças**: D-54, D-55, D-86.
 
-- [ ] T400 [US4] Ajustar `frontend/src/app/features/roles/roles.spec.ts`: "Castanha" na ajuda, "Conceder Gestão a …" e "Desativado" (D-55). Novos: "Incluir pessoas" primeiro e a explicação de cada perfil (D-54); "Já é do Laboratório" e "Já tem o perfil Gestão"; busca vazia continua listando todos (D-55); "Mostrando N de M…" (D-86). Os títulos das janelas não mudam
-- [ ] T401 [P] [US4] Ajustar os mesmos textos em `frontend/e2e/us5-curation.spec.ts` e `frontend/e2e/a11y.spec.ts` (D-55)
-- [ ] T402 [US5] Retirar `/perfis` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e buscar uma pessoa e abrir e cancelar a janela só com o teclado em 320 px em `frontend/e2e/keyboard-mobile.spec.ts`, sem mudar os perfis de ninguém
-- [ ] T403 [US4] Refazer `frontend/src/app/features/roles/roles.ts` (depende de T400, T401, T402) (D-54, D-55, D-86)
-- [ ] T404 [US4] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T400 a T403)
-- [ ] T405 [US4] **Aprovação visual do responsável**: Perfis com busca, sem resultado, pessoa desativada e janelas, comparados com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T404)
+- [X] T400 [US4] Ajustar `frontend/src/app/features/roles/roles.spec.ts`: "Castanha" na ajuda, "Conceder Gestão a …" e "Desativado" (D-55). Novos: "Incluir pessoas" primeiro e a explicação de cada perfil (D-54); "Já é do Laboratório" e "Já tem o perfil Gestão"; busca vazia continua listando todos (D-55); "Mostrando N de M…" (D-86). Os títulos das janelas não mudam
+- [X] T401 [P] [US4] Ajustar os mesmos textos em `frontend/e2e/us5-curation.spec.ts` e `frontend/e2e/a11y.spec.ts` (D-55)
+- [X] T402 [US5] Retirar `/perfis` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e buscar uma pessoa e abrir e cancelar a janela só com o teclado em 320 px em `frontend/e2e/keyboard-mobile.spec.ts`, sem mudar os perfis de ninguém
+- [X] T403 [US4] Refazer `frontend/src/app/features/roles/roles.ts` (depende de T400, T401, T402) (D-54, D-55, D-86)
+- [X] T404 [US4] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T400 a T403)
+- [X] T405 [US4] **Aprovação visual do responsável**: Perfis com busca, sem resultado, pessoa desativada e janelas, comparados com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T404)
 
 ---
 

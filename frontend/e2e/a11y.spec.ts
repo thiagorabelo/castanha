@@ -229,10 +229,10 @@ test.describe('every screen passes axe @a11y', () => {
     await expectNoA11yViolations(lab);
 
     await lab.goto('/perfis');
-    await check(lab, 'já entraram no catálogo ao menos uma vez');
+    await check(lab, 'já entraram no Castanha ao menos uma vez');
     await lab.getByLabel('Buscar servidor por nome ou login').fill('servidor2');
     await lab.getByRole('button', { name: 'Buscar' }).click();
-    await lab.getByRole('button', { name: 'Conceder o perfil Gestão a Servidor Dois' }).click();
+    await lab.getByRole('button', { name: 'Conceder Gestão a Servidor Dois' }).click();
     await expect(lab.getByRole('dialog', { name: 'Conceder o perfil Gestão?' })).toBeVisible();
     await expectNoA11yViolations(lab);
     await lab.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();

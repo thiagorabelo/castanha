@@ -21,7 +21,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E7 | Minhas ideias | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E8 | Curadoria e Decisão da Gestão | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E9 | Painel da Gestão | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
-| E10 | Perfis | — | — |
+| E10 | Perfis | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E11 | Privacidade | — | — |
 | E12 | Sair, Acesso recusado, Página restrita e Página não encontrada | — | — |
 | E13 | Fechamento | — | — |
@@ -336,3 +336,37 @@ que resolve cada item:
 | `styles` | 32,56 kB | 35,01 kB |
 | Total inicial | 420,74 kB | 425,30 kB |
 | Transferência estimada | 106,92 kB | 107,68 kB |
+
+## E10 — Perfis (T404)
+
+**Data**: 2026-12-29 · sobre o commit `fce7794`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram |
+| Vitest | 366 passaram (28 arquivos); eram 361 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 50 passaram, um deles só na repetição (ver abaixo): 49 em duas partes simultâneas, com 2 processos cada, e `us6-dashboard.spec.ts` depois; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Na primeira execução do E2E, "the author's screens, with their errors", de `a11y.spec.ts`, passou do
+  limite de 60 s, sem nenhuma verificação recusada. O arquivo inteiro foi repetido sem a outra parte ao
+  mesmo tempo: 6 passaram, e esse teste levou 30 s. A causa provável é a carga da máquina.
+- Dos testes anteriores, mudaram só `roles.spec.ts`, `us5-curation.spec.ts` e `a11y.spec.ts`, como
+  previsto na tabela do `tasks.md`.
+- Perfis já não estava em `LAYOUT_PENDING`; a lista não mudou.
+- Depois de conceder ou remover um perfil, o foco se perdia, porque o botão acionado some. Agora vai para
+  o título do quadro em que o botão estava.
+- A região que anuncia os resultados da busca passou a existir desde a abertura da tela, para que o
+  leitor de tela anuncie também a primeira busca.
+- Com respostas simuladas da API, axe, rolagem lateral e área de toque foram conferidos com busca, sem
+  resultado e com a janela "Incluir no Laboratório", com pessoas desativadas, nome de 80 letras e e-mail
+  longo sem espaço: nenhum problema.
+
+| Tamanho | E9 | E10 |
+|---------|---:|----:|
+| `main` | 390,29 kB | 391,53 kB |
+| `styles` | 35,01 kB | 34,68 kB |
+| Total inicial | 425,30 kB | 426,20 kB |
+| Transferência estimada | 107,68 kB | 107,73 kB |

@@ -1,9 +1,18 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { Announcer } from '../../core/announcer';
 import { Paged, Person, RoleName } from '../../core/api.types';
 import { RolesApi } from '../../core/curation-api';
+import { formatNumber } from '../../core/format';
 import { errorMessage } from '../../core/ideas-api';
 import { SessionService } from '../../core/session';
 import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
@@ -20,6 +29,11 @@ const ROLE_TITLES: Record<RoleName, string> = {
   management: 'Gestão',
 };
 
+const ROLE_ABOUTS: Record<RoleName, string> = {
+  lab: 'Faz a curadoria e a moderação e administra estes perfis.',
+  management: 'Acessa o Painel da Gestão e pode priorizar ideias.',
+};
+
 /**
  * The Laboratório grants and revokes the Laboratório and Management roles (FR-004, FR-005). The
  * server keeps the rules: no role for deactivated people, and never without an active member of
@@ -30,113 +44,138 @@ const ROLE_TITLES: Record<RoleName, string> = {
   imports: [ConfirmDialog, PageBand],
   template: `
     <app-page-band heading="Perfis" current="Perfis" />
-    <div class="wrap pt-6 pb-14">
-      <p>
-        Quem integra o Laboratório de Inovação faz a curadoria e a moderação e administra estes
-        perfis. Quem tem o perfil Gestão acessa o Painel da Gestão. Cada concessão e remoção fica
-        registrada.
-      </p>
-      @if (loadError()) {
-        <p role="alert" class="error">{{ loadError() }}</p>
-      }
-
-      @for (role of roles; track role) {
-        <section [attr.aria-labelledby]="'perfil-' + role">
-          <h2 [id]="'perfil-' + role">{{ titles[role] }}</h2>
-          @if (members()[role]; as people) {
-            @if (people.length) {
-              <ul class="!list-none divide-y divide-gray-300 !pl-0">
-                @for (member of people; track member.id) {
-                  <li class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-                    <span>
-                      <strong>{{ member.name }}</strong> · {{ member.email }}
-                      @if (!member.is_active) {
-                        · <strong>desativado</strong>
-                      }
-                    </span>
-                    <button type="button" class="link" (click)="ask('revoke', role, member)">
-                      Remover<span class="sr-only"> {{ member.name }}</span>
-                    </button>
-                  </li>
-                }
-              </ul>
-            } @else {
-              <p>Ninguém tem este perfil.</p>
-            }
-          } @else if (!loadError()) {
-            <p>Carregando…</p>
-          }
-        </section>
-      }
-
-      <section aria-labelledby="incluir">
-        <h2 id="incluir">Incluir pessoas</h2>
-        <form role="search" class="flex flex-wrap items-end gap-4" (submit)="search($event)">
-          <div class="flex grow flex-col gap-1">
-            <label for="busca-servidor" class="font-bold">Buscar servidor por nome ou login</label>
+    <div class="wrap pb-14">
+      <section
+        aria-labelledby="incluir"
+        class="relative -mt-14 mb-8 rounded-card bg-white p-6 shadow-raised max-md:p-5"
+      >
+        <h2 id="incluir" tabindex="-1" class="my-0">Incluir pessoas</h2>
+        <form role="search" class="mt-3" (submit)="search($event)">
+          <label for="busca-servidor" class="text-sm font-semibold">
+            Buscar servidor por nome ou login
+          </label>
+          <div class="mt-1 flex gap-3">
             <input
               id="busca-servidor"
               type="search"
-              class="field"
+              class="field min-w-0 flex-1"
               maxlength="200"
               autocomplete="off"
               aria-describedby="ajuda-busca"
               [value]="query()"
               (input)="query.set($any($event.target).value)"
             />
+            <button type="submit" class="button-brand flex-none" [attr.aria-disabled]="searching()">
+              Buscar
+            </button>
           </div>
-          <button type="submit" class="button" [attr.aria-disabled]="searching()">Buscar</button>
         </form>
-        <p id="ajuda-busca">
-          Só aparecem pessoas que já entraram no catálogo ao menos uma vez e que não estão
-          desativadas. Se alguém não aparecer, peça que entre no catálogo primeiro.
+        <p id="ajuda-busca" class="mt-2 mb-0 text-[0.9375rem] text-ink-soft">
+          Só aparecem pessoas que já entraram no Castanha ao menos uma vez e que não estão
+          desativadas. Se alguém não aparecer, peça que entre primeiro.
         </p>
 
         @if (searchError()) {
-          <p role="alert" class="error">{{ searchError() }}</p>
+          <p role="alert" class="error mb-0">{{ searchError() }}</p>
         }
-        @if (found(); as result) {
-          <div data-results aria-live="polite">
+        <!-- Always there, so that the first results are announced too. -->
+        <div data-results aria-live="polite">
+          @if (found(); as result) {
             @if (result.items.length) {
               @if (result.count > result.items.length) {
-                <p>
-                  Mostrando {{ result.items.length }} de {{ result.count }}. Refine a busca para
-                  encontrar outras pessoas.
+                <p class="mt-3.5 mb-0">
+                  Mostrando {{ number(result.items.length) }} de {{ number(result.count) }}. Refine
+                  a busca para encontrar outras pessoas.
                 </p>
               }
-              <ul class="!list-none divide-y divide-gray-300 !pl-0">
+              <ul role="list" class="mt-3.5 mb-0 list-none space-y-0 pl-0">
                 @for (person of result.items; track person.id) {
-                  <li class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-                    <span
-                      ><strong>{{ person.name }}</strong> · {{ person.email }}</span
-                    >
-                    @if (person.is_lab) {
-                      <span>já é do Laboratório</span>
-                    } @else {
-                      <button type="button" class="link" (click)="ask('grant', 'lab', person)">
-                        Incluir<span class="sr-only"> {{ person.name }}</span> no Laboratório
-                      </button>
-                    }
-                    @if (person.is_management) {
-                      <span>já tem o perfil Gestão</span>
-                    } @else {
-                      <button
-                        type="button"
-                        class="link"
-                        (click)="ask('grant', 'management', person)"
-                      >
-                        Conceder o perfil Gestão<span class="sr-only"> a {{ person.name }}</span>
-                      </button>
-                    }
+                  <li
+                    class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-track py-3"
+                  >
+                    <div class="flex-[1_1_13.75rem] wrap-anywhere">
+                      <strong>{{ person.name }}</strong>
+                      <span class="block text-sm text-ink-soft">{{ person.email }}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                      @if (person.is_lab) {
+                        <span class="px-1.5 text-[0.9375rem] text-ink-soft">
+                          Já é do Laboratório
+                        </span>
+                      } @else {
+                        <button
+                          type="button"
+                          class="button-secondary"
+                          (click)="ask('grant', 'lab', person)"
+                        >
+                          Incluir<span class="sr-only"> {{ person.name }}</span> no Laboratório
+                        </button>
+                      }
+                      @if (person.is_management) {
+                        <span class="px-1.5 text-[0.9375rem] text-ink-soft">
+                          Já tem o perfil Gestão
+                        </span>
+                      } @else {
+                        <button
+                          type="button"
+                          class="button-secondary"
+                          (click)="ask('grant', 'management', person)"
+                        >
+                          Conceder Gestão<span class="sr-only"> a {{ person.name }}</span>
+                        </button>
+                      }
+                    </div>
                   </li>
                 }
               </ul>
             } @else {
-              <p>Ninguém encontrado.</p>
+              <p class="mt-3.5 mb-0">Ninguém encontrado.</p>
             }
-          </div>
-        }
+          }
+        </div>
       </section>
+
+      @if (loadError()) {
+        <p role="alert" class="error">{{ loadError() }}</p>
+      }
+      <div class="mb-4 grid gap-5 md:grid-cols-2">
+        @for (role of roles; track role) {
+          <section
+            class="min-w-0 rounded-card bg-surface px-6 py-5.5 max-md:px-5"
+            [attr.aria-labelledby]="'perfil-' + role"
+          >
+            <h2 class="my-0" tabindex="-1" [id]="'perfil-' + role">{{ titles[role] }}</h2>
+            <p class="mt-2 mb-0 text-[0.9375rem] text-ink-soft">{{ abouts[role] }}</p>
+            @if (members()[role]; as people) {
+              @if (people.length) {
+                <ul role="list" class="mt-3.5 mb-0 list-none space-y-0 pl-0">
+                  @for (member of people; track member.id) {
+                    <li
+                      class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-track py-3 last:pb-0"
+                    >
+                      <div class="flex-[1_1_11rem] wrap-anywhere">
+                        <strong>{{ member.name }}</strong>&ngsp;
+                        @if (!member.is_active) {
+                          <strong class="badge bg-badge text-brand">Desativado</strong>
+                        }
+                        <span class="block text-sm text-ink-soft">{{ member.email }}</span>
+                      </div>
+                      <button type="button" class="link" (click)="ask('revoke', role, member)">
+                        Remover<span class="sr-only"> {{ member.name }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="mt-3.5 mb-0">Ninguém tem este perfil.</p>
+              }
+            } @else if (!loadError()) {
+              <p class="mt-3.5 mb-0">Carregando…</p>
+            }
+          </section>
+        }
+      </div>
+      <p class="mb-0 text-[0.9375rem] text-ink-soft">Cada concessão e remoção fica registrada.</p>
 
       @if (dialog(); as text) {
         <app-confirm-dialog
@@ -156,9 +195,12 @@ export class Roles implements OnInit {
   private readonly session = inject(SessionService);
   private readonly announcer = inject(Announcer);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   protected readonly roles: RoleName[] = ['lab', 'management'];
   protected readonly titles = ROLE_TITLES;
+  protected readonly abouts = ROLE_ABOUTS;
+  protected readonly number = formatNumber;
   protected readonly members = signal<Partial<Record<RoleName, Person[]>>>({});
   protected readonly loadError = signal('');
   protected readonly query = signal('');
@@ -227,6 +269,7 @@ export class Roles implements OnInit {
         await this.router.navigateByUrl('/ideias');
         return;
       }
+      this.focusHeading(action === 'grant' ? 'incluir' : `perfil-${role}`);
       await this.loadMembers();
     } catch (error) {
       this.error.set(errorMessage(error));
@@ -267,6 +310,11 @@ export class Roles implements OnInit {
     return action === 'grant'
       ? `Perfil ${title} concedido a ${person.name}.`
       : `Perfil ${title} retirado de ${person.name}.`;
+  }
+
+  /** The button that was used is gone: the focus goes to the title of the panel it was in. */
+  private focusHeading(id: string): void {
+    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
   }
 
   private replaceFound(updated: Person): void {
