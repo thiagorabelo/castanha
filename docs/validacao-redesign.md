@@ -24,7 +24,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E10 | Perfis | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E11 | Privacidade | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E12 | Sair, Acesso recusado, Página restrita e Página não encontrada | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
-| E13 | Fechamento | passaram em 2026-12-29 | — |
+| E13 | Fechamento | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 
 ## Ponto de partida (T301)
 
@@ -431,7 +431,7 @@ que resolve cada item:
 | Total inicial | 428,49 kB | 429,20 kB |
 | Transferência estimada | 108,22 kB | 108,35 kB |
 
-## E13 — Fechamento (T417 a T424)
+## E13 — Fechamento (T417 a T426)
 
 **Data**: 2026-12-29 · sobre o commit `9b716de`.
 
@@ -477,7 +477,7 @@ Tempos no navegador, do clique até a tela mostrar o resultado, com 5.694 ideias
 | Mudar o filtro (SC-009) | 2.000 ms | 6 | 62 ms | 81 ms |
 
 As medidas são no ambiente local, sem a rede do tribunal. As 5.000 ideias criadas por `seed_ideas` foram
-retiradas do banco de desenvolvimento depois delas. O cadastro em menos de 3 minutos (SC-001) é medido na
+retiradas do banco de desenvolvimento depois delas. O cadastro em menos de 3 minutos (SC-001) está na
 conferência humana (T425).
 
 ### Revisão de anonimato e segurança (T422)
@@ -495,6 +495,18 @@ Arquivos de `frontend/src/app/` lidos quanto aos quatro pontos de atenção do p
    `iframe`, `embed`, `object`, `innerHTML` nem anexo em nova aba; o PDF só é baixado.
 
 Nenhum problema encontrado.
+
+### Conferência humana (T425)
+
+Conferida e aprovada pelo responsável em 2026-12-29, pelo roteiro do
+[quickstart](../specs/002-redesign-interface/quickstart.md), cenários 5 e 6, e pelo cadastro em menos de
+3 minutos (SC-001 da spec 001). O responsável informou a aprovação do conjunto, sem o tempo medido no
+cadastro nem o leitor de tela usado.
+
+### Aprovação visual final (T426)
+
+Todas as telas de FR-201, comparadas com o modelo em 1280, 768 e 320 px, foram aprovadas pelo responsável
+em 2026-12-29 (SC-201, SC-210).
 
 ### Conferência das diferenças (T419)
 
