@@ -12,6 +12,7 @@ import {
   TitleStrategy,
   provideRouter,
   withComponentInputBinding,
+  withInMemoryScrolling,
 } from '@angular/router';
 
 import { routes } from './app.routes';
@@ -32,7 +33,11 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withXsrfConfiguration(XSRF_CONFIG), withInterceptors([sessionInterceptor])),
     provideAppInitializer(() => inject(SessionService).load()),
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+    ),
     { provide: TitleStrategy, useClass: PageTitle },
   ],
 };

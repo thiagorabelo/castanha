@@ -1,104 +1,120 @@
-@if (loadError()) {
-  <h1>Ideia</h1>
-  <p role="alert" class="error">{{ loadError() }}</p>
-  <p><a routerLink="/ideias">Voltar ao catálogo</a></p>
-} @else if (idea(); as idea) {
-  <h1 #title class="break-words" tabindex="-1">{{ idea.title }}</h1>
-  @for (notice of notices; track $index) {
-    <p role="status" class="notice">{{ notice }}</p>
-  }
-  <p>
-    <strong>{{ labels[idea.status] }}</strong>
-    @if (idea.published_at) {
-      · Publicada em {{ date(idea.published_at) }}
-    }
-    @if (idea.author) {
-      · Autor: {{ idea.author.name }}
-    }
-  </p>
-  @if (idea.is_hidden) {
-    <p class="notice">Esta ideia foi ocultada pela moderação e não aparece no catálogo.</p>
-  }
-  @if (idea.editable) {
-    <p>Só você vê este rascunho.</p>
-  }
-
-  <h2>Descrição</h2>
-  <p class="break-words whitespace-pre-wrap">{{ idea.description }}</p>
-
-  @if (idea.attachments.length) {
-    <h2>Anexos</h2>
-    <ul>
-      @for (attachment of idea.attachments; track attachment.id) {
-        <li>
-          <a [href]="attachment.download_url" download>{{ attachment.name }}</a>
-          ({{ size(attachment.size_bytes) }})
-          @if (attachment.kind === 'IMAGE') {
-            <img
-              class="mt-2 max-h-80 max-w-full border border-gray-300"
-              loading="lazy"
-              [src]="attachment.download_url"
-              [alt]="'Imagem anexada: ' + attachment.name"
-            />
+<app-page-band
+  [heading]="idea()?.title ?? 'Ideia'"
+  [path]="path()"
+  [current]="isDraft() ? 'Rascunho' : 'Ideia'"
+/>
+<div class="wrap pb-14">
+  @if (loadError()) {
+    <p role="alert" class="error mt-6">{{ loadError() }}</p>
+    <p>
+      <a class="inline-flex min-h-11 items-center" routerLink="/ideias">Voltar ao catálogo</a>
+    </p>
+  } @else if (idea(); as idea) {
+    <!--
+      The order here is the order of reading (R206): on the computer only the grid puts the voting,
+      or the next step of a draft, on the left. Nothing in the description may receive the focus, or Tab would skip back.
+    -->
+    <div [class]="layout">
+      <section data-description class="pt-6 md:col-start-2 md:row-start-1">
+        @for (notice of notices; track $index) {
+          <p role="status" class="notice">{{ notice }}</p>
+        }
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 wrap-anywhere">
+          <app-status-badge [status]="idea.status" />
+          @if (idea.is_hidden) {
+            <strong class="badge bg-white text-danger inset-ring-2 inset-ring-danger"
+              >Ocultada pela moderação</strong
+            >
           }
-        </li>
+          @if (idea.published_at) {
+            <span>Publicada em {{ date(idea.published_at) }}</span>
+          }
+          @if (idea.author) {
+            <span>Autor: {{ idea.author.name }}</span>
+          }
+          @if (idea.editable) {
+            <span>Só você vê este rascunho.</span>
+          }
+        </div>
+        @if (idea.is_hidden) {
+          <p class="notice">Esta ideia foi ocultada pela moderação e não aparece no catálogo.</p>
+        }
+        <h2 class="mt-5.5">Descrição</h2>
+        <p class="mb-0 wrap-anywhere whitespace-pre-wrap">{{ idea.description }}</p>
+      </section>
+
+      @if (!isDraft()) {
+        <app-vote-panel
+          class="max-md:mt-7 md:col-start-1 md:row-span-2 md:row-start-1 md:-mt-14 md:self-start"
+          [idea]="idea"
+          (refreshed)="show($event)"
+        />
+      } @else if (idea.editable) {
+        <section
+          data-next-step
+          aria-labelledby="proximo-passo"
+          class="rounded-card bg-aside p-6 max-md:mt-7 max-md:p-5 md:col-start-1 md:row-span-2 md:row-start-1 md:-mt-14 md:self-start md:shadow-raised"
+        >
+          <h2 id="proximo-passo" class="mt-0 text-xl">Próximo passo</h2>
+          <p id="aviso-publicar">
+            Ao publicar, a ideia aparece no catálogo, sem o seu nome, e abre para votação. Depois
+            disso, não pode mais ser editada nem excluída. A avaliação da IA não é necessária.
+          </p>
+          <div class="grid gap-2.5">
+            <button
+              type="button"
+              class="button"
+              aria-describedby="aviso-publicar"
+              (click)="confirming.set(publishing)"
+            >
+              Publicar
+            </button>
+            <a class="button-secondary" [routerLink]="['/ideias', idea.id, 'editar']">Editar</a>
+            <button type="button" class="button-danger" (click)="confirming.set(deleting)">
+              Excluir rascunho
+            </button>
+          </div>
+        </section>
       }
-    </ul>
-  }
 
-  @if (idea.can_prioritize) {
-    <div class="my-4">
-      <app-prioritize [idea]="idea" (prioritized)="prioritized($event)" />
+      <div class="mt-9 space-y-9 md:col-start-2 md:row-start-2">
+        @if (idea.attachments.length) {
+          <app-attachments [attachments]="idea.attachments" />
+        }
+        @if (idea.can_prioritize) {
+          <section
+            aria-labelledby="decisao-da-gestao"
+            class="rounded-card bg-surface px-6.5 py-6 max-md:p-5"
+          >
+            <h2 id="decisao-da-gestao" class="mt-0">Decisão da Gestão</h2>
+            <p class="text-sm text-ink-soft">Só a Gestão vê esta parte.</p>
+            <app-prioritize class="block" [idea]="idea" (prioritized)="prioritized($event)" />
+          </section>
+        }
+        @if (curates()) {
+          <app-curation class="block" [idea]="idea" (refreshed)="show($event)" />
+        }
+        @if (seesEvaluation()) {
+          <app-ai-evaluation class="block" [idea]="idea" />
+        }
+        @if (!isDraft()) {
+          <app-comments [idea]="idea" (refreshed)="show($event)" />
+        }
+      </div>
     </div>
-  }
 
-  @if (curates()) {
-    <app-curation [idea]="idea" (refreshed)="show($event)" />
+    @if (confirming(); as confirming) {
+      <app-confirm-dialog
+        [heading]="confirming.heading"
+        [message]="confirming.message"
+        [confirmLabel]="confirming.confirmLabel"
+        [busy]="busy()"
+        [error]="error()"
+        (confirmed)="run(confirming)"
+        (cancelled)="close()"
+      />
+    }
+  } @else {
+    <p class="mt-6">Carregando…</p>
   }
-
-  @if (idea.status !== 'DRAFT') {
-    <app-vote-panel [idea]="idea" (refreshed)="show($event)" />
-  }
-
-  @if (seesEvaluation()) {
-    <app-ai-evaluation [idea]="idea" />
-  }
-
-  @if (idea.status !== 'DRAFT') {
-    <app-comments [idea]="idea" (refreshed)="show($event)" />
-  }
-
-  @if (idea.editable) {
-    <h2>Próximo passo</h2>
-    <p id="aviso-publicar">
-      Ao publicar, a ideia aparece no catálogo, sem o seu nome, e abre para votação. Depois disso,
-      não pode mais ser editada nem excluída. A avaliação da IA não é necessária.
-    </p>
-    <p class="flex flex-wrap gap-3">
-      <button
-        type="button"
-        class="button"
-        aria-describedby="aviso-publicar"
-        [attr.aria-disabled]="busy()"
-        (click)="publish()"
-      >
-        Publicar
-      </button>
-      <a class="button-secondary" [routerLink]="['/ideias', idea.id, 'editar']">Editar</a>
-      <button
-        type="button"
-        class="button-secondary"
-        [attr.aria-disabled]="busy()"
-        (click)="remove()"
-      >
-        Excluir rascunho
-      </button>
-    </p>
-  }
-  @if (error()) {
-    <p role="alert" class="error">{{ error() }}</p>
-  }
-} @else {
-  <h1>Ideia</h1>
-  <p>Carregando…</p>
-}
+</div>

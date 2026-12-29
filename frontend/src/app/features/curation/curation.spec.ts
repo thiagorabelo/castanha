@@ -250,6 +250,75 @@ describe('Curation', () => {
     expect(rows[1]).toMatch(/Em avaliação → Avaliação encerrada.*Membro Sete.*Laboratório/);
     expect(rows[2]).toMatch(/Mudança desfeita.*Encerrada por engano\./);
   });
+
+  it('says who sees it, also on a hidden idea (D-63)', async () => {
+    await open({ is_hidden: true, allowed_transitions: [], can_revert: false });
+    const panel = page.querySelector<HTMLElement>('section[aria-labelledby=curadoria]')!;
+    expect(textOf(panel)).toContain('Só o Laboratório vê esta parte.');
+  });
+
+  it('tells in the history when the Laboratório acted on its own idea (D-81)', async () => {
+    const own = {
+      from_status: 'IN_REVIEW',
+      to_status: 'REVIEW_CLOSED',
+      actor_role: 'LAB',
+    } as const;
+    await open({}, [change(), change(own), change({ ...own, actor_is_author: false })]);
+    const rows = [...page.querySelectorAll<HTMLElement>('[data-history] li')].map(textOf);
+    expect(rows[0]).toContain('(autor da ideia)');
+    expect(rows[1]).toContain('(Laboratório de Inovação, autor da ideia)');
+    expect(rows[2]).toContain('(Laboratório de Inovação)');
+  });
+
+  it('gives the change first in the history, then the date with who did it (D-96)', async () => {
+    await open();
+    expect(textOf(page.querySelector<HTMLElement>('[data-history] li')!)).toMatch(
+      /^Rascunho → Em avaliação\s*18\/12\/2026 · por Autora Nove \(autor da ideia\)$/,
+    );
+  });
+
+  it('keeps the history a list for the screen readers that ignore one without markers', async () => {
+    await open();
+    expect(page.querySelector('ol[data-history]')!.getAttribute('role')).toBe('list');
+  });
+
+  it('takes the focus to the title of the panel, as the button that was used is gone', async () => {
+    await open();
+    await openDialog('Encerrar a avaliação');
+    buttonNamed(dialog()!, 'Confirmar').click();
+    (await nextRequest('POST', '/ideas/i1/transitions')).flush(
+      ideaDetail({
+        ...IN_REVIEW,
+        status: 'REVIEW_CLOSED',
+        allowed_transitions: ['ARCHIVED', 'SENT_TO_MANAGEMENT'],
+        can_revert: true,
+      }),
+    );
+    (await nextRequest('GET', '/ideas/i1/status-history')).flush([change()]);
+    await settle(fixture);
+    expect(document.activeElement).toBe(page.querySelector('h2#curadoria'));
+  });
+
+  it('puts what moves the idea on before archiving (D-95), and hiding last and set apart', async () => {
+    await open({
+      status: 'REVIEW_CLOSED',
+      allowed_transitions: ['ARCHIVED', 'SENT_TO_MANAGEMENT'],
+      can_revert: true,
+    });
+    const actions = [...page.querySelectorAll<HTMLElement>('[data-actions] button')];
+    expect(actions.map(textOf)).toEqual([
+      'Levar à gestão',
+      'Arquivar',
+      'Desfazer a última mudança',
+      'Ocultar a ideia',
+    ]);
+    expect(actions.map((action) => action.classList.contains('button-danger'))).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
 });
 
 describe('Comment moderation', () => {

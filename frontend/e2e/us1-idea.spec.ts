@@ -34,7 +34,6 @@ test('from the draft to the publication, with the keyboard only @a11y', async ({
 }) => {
   const title = `Painel de filas ${Date.now()}`;
   const main = page.getByRole('main');
-  page.on('dialog', (dialog) => void dialog.accept());
 
   await signIn(page, 'servidor1');
   await expectNoA11yViolations(page);
@@ -85,6 +84,10 @@ test('from the draft to the publication, with the keyboard only @a11y', async ({
 
   await tabTo(page, page.getByRole('button', { name: 'Publicar' }));
   await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Publicar a ideia?' });
+  await tabTo(page, dialog.getByRole('button', { name: 'Publicar' }));
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
   await expect(main).toContainText('Em avaliação');
   await expect(page.getByRole('link', { name: 'Editar' })).toHaveCount(0);
 
@@ -103,14 +106,13 @@ test('from the draft to the publication, with the keyboard only @a11y', async ({
   expect(body.attachments[0].name).toMatch(/^anexo-[0-9a-f]{8}\.pdf$/);
   await expect(other.getByRole('main')).not.toContainText('Avaliação da IA');
   const download = other.waitForEvent('download');
-  await other.getByRole('link', { name: /^anexo-/ }).click();
+  await other.getByRole('link', { name: /^Baixar anexo-/ }).click();
   expect((await download).suggestedFilename()).toBe(body.attachments[0].name);
   await expectNoA11yViolations(other);
   await context.close();
 });
 
 test('a draft is edited and deleted', async ({ page }) => {
-  page.on('dialog', (dialog) => void dialog.accept());
   await signIn(page, 'servidor2');
   const title = `Rascunho ${Date.now()}`;
   const idea = await (
@@ -128,6 +130,10 @@ test('a draft is edited and deleted', async ({ page }) => {
   await expect(page.getByRole('main')).toContainText('ainda não foi avaliada');
 
   await page.getByRole('button', { name: 'Excluir rascunho' }).click();
+  await page
+    .getByRole('dialog', { name: 'Excluir o rascunho?' })
+    .getByRole('button', { name: 'Excluir' })
+    .click();
   await expect(page).toHaveURL('/minhas-ideias');
   await expect(page.getByRole('link', { name: title })).toHaveCount(0);
 });

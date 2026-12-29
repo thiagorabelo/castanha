@@ -15,6 +15,7 @@ import {
 } from '../../../testing/ideas';
 import { CONFIG, httpProviders, person } from '../../../testing/session';
 import { IdeaDetail } from '../../core/api.types';
+import { Navigation } from '../../core/navigation';
 import { Notices } from '../../core/notices';
 import { SessionService } from '../../core/session';
 import { IdeaPage } from './idea';
@@ -225,26 +226,279 @@ describe('IdeaPage', () => {
     expect(() => buttonNamed(page, 'Priorizar')).toThrow();
   });
 
+  describe('decision of Management (D-64)', () => {
+    const decision = () =>
+      page.querySelector<HTMLElement>('section[aria-labelledby=decisao-da-gestao]');
+
+    it('puts the button in a panel that says who sees it', async () => {
+      await open(
+        ideaDetail({ ...PUBLISHED, content_version: null, can_prioritize: true }),
+        person({ is_management: true }),
+      );
+      expect(textOf(decision()!.querySelector('h2#decisao-da-gestao')!)).toBe('Decisão da Gestão');
+      expect(textOf(decision()!)).toContain('Só a Gestão vê esta parte.');
+      expect(buttonNamed(decision()!, 'Priorizar')).toBeTruthy();
+    });
+
+    it('has no panel when the server does not allow it, even for Management', async () => {
+      await open(
+        ideaDetail({ ...PUBLISHED, content_version: null, can_prioritize: false }),
+        person({ is_management: true }),
+      );
+      expect(decision()).toBeNull();
+      expect(textOf(page)).not.toContain('Decisão da Gestão');
+      expect(textOf(page)).not.toContain('Só a Gestão vê esta parte.');
+    });
+  });
+
+  /** The confirmation of the system, not of the browser (D-38). */
+  function dialog() {
+    return page.querySelector<HTMLElement>('[role=dialog]');
+  }
+
+  /** The focus only moves inside the document. */
+  function attach() {
+    document.body.appendChild(harness.fixture.nativeElement);
+    onTestFinished(() => harness.fixture.nativeElement.remove());
+  }
+
   it('publishes after the confirmation', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await open(ideaDetail());
     await answerEvaluation(null);
+    attach();
     buttonNamed(page, 'Publicar').click();
+    await settle(harness.fixture);
+    expect(textOf(dialog()!.querySelector('h2')!)).toBe('Publicar a ideia?');
+    expect(textOf(dialog()!)).toContain('não poderá mais ser editada');
     TestBed.inject(HttpTestingController).verify();
-    expect(confirm.mock.calls[0][0]).toContain('não poderá mais ser editada');
-    confirm.mockReturnValue(true);
-    buttonNamed(page, 'Publicar').click();
+    buttonNamed(dialog()!, 'Publicar').click();
     (await nextRequest('POST', '/ideas/i1/publish')).flush(ideaDetail(PUBLISHED));
     await vi.waitFor(() => expect(textOf(page)).toContain('Em avaliação'));
     expect(() => buttonNamed(page, 'Publicar')).toThrow();
+    // The button that opened the dialog is gone.
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(page.querySelector('h1'));
   });
 
   it('deletes the draft after the confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     await open(ideaDetail());
     await answerEvaluation(null);
     buttonNamed(page, 'Excluir rascunho').click();
+    await settle(harness.fixture);
+    expect(textOf(dialog()!.querySelector('h2')!)).toBe('Excluir o rascunho?');
+    expect(textOf(dialog()!)).toContain('Ele e os anexos serão apagados, sem volta.');
+    TestBed.inject(HttpTestingController).verify();
+    buttonNamed(dialog()!, 'Excluir').click();
     (await nextRequest('DELETE', '/ideas/i1')).flush(null, { status: 204, statusText: '' });
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/minhas-ideias'));
+  });
+
+  describe.each([
+    ['Publicar', 'Publicar', 'POST', '/ideas/i1/publish'],
+    ['Excluir rascunho', 'Excluir', 'DELETE', '/ideas/i1'],
+  ])('confirmation of "%s" (D-38)', (action, confirm, method, path) => {
+    it('sends nothing when the person gives up, and gives the focus back', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(null);
+      attach();
+      const button = buttonNamed(page, action);
+      button.focus();
+      button.click();
+      await settle(harness.fixture);
+      buttonNamed(dialog()!, 'Cancelar').click();
+      await settle(harness.fixture);
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(button);
+      TestBed.inject(HttpTestingController).verify();
+    });
+
+    it('shows the refusal of the server inside the dialog, once', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(null);
+      buttonNamed(page, action).click();
+      await settle(harness.fixture);
+      buttonNamed(dialog()!, confirm).click();
+      buttonNamed(dialog()!, confirm).click(); // a second click while it is sent
+      const refusal = { code: 'conflict', message: 'Recusado pelo servidor.' };
+      (await nextRequest(method, path)).flush(refusal, { status: 409, statusText: '' });
+      await settle(harness.fixture);
+      TestBed.inject(HttpTestingController).verify();
+      const alerts = [...page.querySelectorAll<HTMLElement>('[role=alert]')];
+      expect(alerts.map(textOf)).toEqual(['Recusado pelo servidor.']);
+      expect(dialog()!.contains(alerts[0])).toBe(true);
+      // Opened again, the old refusal is gone.
+      buttonNamed(dialog()!, 'Cancelar').click();
+      await settle(harness.fixture);
+      buttonNamed(page, action).click();
+      await settle(harness.fixture);
+      expect(page.querySelector('[role=alert]')).toBeNull();
+    });
+  });
+
+  it('puts "Próximo passo" right after the description of a draft (D-37, R206)', async () => {
+    await open(ideaDetail({ attachments: [attachment()] }));
+    await answerEvaluation(null);
+    const blocks = [
+      '[data-description]',
+      '[data-next-step]',
+      'app-attachments',
+      'app-ai-evaluation',
+    ].map((selector) => page.querySelector<HTMLElement>(selector)!);
+    expect(blocks).not.toContain(null);
+    const inPage = [...page.querySelectorAll('*')].filter((item) =>
+      blocks.includes(item as HTMLElement),
+    );
+    expect(inPage).toEqual(blocks);
+    expect(blocks[0].querySelector('a, button, [tabindex]')).toBeNull();
+    const actions = [...blocks[1].querySelectorAll<HTMLElement>('a, button')].map(textOf);
+    expect(actions).toEqual(['Publicar', 'Editar', 'Excluir rascunho']);
+    const publish = buttonNamed(blocks[1], 'Publicar');
+    const notice = page.querySelector<HTMLElement>(`#${publish.getAttribute('aria-describedby')}`)!;
+    expect(textOf(notice)).toContain('A avaliação da IA não é necessária.');
+    expect(page.querySelector('app-vote-panel')).toBeNull();
+  });
+
+  describe('evaluation of the AI', () => {
+    const panel = () => page.querySelector<HTMLElement>('app-ai-evaluation')!;
+
+    it('says who sees it, also before any evaluation (D-63)', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(null);
+      expect(textOf(panel())).toContain('Só o autor e o Laboratório veem esta parte.');
+    });
+
+    it('keeps the line breaks of the suggestions, as one text (D-31)', async () => {
+      const suggestions = 'Conte as pessoas.\n\n- Diga quem cuida.\n- Explique o piloto.';
+      await open(ideaDetail());
+      await answerEvaluation({ ...DONE, suggestions });
+      const text = [...panel().querySelectorAll('p')].find((p) => p.textContent === suggestions)!;
+      expect(text.classList).toContain('whitespace-pre-wrap');
+      expect(panel().querySelector('li')).toBeNull();
+    });
+
+    it('writes each score in number beside its bar (FR-217)', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(DONE);
+      const scores = [...panel().querySelectorAll<HTMLElement>('dl > div')];
+      const texts = scores.map((score) =>
+        [...score.querySelectorAll<HTMLElement>('dt, dd')].map(textOf),
+      );
+      expect(texts).toEqual([
+        ['Custo', '4 de 5 5 = muito barato'],
+        ['Viabilidade técnica', '0 de 5 5 = muito viável'],
+        ['Execução', '5 de 5 5 = rápida de executar'],
+      ]);
+      const widths = scores.map(
+        (score) => score.querySelector<HTMLElement>('app-meter [data-bar]')!.style.width,
+      );
+      expect(widths).toEqual(['80%', '0%', '100%']);
+    });
+
+    it('gives the disclaimer right before the scores (Princípio II)', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(DONE);
+      expect(panel().querySelector('app-ai-disclaimer + dl')).not.toBeNull();
+    });
+
+    it('names what was not considered and the external provider (D-78)', async () => {
+      await open(ideaDetail());
+      await answerEvaluation({ ...DONE, skipped_attachments: ['demo.mp4', 'foto.png'] });
+      expect(textOf(panel())).toContain('Anexos que a IA não considerou:');
+      expect([...panel().querySelectorAll('li')].map(textOf)).toEqual(['demo.mp4', 'foto.png']);
+      const again = buttonNamed(panel(), 'Enviar de novo para a IA');
+      const notice = page.querySelector<HTMLElement>(`#${again.getAttribute('aria-describedby')}`)!;
+      expect(textOf(notice)).toContain(CONFIG.ai_provider_notice);
+    });
+  });
+
+  it('reads in the order of R206: description, voting, attachments and the rest (D-21)', async () => {
+    await open(
+      ideaDetail({ ...PUBLISHED, attachments: [attachment()], can_prioritize: true }),
+      person({ is_lab: true, is_management: true }),
+    );
+    const blocks = [
+      '[data-description]',
+      'app-vote-panel',
+      'app-attachments',
+      'app-prioritize',
+      'app-curation',
+      'app-ai-evaluation',
+      'app-comments',
+    ].map((selector) => page.querySelector(selector)!);
+    expect(blocks).not.toContain(null);
+    const inPage = [...page.querySelectorAll('*')].filter((item) => blocks.includes(item));
+    expect(inPage).toEqual(blocks);
+    // Something to act on here would come before the voting, which is on its left (R206).
+    expect(blocks[0].querySelector('a, button, input, select, textarea, [tabindex]')).toBeNull();
+  });
+
+  describe('secrecy of the author (D-62)', () => {
+    const SECRET = 'O nome do autor fica em sigilo durante a avaliação.';
+    const author = { id: '9', name: 'Servidor Nove' };
+
+    it.each([
+      ['in review, unknown', { status: 'IN_REVIEW', author: null }, true],
+      ['in review, already revealed', { status: 'IN_REVIEW', author }, false],
+      ['review closed', { status: 'REVIEW_CLOSED', author }, false],
+      ['closed without the name', { status: 'ARCHIVED', author: null }, false],
+    ] as const)('%s', async (_name, overrides, told) => {
+      await open(ideaDetail({ ...PUBLISHED, content_version: null, ...overrides }));
+      expect(textOf(page).includes(SECRET)).toBe(told);
+      expect(textOf(page).includes('Autor: ')).toBe(!!overrides.author);
+    });
+  });
+
+  it('marks a hidden idea beside the status, besides the notice (D-65)', async () => {
+    await open(ideaDetail({ ...PUBLISHED, content_version: null, is_hidden: true }));
+    const marks = [...page.querySelectorAll('strong')].map(textOf);
+    expect(marks.slice(0, 2)).toEqual(['Em avaliação', 'Ocultada pela moderação']);
+    expect(textOf(page)).toContain('Esta ideia foi ocultada pela moderação e não aparece');
+  });
+
+  describe('top of the screen (D-02, D-03)', () => {
+    /** Title, path and section of the menu. */
+    function top() {
+      const trail = page.querySelector<HTMLElement>('nav[aria-label="Você está em"]')!;
+      return [
+        textOf(page.querySelector('h1')!),
+        textOf(trail),
+        TestBed.inject(Navigation).section(),
+      ];
+    }
+
+    async function start() {
+      TestBed.configureTestingModule({
+        providers: [
+          ...httpProviders,
+          provideRouter([{ path: 'ideias/:id', component: IdeaPage }], withComponentInputBinding()),
+        ],
+      });
+      TestBed.inject(SessionService).me.set(person());
+      harness = await RouterTestingHarness.create('/ideias/i1');
+      page = harness.routeNativeElement!;
+      return nextRequest('GET', '/ideas/i1');
+    }
+
+    it('marks no section while the idea loads, and the catalog if it is not found', async () => {
+      const request = await start();
+      expect(top()).toEqual(['Ideia', 'Início / Catálogo / Ideia', null]);
+      request.flush({}, { status: 404, statusText: '' });
+      await settle(harness.fixture);
+      expect(textOf(page)).toContain('Não encontramos esta ideia.');
+      expect(top()).toEqual(['Ideia', 'Início / Catálogo / Ideia', '/ideias']);
+    });
+
+    it('a draft belongs to "Minhas ideias"; once published, to the catalog', async () => {
+      await open(ideaDetail());
+      await answerEvaluation(null);
+      const title = ideaDetail().title;
+      expect(top()).toEqual([title, 'Início / Minhas ideias / Rascunho', '/minhas-ideias']);
+      buttonNamed(page, 'Publicar').click();
+      await settle(harness.fixture);
+      buttonNamed(dialog()!, 'Publicar').click();
+      (await nextRequest('POST', '/ideas/i1/publish')).flush(ideaDetail(PUBLISHED));
+      await settle(harness.fixture);
+      expect(top()).toEqual([title, 'Início / Catálogo / Ideia', '/ideias']);
+    });
   });
 });

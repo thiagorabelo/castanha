@@ -4,42 +4,53 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { SWITCH_ACCOUNT_URL } from '../../core/session';
 import { LoginLink } from '../../shared/login-link';
+import { PageBand } from '../../shared/page-band/page-band';
+import { AccessPanel } from './access-panel';
+
+/** The reasons that only the TI, or another account, can solve. */
+const REFUSED = ['dominio', 'cadastro', 'desativado'];
 
 /** Public page where the login ends when it is refused (FR-001, FR-107 to FR-109). */
 @Component({
   selector: 'app-access-refused',
-  imports: [LoginLink, RouterLink],
+  imports: [AccessPanel, LoginLink, PageBand, RouterLink],
   template: `
-    @switch (reason()) {
-      @case ('dominio') {
-        <h1>Acesso não permitido</h1>
-        <p>O catálogo só aceita a conta institucional do TRE-PI, e a conta usada é de fora dele.</p>
-        <p>
-          Esta tentativa foi registrada com o e-mail usado, a data e a hora. Veja como esse dado é
-          tratado na <a routerLink="/privacidade">página de privacidade</a>.
-        </p>
-        <p><a class="button" [href]="switchAccountUrl">Entrar com outra conta</a></p>
+    <app-page-band [heading]="title()" current="Acesso" />
+    <app-access-panel>
+      @switch (reason()) {
+        @case ('dominio') {
+          <p>
+            O Castanha só aceita a conta institucional do TRE-PI, e a conta usada é de fora dele.
+          </p>
+          <p>
+            Esta tentativa foi registrada com o e-mail usado, a data e a hora. Veja como esse dado é
+            tratado na <a routerLink="/privacidade">página de privacidade</a>.
+          </p>
+          <p class="mt-6"><a class="button" [href]="switchAccountUrl">Entrar com outra conta</a></p>
+        }
+        @case ('cadastro') {
+          <p>O e-mail da sua conta já está ligado a outro cadastro do Castanha.</p>
+          <p>Procure a TI do TRE-PI, que pode liberar o e-mail para você entrar.</p>
+        }
+        @case ('desativado') {
+          <p>O seu cadastro no Castanha está desativado.</p>
+          <p>Procure a TI do TRE-PI se precisar voltar a usar o Castanha.</p>
+        }
+        @default {
+          <p>Tente de novo em alguns minutos. Se o problema continuar, procure a TI do TRE-PI.</p>
+          <p class="mt-6"><app-login-link /></p>
+        }
       }
-      @case ('cadastro') {
-        <h1>Acesso não permitido</h1>
-        <p>O e-mail da sua conta já está ligado a outro cadastro do catálogo.</p>
-        <p>Procure a TI do TRE-PI, que pode liberar o e-mail para você entrar.</p>
-      }
-      @case ('desativado') {
-        <h1>Acesso não permitido</h1>
-        <p>O seu cadastro no catálogo está desativado.</p>
-        <p>Procure a TI do TRE-PI se precisar voltar a usar o catálogo.</p>
-      }
-      @default {
-        <h1>Não foi possível concluir a entrada</h1>
-        <p>Tente de novo em alguns minutos. Se o problema continuar, procure a TI do TRE-PI.</p>
-        <app-login-link />
-      }
-    }
+    </app-access-panel>
   `,
 })
 export class AccessRefused {
   private readonly params = toSignal(inject(ActivatedRoute).queryParamMap);
   protected readonly reason = computed(() => this.params()?.get('motivo'));
+  protected readonly title = computed(() =>
+    REFUSED.includes(this.reason() ?? '')
+      ? 'Acesso não permitido'
+      : 'Não foi possível concluir a entrada',
+  );
   protected readonly switchAccountUrl = SWITCH_ACCOUNT_URL;
 }

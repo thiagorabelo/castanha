@@ -9,7 +9,7 @@ import { RouterLink } from '@angular/router';
     <p>
       A sua conta institucional (login único do TRE-PI) pode continuar aberta neste navegador, e uma
       nova entrada pode não pedir senha. Em computador compartilhado, quando terminar, use
-      <a routerLink="/sair">Sair</a> para encerrá-la também.
+      <a class="text-brand underline" routerLink="/sair">Sair</a> para encerrá-la também.
     </p>
   `,
 })

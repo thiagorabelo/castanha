@@ -54,14 +54,14 @@ describe('Roles', () => {
     )!;
   const dialog = () => page.querySelector<HTMLElement>('[role=dialog]');
 
-  async function search(text: string, found: Person[]) {
+  async function search(text: string, found: Person[], count = found.length) {
     const field = page.querySelector<HTMLInputElement>('input[type=search]')!;
     field.value = text;
     field.dispatchEvent(new Event('input'));
     buttonNamed(page, 'Buscar').click();
     (await nextRequest('GET', `/users?q=${text}&limit=20`)).flush({
       items: found,
-      count: found.length,
+      count,
     });
     await settle(harness.fixture);
   }
@@ -71,8 +71,8 @@ describe('Roles', () => {
     const lab = textOf(section('Laboratório'));
     expect(lab).toContain('Eu Mesma');
     expect(lab).toContain('Lia Dois');
-    expect(lab).toMatch(/Rui Três.*desativado/);
-    expect(lab).not.toMatch(/Lia Dois[^R]*desativado/);
+    expect(lab).toMatch(/Rui Três.*Desativado/);
+    expect(lab).not.toMatch(/Lia Dois[^R]*Desativado/);
     expect(textOf(section('Gestão'))).toContain('Gil Gestor');
     expect(buttonNamed(section('Laboratório'), 'Remover Rui Três')).toBeTruthy();
   });
@@ -81,7 +81,10 @@ describe('Roles', () => {
     await open();
     const field = page.querySelector<HTMLInputElement>('input[type=search]')!;
     const help = page.querySelector(`#${field.getAttribute('aria-describedby')}`)!;
-    expect(textOf(help as HTMLElement)).toMatch(/já entraram no catálogo ao menos uma vez/);
+    expect(textOf(help as HTMLElement)).toBe(
+      'Só aparecem pessoas que já entraram no Castanha ao menos uma vez e que não estão ' +
+        'desativadas. Se alguém não aparecer, peça que entre primeiro.',
+    );
   });
 
   it('finds people and offers only the roles they do not have', async () => {
@@ -91,8 +94,55 @@ describe('Roles', () => {
     const results = page.querySelector<HTMLElement>('[data-results]')!;
     expect(textOf(results)).toContain('maria@tre-pi.example');
     expect(buttonNamed(results, 'Incluir Maria Cinco no Laboratório')).toBeTruthy();
-    expect(buttonNamed(results, 'Conceder o perfil Gestão a Maria Cinco')).toBeTruthy();
-    expect(() => buttonNamed(results, 'Conceder o perfil Gestão a Gil Gestor')).toThrow();
+    expect(buttonNamed(results, 'Conceder Gestão a Maria Cinco')).toBeTruthy();
+    expect(() => buttonNamed(results, 'Conceder Gestão a Gil Gestor')).toThrow();
+  });
+
+  it('says which roles each person found already has (D-55)', async () => {
+    await open();
+    await search('l', [LAB_TWO, MANAGER]);
+    const [lia, gil] = page.querySelectorAll<HTMLElement>('[data-results] li');
+    expect(textOf(lia)).toContain('Já é do Laboratório');
+    expect(textOf(lia)).not.toContain('Já tem o perfil Gestão');
+    expect(buttonNamed(lia, 'Conceder Gestão a Lia Dois')).toBeTruthy();
+    expect(textOf(gil)).toContain('Já tem o perfil Gestão');
+    expect(textOf(gil)).not.toContain('Já é do Laboratório');
+    expect(buttonNamed(gil, 'Incluir Gil Gestor no Laboratório')).toBeTruthy();
+  });
+
+  it('starts with "Incluir pessoas" and explains each role beside its members (D-54)', async () => {
+    await open();
+    const titles = [...page.querySelectorAll<HTMLElement>('h2')].map(textOf);
+    expect(titles).toEqual(['Incluir pessoas', 'Laboratório de Inovação', 'Gestão']);
+    expect(textOf(section('Laboratório'))).toContain(
+      'Faz a curadoria e a moderação e administra estes perfis.',
+    );
+    expect(textOf(section('Gestão'))).toContain(
+      'Acessa o Painel da Gestão e pode priorizar ideias.',
+    );
+    expect(textOf(page)).toContain('Cada concessão e remoção fica registrada.');
+  });
+
+  it('lists everyone when the search is empty (D-55)', async () => {
+    await open();
+    await search('', [ME, LAB_TWO, MANAGER]);
+    expect(page.querySelectorAll('[data-results] li')).toHaveLength(3);
+  });
+
+  it('says how many people were found when they do not all fit (D-86)', async () => {
+    await open();
+    await search('l', [LAB_TWO, MANAGER], 1202);
+    const results = page.querySelector<HTMLElement>('[data-results]')!;
+    expect(textOf(results)).toContain(
+      'Mostrando 2 de 1.202. Refine a busca para encontrar outras pessoas.',
+    );
+    await search('lia', [LAB_TWO]);
+    expect(textOf(results)).not.toContain('Mostrando');
+  });
+
+  it('says so when a role has no members', async () => {
+    await open([ME], []);
+    expect(textOf(section('Gestão'))).toContain('Ninguém tem este perfil.');
   });
 
   it('says so when nobody is found', async () => {
@@ -105,14 +155,14 @@ describe('Roles', () => {
     await open();
     const maria = person({ id: 'u5', name: 'Maria Cinco' });
     await search('maria', [maria]);
-    buttonNamed(page, 'Conceder o perfil Gestão a Maria Cinco').click();
+    buttonNamed(page, 'Conceder Gestão a Maria Cinco').click();
     await settle(harness.fixture);
     expect(textOf(dialog()!)).toMatch(/Maria Cinco.*Painel da Gestão/);
     buttonNamed(dialog()!, 'Cancelar').click();
     await settle(harness.fixture);
     TestBed.inject(HttpTestingController).verify();
 
-    buttonNamed(page, 'Conceder o perfil Gestão a Maria Cinco').click();
+    buttonNamed(page, 'Conceder Gestão a Maria Cinco').click();
     await settle(harness.fixture);
     buttonNamed(dialog()!, 'Confirmar').click();
     const request = await nextRequest('POST', '/roles/management');
@@ -122,6 +172,8 @@ describe('Roles', () => {
     expect(dialog()).toBeNull();
     expect(textOf(section('Gestão'))).toContain('Maria Cinco');
     expect(TestBed.inject(Announcer).message()).toContain('Maria Cinco');
+    // The button is gone.
+    expect(document.activeElement).toBe(section('Incluir pessoas').querySelector('h2'));
   });
 
   it('removes a member after the confirmation', async () => {
@@ -135,6 +187,7 @@ describe('Roles', () => {
     });
     await answerMembers([ME, LAB_TWO], []);
     expect(textOf(section('Gestão'))).not.toContain('Gil Gestor');
+    expect(document.activeElement).toBe(section('Gestão').querySelector('h2'));
   });
 
   it('shows why the last active member cannot leave (FR-005)', async () => {

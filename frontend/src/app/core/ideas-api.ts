@@ -142,7 +142,7 @@ export function errorMessage(error: unknown): string {
       return 'O arquivo é grande demais.';
     }
     if (error.status === 0) {
-      return 'Não foi possível falar com o catálogo. Confira sua conexão e tente de novo.';
+      return 'Não foi possível falar com o Castanha. Confira sua conexão e tente de novo.';
     }
   }
   return 'Algo deu errado do nosso lado. Tente de novo em instantes.';

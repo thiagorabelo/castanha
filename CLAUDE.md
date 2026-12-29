@@ -29,10 +29,16 @@ sobre qualquer outra prática. Os pontos que mais afetam o código:
 - Dependência, serviço ou camada nova precisa de justificativa no plano; decisões de arquitetura
   viram ADR em [docs/adr/](docs/adr/). Mantenha o README atualizado.
 
-Funcionalidades seguem o Spec Kit (skills `speckit-*`): spec → plan → tasks → implement. A
-funcionalidade atual está em [specs/001-catalogo-ideias-mvp/](specs/001-catalogo-ideias-mvp/)
-(`spec.md` com os FR-xxx/SC-xxx citados no código, `data-model.md`, `research.md` com as decisões
-Rxx, `contracts/` e `tasks.md` com os Txxx citados nos commits).
+Funcionalidades seguem o Spec Kit (skills `speckit-*`): spec → plan → tasks → implement. Cada pasta de
+`specs/` tem `spec.md` (FR-xxx e SC-xxx, citados no código), `research.md` (decisões Rxx),
+`data-model.md`, `contracts/` e `tasks.md` (Txxx, citados nos commits):
+
+- [specs/001-catalogo-ideias-mvp/](specs/001-catalogo-ideias-mvp/): o sistema e a API. Numeração a
+  partir de FR-001, SC-001, R1 e T001.
+- [specs/002-redesign-interface/](specs/002-redesign-interface/): a interface, a funcionalidade atual.
+  Numeração a partir de FR-201, SC-201, R201 e T301; as D-xx são as diferenças decididas em relação ao
+  modelo visual (`diferencas.md`). Resultados em
+  [docs/validacao-redesign.md](docs/validacao-redesign.md).
 
 ## Comandos
 
@@ -102,8 +108,29 @@ falso) e factories em `tests/factories.py`.
   `test_route_coverage.py` falha se alguma rota do OpenAPI não for exercitada pela suíte; por isso
   ela só vale rodando a pasta inteira. **Rota nova precisa de teste de anonimato.**
 
-**Frontend** (`frontend/src/app/`): Angular 21 standalone + Tailwind. `core/` tem os clientes da
-API (`*-api.ts`, tipos em `api.types.ts`), sessão, guards e interceptor HTTP; `shared/` tem
-componentes reutilizáveis; `features/<tela>/` tem uma pasta por tela, com rotas em
-`app.routes.ts`. A interface segue o eMAG; `frontend/e2e/` tem as jornadas e a verificação axe
-(`@a11y`).
+**Frontend** (`frontend/src/app/`): Angular 21 standalone + Tailwind, sem biblioteca de componentes
+(ADR 0010). `core/` tem os clientes da API (`*-api.ts`, tipos em `api.types.ts`), sessão, guards e
+interceptor HTTP; `shared/` tem componentes reutilizáveis; `features/<tela>/` tem uma pasta por tela,
+com rotas em `app.routes.ts`. A interface segue o eMAG e o
+[contrato da interface](specs/002-redesign-interface/contracts/ui.md).
+
+- **Tema**: cores, letra, cantos e pontos de quebra são variáveis em
+  [frontend/src/styles.css](frontend/src/styles.css), com as classes comuns (`.button`, `.field`,
+  `.badge`, `.notice`). **Cor só por variável** (`bg-brand`, `text-ink-soft`): nunca em hexadecimal nem
+  da paleta do Tailwind (`blue-800`). Letra e imagem são servidas pela aplicação; nenhuma tela faz
+  pedido a outro endereço.
+- **Topo**: toda tela, menos o Início, começa com `app-page-band` (faixa de título: caminho, o único
+  `<h1>` e a ação principal). O item marcado no menu vem de `core/navigation.ts`: a rota informa a seção
+  em `data`, e a página da ideia a define depois de carregar.
+- **`shared/`**: `page-band`, `modal` (base de `confirm-dialog` e da janela de anexo), `idea-card`,
+  `status-badge`, `score-badge`, `stars` (só leitura), `star-rating` (voto), `meter`, `progress-steps`.
+  Reutilize-os antes de criar outro.
+- **Ordem**: a do HTML é a de leitura e a do foco. Não use `order-*`, `*-reverse` nem `tabindex`
+  positivo. O autor só é escrito a partir do campo `author` da API, também em texto para leitor de tela.
+
+**Testes E2E** (`frontend/e2e/`): as jornadas chamam `expectNoA11yViolations`, de `a11y.ts`, em cada
+tela: axe em 1280 e 320 px, sem rolagem lateral em 320, 640, 768 e 1280 px e área de toque de 44 px.
+`layout.spec.ts` confere letra, contraste do tema, topo igual e pedidos externos;
+`keyboard-mobile.spec.ts` percorre as telas só com o teclado em 320 px. **Tela nova entra em
+`a11y.spec.ts`.** `us5-curation.spec.ts` e `us6-dashboard.spec.ts` alteram o perfil do mesmo `gestor1`:
+se um deles falhar por permissão, repita-o sozinho antes de procurar um defeito.

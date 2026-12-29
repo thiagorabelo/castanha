@@ -82,9 +82,9 @@ test('Management reads the dashboard and prioritizes, anonymously @a11y', async 
   await expect(manager.getByRole('heading', { name: 'Ideias por status' })).toBeVisible();
   const ranking = manager.getByRole('region', { name: 'Ranking das ideias' });
   await expect(ranking).toContainText('Avaliação gerada automaticamente por IA');
-  const row = ranking.locator('tbody tr', { hasText: title });
+  const row = ranking.getByRole('listitem').filter({ hasText: title });
   await expect(row).toContainText('5,0');
-  await expect(row).toContainText('sem avaliação da IA');
+  await expect(row).toContainText('Sem avaliação da IA');
 
   // 2. The author is not shown to Management while the idea is in review.
   await expect(row).toContainText('não revelado');

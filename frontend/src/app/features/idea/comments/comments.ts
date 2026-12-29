@@ -59,8 +59,9 @@ export function layout(roots: IdeaComment[]): Row[] {
 @Component({
   selector: 'app-comments',
   imports: [ConfirmDialog, NgTemplateOutlet],
+  host: { class: 'block' },
   template: `
-    <h2>Discussão</h2>
+    <h2 class="mt-0">Discussão</h2>
 
     @if (!idea().discussion_open) {
       <p role="status" class="notice">
@@ -75,7 +76,7 @@ export function layout(roots: IdeaComment[]): Row[] {
 
     @if (loaded(); as tree) {
       @if (tree.length) {
-        <ul class="list-none space-y-4 p-0">
+        <ul role="list" class="list-none space-y-0 pl-0">
           @for (row of rows(); track row.comment.id) {
             <ng-container *ngTemplateOutlet="node; context: { $implicit: row }" />
           }
@@ -132,82 +133,87 @@ export function layout(roots: IdeaComment[]): Row[] {
     </ng-template>
 
     <ng-template #node let-row>
-      <li [attr.data-comment]="row.comment.id">
+      <li class="border-t border-track py-4 wrap-anywhere" [attr.data-comment]="row.comment.id">
         @if (row.comment.hidden) {
           <p class="notice">Comentário ocultado pela moderação.</p>
         }
         @if (row.comment.text !== null) {
           <p class="my-0 font-bold">
             {{ row.comment.author?.name }}
-            <time class="font-normal text-gray-700" [attr.datetime]="row.comment.created_at">
+            <time
+              class="text-sm font-normal text-ink-soft"
+              [attr.datetime]="row.comment.created_at"
+            >
               · {{ date(row.comment.created_at) }}
             </time>
           </p>
           @if (row.replyTo) {
-            <p class="my-0 text-gray-700">em resposta a {{ row.replyTo }}</p>
+            <p class="my-0 text-sm text-ink-soft">em resposta a {{ row.replyTo }}</p>
           }
-          <p class="break-words whitespace-pre-wrap">{{ row.comment.text }}</p>
+          <p class="my-1 whitespace-pre-wrap">{{ row.comment.text }}</p>
         } @else if (row.replyTo) {
-          <p class="my-0 text-gray-700">em resposta a {{ row.replyTo }}</p>
+          <p class="my-0 text-sm text-ink-soft">em resposta a {{ row.replyTo }}</p>
         }
 
-        @if (isLab()) {
-          <p>
-            <button
-              type="button"
-              class="link"
-              [attr.data-moderate]="row.comment.id"
-              (click)="moderate(row.comment)"
-            >
-              {{ row.comment.hidden ? 'Restaurar comentário' : 'Ocultar comentário'
-              }}<span class="sr-only"> de {{ nameOf(row.comment) }}</span>
-            </button>
-          </p>
-        }
-
-        @if (canComment()) {
-          @if (replyingTo() === row.comment.id) {
-            <form class="space-y-2" novalidate (submit)="send($event, row.comment.id)">
-              <label [for]="'resposta-' + row.comment.id" class="font-bold">
-                Sua resposta a {{ nameOf(row.comment) }}
-              </label>
-              @if (reminder()) {
-                <ng-container
-                  *ngTemplateOutlet="remind; context: { id: 'lembrete-autoria-' + row.comment.id }"
-                />
-              }
-              <textarea
-                [id]="'resposta-' + row.comment.id"
-                class="field"
-                rows="3"
-                [maxLength]="max"
-                [attr.aria-describedby]="reminder() ? 'lembrete-autoria-' + row.comment.id : null"
-                [value]="text()"
-                (input)="text.set($any($event.target).value)"
-              ></textarea>
-              @if (errorAt() === row.comment.id) {
-                <p role="alert" class="error">{{ error() }}</p>
-              }
-              <p class="flex flex-wrap gap-3">
-                <button type="submit" class="button" [attr.aria-disabled]="busy()">
-                  Enviar resposta
-                </button>
-                <button type="button" class="button-secondary" (click)="cancelReply()">
-                  Cancelar
-                </button>
-              </p>
-            </form>
-          } @else {
-            <p>
+        @if ((canComment() && replyingTo() !== row.comment.id) || isLab()) {
+          <p class="my-1 flex flex-wrap gap-x-5 gap-y-1">
+            @if (canComment() && replyingTo() !== row.comment.id) {
               <button type="button" class="link" (click)="reply(row.comment)">
                 Responder<span class="sr-only"> a {{ nameOf(row.comment) }}</span>
               </button>
+            }
+            @if (isLab()) {
+              <button
+                type="button"
+                class="link"
+                [attr.data-moderate]="row.comment.id"
+                (click)="moderate(row.comment)"
+              >
+                {{ row.comment.hidden ? 'Restaurar comentário' : 'Ocultar comentário'
+                }}<span class="sr-only"> de {{ nameOf(row.comment) }}</span>
+              </button>
+            }
+          </p>
+        }
+
+        @if (canComment() && replyingTo() === row.comment.id) {
+          <form class="space-y-2" novalidate (submit)="send($event, row.comment.id)">
+            <label [for]="'resposta-' + row.comment.id" class="font-bold">
+              Sua resposta a {{ nameOf(row.comment) }}
+            </label>
+            @if (reminder()) {
+              <ng-container
+                *ngTemplateOutlet="remind; context: { id: 'lembrete-autoria-' + row.comment.id }"
+              />
+            }
+            <textarea
+              [id]="'resposta-' + row.comment.id"
+              class="field"
+              rows="3"
+              [maxLength]="max"
+              [attr.aria-describedby]="reminder() ? 'lembrete-autoria-' + row.comment.id : null"
+              [value]="text()"
+              (input)="text.set($any($event.target).value)"
+            ></textarea>
+            @if (errorAt() === row.comment.id) {
+              <p role="alert" class="error">{{ error() }}</p>
+            }
+            <p class="flex flex-wrap gap-3">
+              <button type="submit" class="button" [attr.aria-disabled]="busy()">
+                Enviar resposta
+              </button>
+              <button type="button" class="button-secondary" (click)="cancelReply()">
+                Cancelar
+              </button>
             </p>
-          }
+          </form>
         }
 
         @if (row.children.length) {
-          <ul class="list-none space-y-4 border-l-2 border-gray-300 pl-4">
+          <ul
+            role="list"
+            class="mt-2 mb-0 list-none space-y-0 border-l-3 border-track pl-4.5 [&>li:first-child]:border-t-0 [&>li:first-child]:pt-1"
+          >
             @for (child of row.children; track child.comment.id) {
               <ng-container *ngTemplateOutlet="node; context: { $implicit: child }" />
             }

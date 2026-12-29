@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { expectNoA11yViolations } from './a11y';
-import { api, signIn, type Username } from './support/session';
+import { api, attachImage, signIn, type Username } from './support/session';
 
 // T147 (FR-093, SC-010): axe on every screen of the catalog, including its errors, empty states and
 // dialogs, and on the emergency panel. The journeys in us*.spec.ts check the same screens along
@@ -86,9 +86,20 @@ test.describe('every screen passes axe @a11y', () => {
     });
     await check(page, 'Os metadados do vídeo são mantidos');
 
-    // A file refused by the server (HTML disguised as PNG).
+    // "Cancelar" asks, because of the video (spec 002, D-59).
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    const discarding = page.getByRole('dialog', { name: 'Descartar o que não foi salvo?' });
+    await expect(discarding).toBeVisible();
+    await expectNoA11yViolations(page);
+    await discarding.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(discarding).toHaveCount(0);
+
+    // A draft with an attachment already sent; then a file refused by the server (HTML disguised
+    // as PNG).
+    await attachImage(page, draft, 'planta.png');
     await page.goto(`/ideias/${draft}/editar`);
     await expect(page.getByLabel('Título')).toHaveValue(`Rascunho ${tag}`);
+    await check(page, 'Anexos já enviados');
     await page.getByRole('checkbox', { name: /Pedir avaliação da IA/ }).uncheck();
     await page.locator('input[type=file]').setInputFiles({
       name: 'teste.png',
@@ -107,6 +118,19 @@ test.describe('every screen passes axe @a11y', () => {
     await check(page, 'Esta ideia ainda não foi avaliada pela IA.');
     await page.getByRole('button', { name: 'Enviar para a IA' }).click();
     await check(page, 'Avaliação pedida.');
+
+    // The two confirmations of the draft (spec 002, D-38).
+    for (const [action, title] of [
+      ['Publicar', 'Publicar a ideia?'],
+      ['Excluir rascunho', 'Excluir o rascunho?'],
+    ]) {
+      await page.getByRole('button', { name: action }).click();
+      const dialog = page.getByRole('dialog', { name: title });
+      await expect(dialog).toBeVisible();
+      await expectNoA11yViolations(page);
+      await dialog.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(dialog).toHaveCount(0);
+    }
 
     // The author's published idea: no vote, with the reason.
     await page.goto(`/ideias/${published}`);
@@ -205,10 +229,10 @@ test.describe('every screen passes axe @a11y', () => {
     await expectNoA11yViolations(lab);
 
     await lab.goto('/perfis');
-    await check(lab, 'já entraram no catálogo ao menos uma vez');
+    await check(lab, 'já entraram no Castanha ao menos uma vez');
     await lab.getByLabel('Buscar servidor por nome ou login').fill('servidor2');
     await lab.getByRole('button', { name: 'Buscar' }).click();
-    await lab.getByRole('button', { name: 'Conceder o perfil Gestão a Servidor Dois' }).click();
+    await lab.getByRole('button', { name: 'Conceder Gestão a Servidor Dois' }).click();
     await expect(lab.getByRole('dialog', { name: 'Conceder o perfil Gestão?' })).toBeVisible();
     await expectNoA11yViolations(lab);
     await lab.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();

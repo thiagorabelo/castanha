@@ -23,6 +23,9 @@ import { IdeaEditor } from './idea-editor';
 @Component({ template: 'página da ideia' })
 class IdeaPageStub {}
 
+@Component({ selector: 'app-my-ideas-stub', template: 'minhas ideias' })
+class MyIdeasStub {}
+
 const PDF = fileOf('a.pdf', 'application/pdf');
 const CANCELLED = /pedido de avaliação da IA foi cancelado/;
 
@@ -39,6 +42,7 @@ describe('IdeaEditor', () => {
             { path: 'ideias/nova', component: IdeaEditor },
             { path: 'ideias/:id/editar', component: IdeaEditor },
             { path: 'ideias/:id', component: IdeaPageStub },
+            { path: 'minhas-ideias', component: MyIdeasStub },
           ],
           withComponentInputBinding(),
         ),
@@ -246,5 +250,262 @@ describe('IdeaEditor', () => {
       (await nextRequest('POST', '/ideas/i1/ai-evaluation')).flush(evaluation());
     }
     expect(CANCELLED.test((await atIdeaPage()).join(' '))).toBe(told);
+  });
+
+  /** What the screen reader says about a field besides its name. */
+  function descriptionOf(field: Element) {
+    const ids = field.getAttribute('aria-describedby')!.split(' ');
+    return ids.map((id) => textOf(page.querySelector(`#${id}`)!)).join(' ');
+  }
+
+  describe('the notices and the fields', () => {
+    it('keeps the three notices in sight, before the form (D-41, D-60)', async () => {
+      await open('/ideias/nova');
+      const aside = page.querySelector('aside')!;
+      expect(textOf(aside.querySelector('h2')!)).toBe('Antes de escrever');
+      expect([...aside.querySelectorAll('h3')].map(textOf)).toEqual([
+        'Não inclua dados pessoais',
+        'Quem vê que a ideia é sua',
+        'Salvar não publica',
+      ]);
+      expect(textOf(aside)).toContain(
+        'A ideia fica em rascunho, e só você a vê. Você publica quando quiser.',
+      );
+      expect(aside.querySelector('button, a, details, [hidden]')).toBeNull();
+      const follows = aside.compareDocumentPosition(page.querySelector('form')!);
+      expect(follows & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('says that the AI is optional, with the box checked (D-39, D-61)', async () => {
+      await open('/ideias/nova');
+      expect(aiBox().checked).toBe(true);
+      expect(descriptionOf(aiBox())).toMatch(
+        /^É opcional e serve só de orientação\. O título, a descrição/,
+      );
+    });
+
+    it('leaves the limit of the description to the counter (D-42)', async () => {
+      await open('/ideias/nova');
+      expect(textOf(page.querySelector('#descricao-dica')!)).toBe(
+        'Conte o problema e a sua proposta.',
+      );
+    });
+
+    it('counts the characters without the screen reader speaking (D-58)', async () => {
+      await open('/ideias/nova');
+      const counters = () => ['#titulo-contador', '#descricao-contador'].map(textIn);
+      const textIn = (selector: string) => textOf(page.querySelector(selector)!);
+      expect(counters()).toEqual(['0 de 150 caracteres', '0 de 10.000 caracteres']);
+      type('#titulo', 'Painel');
+      type('#descricao', 'a'.repeat(1234));
+      await stable();
+      expect(counters()).toEqual(['6 de 150 caracteres', '1.234 de 10.000 caracteres']);
+      for (const id of ['titulo-contador', 'descricao-contador']) {
+        expect(page.querySelector(`#${id}`)!.closest('[aria-live], [role=status]')).toBeNull();
+        expect(page.querySelector(`[aria-describedby~="${id}"]`)).toBeNull();
+      }
+    });
+
+    it('tells the limits in the description of the fields (D-94)', async () => {
+      await open('/ideias/nova');
+      for (const [selector, limit] of [
+        ['#titulo', 'Até 150 caracteres.'],
+        ['#descricao', 'Até 10.000 caracteres.'],
+      ]) {
+        const field = page.querySelector(selector)!;
+        expect(descriptionOf(field)).toContain(limit);
+        const hidden = [...page.querySelectorAll('.sr-only')].map((item) =>
+          textOf(item as HTMLElement),
+        );
+        expect(hidden).toContain(limit);
+      }
+    });
+
+    it('counts the text of a draft', async () => {
+      await openDraft();
+      expect(textOf(page)).toContain('15 de 150 caracteres');
+    });
+  });
+
+  describe('attachments already sent', () => {
+    const WARNING = 'Excluir apaga o anexo na hora, mesmo que você não salve o rascunho.';
+
+    it('warns that "Excluir" acts at once (D-44, D-91)', async () => {
+      await openDraft({ attachments: [attachment()] });
+      expect(textOf(page)).toContain('Anexos já enviados');
+      expect(textOf(page)).toContain(WARNING);
+      expect(descriptionOf(buttonNamed(page, 'Excluir proposta.pdf'))).toBe(WARNING);
+    });
+
+    it('says nothing without attachments', async () => {
+      await openDraft();
+      expect(textOf(page)).not.toContain('Anexos já enviados');
+      expect(textOf(page)).not.toContain(WARNING);
+    });
+  });
+
+  it('tells each step while saving (D-83)', async () => {
+    await open('/ideias/nova');
+    fillIn();
+    choose(page, PDF);
+    await save();
+    const step = () => textOf(page.querySelector('form [role=status]')!);
+    const create = await nextRequest('POST', '/ideas');
+    await stable();
+    expect(step()).toBe('Salvando o rascunho…');
+    expect(buttonNamed(page, 'Salvar rascunho').getAttribute('aria-disabled')).toBe('true');
+    create.flush(ideaDetail());
+    const attach = await nextRequest('POST', '/ideas/i1/attachments');
+    await stable();
+    expect(step()).toBe('Enviando a.pdf…');
+    attach.flush({ ...attachment(), warnings: [], evaluation_cancelled: false });
+    const ask = await nextRequest('POST', '/ideas/i1/ai-evaluation');
+    await stable();
+    expect(step()).toBe('Pedindo a avaliação da IA…');
+    ask.flush(evaluation());
+    await atIdeaPage();
+  });
+
+  it('leads from an idea already published to its page (D-83)', async () => {
+    await openDraft({ status: 'IN_REVIEW', editable: false });
+    expect(textOf(page)).toContain('Esta ideia já foi publicada e não pode mais ser alterada.');
+    const link = [...page.querySelectorAll('a')].find((item) => textOf(item) === 'Ver a ideia')!;
+    expect(link.getAttribute('href')).toBe('/ideias/i1');
+    expect(page.querySelector('aside')).toBeNull();
+  });
+
+  describe('"Cancelar" (D-59, D-89)', () => {
+    const dialog = () => page.querySelector<HTMLElement>('[role=dialog]');
+
+    async function cancel() {
+      await stable();
+      const button = buttonNamed(page, 'Cancelar');
+      button.focus();
+      button.click();
+      await stable();
+    }
+
+    async function leaves() {
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/minhas-ideias'));
+      TestBed.inject(HttpTestingController).verify(); // nothing is sent
+    }
+
+    function asks() {
+      expect(TestBed.inject(Router).url).not.toBe('/minhas-ideias');
+      expect(dialog()).not.toBeNull();
+    }
+
+    it('leaves at once when nothing was written', async () => {
+      await open('/ideias/nova');
+      await cancel();
+      await leaves();
+    });
+
+    it('leaves at once when the draft was not changed', async () => {
+      await openDraft({ attachments: [attachment()] });
+      await cancel();
+      await leaves();
+    });
+
+    it('leaves at once when the text was put back as it was saved', async () => {
+      await openDraft();
+      type('#titulo', 'Outro');
+      type('#titulo', 'Painel de filas');
+      await cancel();
+      await leaves();
+    });
+
+    it('does not count the box of the AI', async () => {
+      await open('/ideias/nova');
+      aiBox().click();
+      await cancel();
+      await leaves();
+    });
+
+    it('asks before losing something, with the texts of its own', async () => {
+      await open('/ideias/nova');
+      type('#titulo', 'Painel');
+      await cancel();
+      asks();
+      expect(textOf(dialog()!.querySelector('h2')!)).toBe('Descartar o que não foi salvo?');
+      expect(textOf(dialog()!)).toContain(
+        'O que você escreveu ou anexou e ainda não salvou será perdido.',
+      );
+      expect([...dialog()!.querySelectorAll('button')].map(textOf)).toEqual([
+        'Descartar',
+        'Continuar editando',
+      ]);
+      expect(dialog()!.closest('form')).toBeNull(); // the dialog has a form of its own
+    });
+
+    it.each([
+      ['the title', () => type('#titulo', 'Outro título')],
+      ['the description', () => type('#descricao', 'Outro texto.')],
+      ['a text that was erased', () => type('#descricao', '')],
+      ['a file to be sent', () => choose(page, PDF)],
+    ])('asks because of %s of a draft', async (_name, change) => {
+      await openDraft();
+      change();
+      await cancel();
+      asks();
+    });
+
+    it('"Continuar editando" keeps the text and the files', async () => {
+      await open('/ideias/nova');
+      fillIn();
+      choose(page, PDF);
+      await cancel();
+      buttonNamed(dialog()!, 'Continuar editando').click();
+      await stable();
+      expect(dialog()).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/ideias/nova');
+      expect(page.querySelector<HTMLInputElement>('#titulo')!.value).toBe('Painel de filas');
+      expect(page.querySelector<HTMLTextAreaElement>('#descricao')!.value).toBe('Mostra a espera.');
+      expect(textOf(page)).toContain('a.pdf');
+    });
+
+    it('"Descartar" leads to "Minhas ideias"', async () => {
+      await open('/ideias/nova');
+      fillIn();
+      await cancel();
+      buttonNamed(dialog()!, 'Descartar').click();
+      await leaves();
+    });
+
+    it('counts only the file when the text was saved and the file refused', async () => {
+      await open('/ideias/nova');
+      type('#titulo', ' Painel de filas '); // saved without the spaces around it
+      type('#descricao', 'Mostra a espera.');
+      choose(page, PDF);
+      await save();
+      (await nextRequest('POST', '/ideas')).flush(ideaDetail());
+      (await nextRequest('POST', '/ideas/i1/attachments')).flush(
+        { code: 'metadata_not_removable', message: 'O PDF tem senha.' },
+        { status: 422, statusText: '' },
+      );
+      await vi.waitFor(() => expect(page.querySelector('[role=alert]')).not.toBeNull());
+      await cancel();
+      asks();
+      buttonNamed(dialog()!, 'Continuar editando').click();
+      await stable();
+
+      buttonNamed(page, 'Retirar a.pdf').click();
+      await cancel();
+      await leaves();
+    });
+
+    it('does nothing while saving', async () => {
+      await open('/ideias/nova');
+      fillIn();
+      await save();
+      const create = await nextRequest('POST', '/ideas');
+      await cancel();
+      expect(buttonNamed(page, 'Cancelar').getAttribute('aria-disabled')).toBe('true');
+      expect(dialog()).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/ideias/nova');
+      create.flush(ideaDetail());
+      (await nextRequest('POST', '/ideas/i1/ai-evaluation')).flush(evaluation());
+      await atIdeaPage();
+    });
   });
 });

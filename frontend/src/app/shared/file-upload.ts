@@ -13,50 +13,60 @@ function isVideo(file: File): boolean {
 /** Chooses files to be sent later. The limits are shown beforehand and checked here (FR-013). */
 @Component({
   selector: 'app-file-upload',
+  host: { class: 'block' },
   template: `
-    <label for="arquivos" class="font-bold">Anexos (opcional)</label>
-    <p id="arquivos-limites" class="!my-1">
-      PDF, imagem (JPEG, PNG ou WebP) ou vídeo (MP4, WebM ou MOV).
-      @if (config(); as config) {
-        Cada ideia pode ter até {{ config.max_attachments }} anexos, com até
-        {{ size(config.max_image_pdf_bytes) }} por PDF ou imagem e até
-        {{ size(config.max_video_bytes) }} por vídeo.
-      }
-    </p>
-    <input
-      #field
-      id="arquivos"
-      type="file"
-      multiple
-      class="field"
-      [accept]="extensions"
-      [attr.aria-describedby]="describedBy() + ' arquivos-limites'"
-      (change)="add(field)"
-    />
+    <label for="arquivos" class="mb-1.5 block text-lg font-bold"
+      >Anexos <span class="font-normal">(opcional)</span></label
+    >
+    <!-- The dashes are only a drawing: the field is the only thing to use here. -->
+    <div class="rounded-card border-2 border-dashed border-line px-5 py-4.5 max-md:px-4">
+      <!-- The text of the browser is hidden: the list below says which files were chosen. -->
+      <input
+        #field
+        id="arquivos"
+        type="file"
+        multiple
+        class="block min-h-11 w-full cursor-pointer rounded-full text-transparent file:min-h-11 file:cursor-pointer file:rounded-full file:border-2 file:border-solid file:border-brand file:bg-white file:px-5 file:py-2 file:font-bold file:text-brand hover:file:bg-surface-hover"
+        [accept]="extensions"
+        [attr.aria-describedby]="describedBy() + ' arquivos-limites'"
+        (change)="add(field)"
+      />
+      <p id="arquivos-limites" class="mt-3 mb-0 text-[0.9375rem] text-ink-soft">
+        PDF, imagem (JPEG, PNG ou WebP) ou vídeo (MP4, WebM ou MOV).
+        @if (config(); as config) {
+          Até {{ config.max_attachments }} anexos, com até
+          {{ size(config.max_image_pdf_bytes) }} por PDF ou imagem e até
+          {{ size(config.max_video_bytes) }} por vídeo.
+        }
+      </p>
+    </div>
     @if (refusals().length) {
-      <div role="alert" class="error">
+      <div role="alert" class="error wrap-anywhere">
         @for (refusal of refusals(); track $index) {
           <p>{{ refusal }}</p>
         }
       </div>
     }
-    @if (hasVideo()) {
-      <p role="status" class="border-l-4 border-amber-600 bg-amber-50 px-4 py-2">
-        Os metadados do vídeo são mantidos e podem identificar você, como o local da gravação e o
-        nome do aparelho. Confira o arquivo antes de salvar.
-      </p>
-    }
     @if (files().length) {
-      <ul aria-label="Arquivos a enviar">
+      <ul role="list" aria-label="Arquivos a enviar" class="mb-0 list-none space-y-0 pl-0">
         @for (file of files(); track file) {
-          <li>
-            {{ file.name }} ({{ size(file.size) }})
-            <button type="button" class="link" (click)="remove(file)">
+          <li class="flex items-center justify-between gap-4 border-b border-track py-1">
+            <span class="min-w-0 wrap-anywhere"
+              >{{ file.name }}
+              <span class="text-sm text-ink-soft">{{ size(file.size) }}</span></span
+            >
+            <button type="button" class="link min-h-11 shrink-0" (click)="remove(file)">
               Retirar<span class="sr-only"> {{ file.name }}</span>
             </button>
           </li>
         }
       </ul>
+    }
+    @if (hasVideo()) {
+      <p role="status" class="notice">
+        Os metadados do vídeo são mantidos e podem identificar você, como o local da gravação e o
+        nome do aparelho. Confira o arquivo antes de salvar.
+      </p>
     }
   `,
 })

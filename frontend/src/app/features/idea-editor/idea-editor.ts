@@ -3,21 +3,32 @@ import { Component, ElementRef, OnInit, computed, inject, input, signal } from '
 import { Router, RouterLink } from '@angular/router';
 
 import { Attachment, AttachmentCreated, IdeaDetail } from '../../core/api.types';
-import { formatSize } from '../../core/format';
+import { formatNumber, formatSize } from '../../core/format';
 import { IdeasApi, errorMessage, isNotFound } from '../../core/ideas-api';
 import { EVALUATION_CANCELLED, Notices } from '../../core/notices';
 import { AiProviderNotice } from '../../shared/ai-provider-notice';
+import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
 import { FileUpload } from '../../shared/file-upload';
+import { Crumb, PageBand } from '../../shared/page-band/page-band';
 import { PrivacyNotice } from '../../shared/privacy-notice';
+
+const TITLE_MAX_LENGTH = 150;
+const DESCRIPTION_MAX_LENGTH = 10_000;
+
+interface IdeaText {
+  title: string;
+  description: string;
+}
 
 /**
  * Registers and edits a draft (FR-010, FR-015). Saving goes through three steps, in this order:
  * text, files and, if wanted, the request to the AI, which then already considers the files. What
- * was saved stays saved when a later step fails.
+ * was saved stays saved when a later step fails. "Cancelar" asks only when there is something to
+ * lose (D-59).
  */
 @Component({
   selector: 'app-idea-editor',
-  imports: [AiProviderNotice, FileUpload, PrivacyNotice, RouterLink],
+  imports: [AiProviderNotice, ConfirmDialog, FileUpload, PageBand, PrivacyNotice, RouterLink],
   templateUrl: './idea-editor.html',
 })
 export class IdeaEditor implements OnInit {
@@ -30,12 +41,29 @@ export class IdeaEditor implements OnInit {
   /** From the address; absent when registering. */
   readonly id = input<string>();
 
+  protected readonly heading = computed(() => (this.id() ? 'Editar rascunho' : 'Cadastrar ideia'));
+  protected readonly path: Crumb[] = [{ label: 'Minhas ideias', url: '/minhas-ideias' }];
+
   protected readonly idea = signal<IdeaDetail | null>(null);
   protected readonly attachments = signal<Attachment[]>([]);
   protected readonly title = signal('');
   protected readonly description = signal('');
   protected readonly files = signal<File[]>([]);
   protected readonly askAi = signal(true);
+  protected readonly titleMax = TITLE_MAX_LENGTH;
+  protected readonly descriptionMax = DESCRIPTION_MAX_LENGTH;
+
+  /** The text as the server has it; empty while there is no draft. */
+  private readonly saved = signal<IdeaText>({ title: '', description: '' });
+  /** The box of the AI does not count: it is not something written. */
+  private readonly unsaved = computed(
+    () =>
+      this.title().trim() !== this.saved().title.trim() ||
+      this.description().trim() !== this.saved().description.trim() ||
+      this.files().length > 0,
+  );
+  /** Whether "Cancelar" is asking. */
+  protected readonly discarding = signal(false);
 
   protected readonly loadError = signal('');
   protected readonly invalid = signal(false);
@@ -48,6 +76,7 @@ export class IdeaEditor implements OnInit {
   protected readonly error = signal('');
   protected readonly notices = signal<string[]>([]);
   protected readonly size = formatSize;
+  protected readonly number = formatNumber;
   private evaluationCancelled = false;
 
   async ngOnInit(): Promise<void> {
@@ -59,6 +88,7 @@ export class IdeaEditor implements OnInit {
       const idea = await this.api.get(id);
       this.title.set(idea.title);
       this.description.set(idea.description);
+      this.saved.set({ title: idea.title, description: idea.description });
       this.attachments.set(idea.attachments);
       this.idea.set(idea);
     } catch (error) {
@@ -86,6 +116,21 @@ export class IdeaEditor implements OnInit {
     }
   }
 
+  protected cancel(): void {
+    if (this.step()) {
+      return;
+    }
+    if (this.unsaved()) {
+      this.discarding.set(true);
+    } else {
+      this.leave();
+    }
+  }
+
+  protected leave(): void {
+    void this.router.navigateByUrl('/minhas-ideias');
+  }
+
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     if (this.step()) {
@@ -107,11 +152,12 @@ export class IdeaEditor implements OnInit {
     }
   }
 
-  private async saveAll(text: { title: string; description: string }): Promise<void> {
+  private async saveAll(text: IdeaText): Promise<void> {
     this.step.set('Salvando o rascunho…');
     let id: string;
     try {
       id = await this.saveText(text);
+      this.saved.set(text);
     } catch (error) {
       this.error.set(`A ideia não foi salva. ${errorMessage(error)}`);
       return;
@@ -154,7 +200,7 @@ export class IdeaEditor implements OnInit {
     await this.router.navigate(['/ideias', id]);
   }
 
-  private async saveText(text: { title: string; description: string }): Promise<string> {
+  private async saveText(text: IdeaText): Promise<string> {
     const current = this.idea();
     if (current) {
       this.noteCancellation(await this.api.update(current.id, text));

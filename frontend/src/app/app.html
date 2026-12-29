@@ -1,52 +1,84 @@
 <a class="skip-link" href="#conteudo" (click)="skipToContent($event)">Pular para o conteúdo</a>
 
-<header class="bg-blue-900 text-white">
-  <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-    <p class="mr-auto text-lg font-bold">Castanha</p>
+<header class="bg-brand text-white">
+  <div class="wrap flex min-h-18 flex-wrap items-center gap-x-7 gap-y-1 py-2">
+    <a class="flex min-h-14 items-center gap-2.5 text-2xl font-extrabold" routerLink="/">
+      <img src="/images/castanha-v1.webp" alt="" width="26" height="40" class="h-10 w-auto" />
+      Castanha
+    </a>
     @if (session.me(); as me) {
-      <span>{{ me.name }}</span>
-      <a class="underline" routerLink="/sair">Sair</a>
+      <button
+        #menuButton
+        type="button"
+        class="ml-auto min-h-11 cursor-pointer rounded-full border-2 border-white px-5 font-bold md:hidden"
+        aria-controls="menu"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="toggleMenu()"
+      >
+        Menu
+      </button>
+      <!-- A single block: on the phone it opens below the button and pushes the content (R205). -->
+      <div
+        id="menu"
+        class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-7 gap-y-1 max-md:basis-full max-md:flex-col max-md:flex-nowrap max-md:items-stretch"
+        [class]="menuOpen() ? '' : 'max-md:hidden'"
+      >
+        <nav aria-label="Principal" class="mr-auto max-md:mr-0">
+          <ul class="flex flex-wrap gap-1 max-md:flex-col">
+            @for (item of menu(); track item.path) {
+              <li>
+                <a
+                  class="flex min-h-11 items-center rounded-full px-3.5 font-semibold decoration-2 underline-offset-6 aria-[current]:bg-brand-soft aria-[current]:underline"
+                  [routerLink]="item.path"
+                  [attr.aria-current]="currentOf(item.path)"
+                  (click)="closeMenu()"
+                  >{{ item.label }}</a
+                >
+              </li>
+            }
+          </ul>
+        </nav>
+        <div
+          class="flex min-w-0 items-center gap-x-5 max-md:justify-between max-md:border-t max-md:border-line max-md:px-3.5 max-md:pt-1"
+        >
+          <span class="min-w-0 wrap-anywhere">{{ me.name }}</span>
+          <a
+            class="flex min-h-11 min-w-11 shrink-0 items-center justify-center underline"
+            routerLink="/sair"
+            (click)="closeMenu()"
+            >Sair</a
+          >
+        </div>
+      </div>
     } @else {
-      <a class="underline" [href]="loginUrl">Entrar</a>
+      <a
+        class="ml-auto flex min-h-11 min-w-11 items-center justify-center underline"
+        [href]="loginUrl"
+        >Entrar</a
+      >
     }
   </div>
-  @if (menu().length) {
-    <nav aria-label="Principal" class="bg-blue-950">
-      <ul class="mx-auto flex max-w-5xl flex-wrap gap-x-6 px-4">
-        @for (item of menu(); track item.path) {
-          <li>
-            <a
-              class="block border-b-4 border-transparent py-2"
-              [routerLink]="item.path"
-              routerLinkActive="!border-white font-bold"
-              ariaCurrentWhenActive="page"
-              [routerLinkActiveOptions]="{ exact: item.path === '/ideias' }"
-              >{{ item.label }}</a
-            >
-          </li>
-        }
-      </ul>
-    </nav>
-  }
 </header>
 
 @if (session.expired()) {
   <app-session-expired />
 }
 
-<main #main id="conteudo" tabindex="-1" class="mx-auto w-full max-w-5xl grow px-4 py-8">
+<main #main id="conteudo" tabindex="-1" class="w-full grow">
   @if (session.unavailable()) {
-    <div role="alert" class="mb-6 border-l-4 border-red-700 bg-red-50 p-4">
-      <p>O catálogo está fora do ar no momento. Tente de novo em alguns minutos.</p>
+    <div role="alert" class="bg-warn">
+      <p class="wrap my-0 py-3.5">
+        O Castanha está fora do ar no momento. Tente de novo em alguns minutos.
+      </p>
     </div>
   }
   <router-outlet />
 </main>
 
-<footer class="border-t border-gray-300 bg-gray-100">
-  <p class="mx-auto max-w-5xl px-4 py-4">
+<footer class="bg-brand py-5 text-white">
+  <p class="wrap">
     Tribunal Regional Eleitoral do Piauí ·
-    <a routerLink="/privacidade">Privacidade</a>
+    <a class="underline" routerLink="/privacidade">Privacidade</a>
   </p>
 </footer>
 

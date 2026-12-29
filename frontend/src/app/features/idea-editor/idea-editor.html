@@ -1,110 +1,178 @@
-<h1>{{ id() ? 'Editar rascunho' : 'Cadastrar ideia' }}</h1>
-
-@if (loadError()) {
-  <p role="alert" class="error">{{ loadError() }}</p>
-} @else if (id() && !idea()) {
-  <p>Carregando…</p>
-} @else if (idea() && !idea()!.editable) {
-  <p>Esta ideia já foi publicada e não pode mais ser alterada.</p>
-  <p><a [routerLink]="['/ideias', idea()!.id]">Ver a ideia</a></p>
-} @else {
-  <form class="space-y-6" novalidate (submit)="save($event)">
-    <app-privacy-notice id="aviso-dados" />
-
-    <div>
-      <label for="titulo" class="font-bold">Título</label>
-      @if (titleMissing()) {
-        <p id="titulo-erro" class="error !my-1">Informe o título.</p>
-      }
-      <input
-        id="titulo"
-        type="text"
-        maxlength="150"
-        required
-        class="field"
-        [attr.aria-describedby]="(titleMissing() ? 'titulo-erro ' : '') + 'aviso-dados'"
-        [attr.aria-invalid]="titleMissing()"
-        [value]="title()"
-        (input)="title.set($any($event.target).value)"
-      />
-    </div>
-
-    <div>
-      <label for="descricao" class="font-bold">Descrição</label>
-      <p id="descricao-dica" class="!my-1">
-        Conte o problema e a sua proposta. Até 10.000 caracteres.
-      </p>
-      @if (descriptionMissing()) {
-        <p id="descricao-erro" class="error !my-1">Informe a descrição.</p>
-      }
-      <textarea
-        id="descricao"
-        rows="10"
-        maxlength="10000"
-        required
-        class="field"
-        [attr.aria-describedby]="
-          (descriptionMissing() ? 'descricao-erro ' : '') + 'descricao-dica aviso-dados aviso-autor'
-        "
-        [attr.aria-invalid]="descriptionMissing()"
-        [value]="description()"
-        (input)="description.set($any($event.target).value)"
-      ></textarea>
-      <p id="aviso-autor">
-        <strong>Quem vê que a ideia é sua:</strong> durante a votação, só o Laboratório de Inovação
-        e a TI, no painel de emergência. Seu nome é revelado a todos quando a votação termina.
-      </p>
-    </div>
-
-    <div>
-      @if (attachments().length) {
-        <h2 class="!mt-0">Anexos já enviados</h2>
-        <ul>
-          @for (attachment of attachments(); track attachment.id) {
-            <li>
-              {{ attachment.name }} ({{ size(attachment.size_bytes) }})
-              <button
-                type="button"
-                class="link"
-                [attr.aria-disabled]="!!step()"
-                (click)="detach(attachment)"
-              >
-                Excluir<span class="sr-only"> {{ attachment.name }}</span>
-              </button>
-            </li>
-          }
-        </ul>
-      }
-      <app-file-upload
-        [(files)]="files"
-        [existing]="attachments().length"
-        describedBy="aviso-dados"
-      />
-    </div>
-
-    <div>
-      <label class="flex items-start gap-2 font-bold">
-        <input
-          type="checkbox"
-          class="mt-1 size-5"
-          aria-describedby="aviso-ia"
-          [checked]="askAi()"
-          (change)="askAi.set($any($event.target).checked)"
-        />
-        Pedir avaliação da IA ao salvar
-      </label>
-      <app-ai-provider-notice id="aviso-ia" />
-    </div>
-
-    @for (notice of notices(); track $index) {
-      <p role="status" class="notice">{{ notice }}</p>
-    }
-    @if (error()) {
-      <p role="alert" class="error">{{ error() }}</p>
-    }
-    <p class="flex flex-wrap items-center gap-4">
-      <button type="submit" class="button" [attr.aria-disabled]="!!step()">Salvar rascunho</button>
-      <span role="status">{{ step() }}</span>
+<app-page-band [heading]="heading()" [path]="path" [current]="heading()" />
+<div class="wrap pb-14">
+  @if (loadError()) {
+    <p role="alert" class="error mt-6">{{ loadError() }}</p>
+  } @else if (id() && !idea()) {
+    <p class="mt-6">Carregando…</p>
+  } @else if (idea() && !idea()!.editable) {
+    <p class="mt-6">Esta ideia já foi publicada e não pode mais ser alterada.</p>
+    <p>
+      <a class="inline-flex min-h-11 items-center" [routerLink]="['/ideias', idea()!.id]"
+        >Ver a ideia</a
+      >
     </p>
-  </form>
-}
+  } @else {
+    <div class="md:grid md:grid-cols-[18.125rem_minmax(0,1fr)] md:gap-x-11">
+      <aside
+        aria-labelledby="antes-de-escrever"
+        class="-mt-14 self-start rounded-card bg-aside p-6 shadow-raised max-md:p-5"
+      >
+        <h2 id="antes-de-escrever" class="mt-0">Antes de escrever</h2>
+        <app-privacy-notice id="aviso-dados" />
+        <div id="aviso-autor">
+          <h3 class="mt-4 mb-1 font-bold">Quem vê que a ideia é sua</h3>
+          <p class="my-0 text-[0.9375rem]">
+            Durante a votação, só o Laboratório de Inovação e a TI, no painel de emergência. Seu
+            nome é revelado a todos quando a votação termina.
+          </p>
+        </div>
+        <h3 class="mt-4 mb-1 font-bold">Salvar não publica</h3>
+        <p class="my-0 text-[0.9375rem]">
+          A ideia fica em rascunho, e só você a vê. Você publica quando quiser.
+        </p>
+      </aside>
+
+      <form class="space-y-7 pt-6" novalidate (submit)="save($event)">
+        <!-- The counters are not live, so the screen reader hears the limit once, in the
+             description of the field, and not a number at each letter (D-58, D-94). -->
+        <div>
+          <label for="titulo" class="mb-1.5 block text-lg font-bold">Título</label>
+          <span id="titulo-limite" class="sr-only">Até {{ number(titleMax) }} caracteres.</span>
+          @if (titleMissing()) {
+            <p id="titulo-erro" class="error mt-0 mb-1.5">Informe o título.</p>
+          }
+          <input
+            id="titulo"
+            type="text"
+            required
+            class="field text-lg"
+            [attr.maxlength]="titleMax"
+            [attr.aria-describedby]="
+              (titleMissing() ? 'titulo-erro ' : '') + 'titulo-limite aviso-dados'
+            "
+            [attr.aria-invalid]="titleMissing()"
+            [value]="title()"
+            (input)="title.set($any($event.target).value)"
+          />
+          <p id="titulo-contador" class="mt-1 mb-0 text-sm text-ink-soft">
+            {{ number(title().length) }} de {{ number(titleMax) }} caracteres
+          </p>
+        </div>
+
+        <div>
+          <label for="descricao" class="mb-1.5 block text-lg font-bold">Descrição</label>
+          <p id="descricao-dica" class="mt-0 mb-2 text-[0.9375rem] text-ink-soft">
+            Conte o problema e a sua proposta.
+          </p>
+          <span id="descricao-limite" class="sr-only"
+            >Até {{ number(descriptionMax) }} caracteres.</span
+          >
+          @if (descriptionMissing()) {
+            <p id="descricao-erro" class="error mt-0 mb-1.5">Informe a descrição.</p>
+          }
+          <textarea
+            id="descricao"
+            rows="9"
+            required
+            class="field"
+            [attr.maxlength]="descriptionMax"
+            [attr.aria-describedby]="
+              (descriptionMissing() ? 'descricao-erro ' : '') +
+              'descricao-dica descricao-limite aviso-dados aviso-autor'
+            "
+            [attr.aria-invalid]="descriptionMissing()"
+            [value]="description()"
+            (input)="description.set($any($event.target).value)"
+          ></textarea>
+          <p id="descricao-contador" class="mt-1 mb-0 text-sm text-ink-soft">
+            {{ number(description().length) }} de {{ number(descriptionMax) }} caracteres
+          </p>
+        </div>
+
+        @if (attachments().length) {
+          <section aria-labelledby="anexos-enviados">
+            <h2 id="anexos-enviados" class="mt-0 mb-1.5 text-lg">Anexos já enviados</h2>
+            <p id="aviso-excluir" class="mt-0 mb-2 text-[0.9375rem] text-ink-soft">
+              Excluir apaga o anexo na hora, mesmo que você não salve o rascunho.
+            </p>
+            <ul role="list" class="my-0 list-none space-y-0 pl-0">
+              @for (attachment of attachments(); track attachment.id) {
+                <li class="flex items-center justify-between gap-4 border-b border-track py-1">
+                  <span class="min-w-0 wrap-anywhere"
+                    >{{ attachment.name }}
+                    <span class="text-sm text-ink-soft">{{
+                      size(attachment.size_bytes)
+                    }}</span></span
+                  >
+                  <button
+                    type="button"
+                    class="link min-h-11 shrink-0 text-danger"
+                    aria-describedby="aviso-excluir"
+                    [attr.aria-disabled]="!!step()"
+                    (click)="detach(attachment)"
+                  >
+                    Excluir<span class="sr-only"> {{ attachment.name }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        <app-file-upload
+          [(files)]="files"
+          [existing]="attachments().length"
+          describedBy="aviso-dados"
+        />
+
+        <div class="rounded-card bg-surface px-5 py-4 max-md:px-4">
+          <label class="flex min-h-11 items-center gap-3 text-[1.0625rem] font-bold">
+            <input
+              type="checkbox"
+              class="size-5.5 shrink-0"
+              aria-describedby="aviso-ia"
+              [checked]="askAi()"
+              (change)="askAi.set($any($event.target).checked)"
+            />
+            Pedir avaliação da IA ao salvar
+          </label>
+          <app-ai-provider-notice id="aviso-ia" class="md:ml-8.5 [&>p]:my-0"
+            >É opcional e serve só de orientação.</app-ai-provider-notice
+          >
+        </div>
+
+        @for (notice of notices(); track $index) {
+          <p role="status" class="notice wrap-anywhere">{{ notice }}</p>
+        }
+        @if (error()) {
+          <p role="alert" class="error wrap-anywhere">{{ error() }}</p>
+        }
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="submit" class="button" [attr.aria-disabled]="!!step()">
+            Salvar rascunho
+          </button>
+          <button
+            type="button"
+            class="button-secondary"
+            [attr.aria-disabled]="!!step()"
+            (click)="cancel()"
+          >
+            Cancelar
+          </button>
+          <span role="status" class="min-w-0 wrap-anywhere">{{ step() }}</span>
+        </div>
+      </form>
+    </div>
+
+    @if (discarding()) {
+      <app-confirm-dialog
+        heading="Descartar o que não foi salvo?"
+        message="O que você escreveu ou anexou e ainda não salvou será perdido."
+        confirmLabel="Descartar"
+        cancelLabel="Continuar editando"
+        (confirmed)="leave()"
+        (cancelled)="discarding.set(false)"
+      />
+    }
+  }
+</div>

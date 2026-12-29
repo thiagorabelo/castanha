@@ -3,9 +3,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 
 import { IdeaStatus, IdeaSummary, Paged } from '../../core/api.types';
-import { STATUS_LABELS, formatAverage, formatDate } from '../../core/format';
+import { STATUS_LABELS, formatCount, formatNumber } from '../../core/format';
 import { CatalogQuery, IdeasApi, errorMessage } from '../../core/ideas-api';
 import { SessionService } from '../../core/session';
+import { IdeaCard } from '../../shared/idea-card';
+import { PageBand } from '../../shared/page-band/page-band';
 
 const PAGE_SIZE = 20;
 const STATUSES = Object.keys(STATUS_LABELS).filter((status) => status !== 'DRAFT') as IdeaStatus[];
@@ -34,104 +36,114 @@ function queryOf(params: Params, isLab: boolean): CatalogQuery {
  */
 @Component({
   selector: 'app-catalog',
-  imports: [RouterLink],
+  imports: [IdeaCard, PageBand, RouterLink],
   template: `
-    <h1>Catálogo de ideias</h1>
-    <p><a class="button" routerLink="/ideias/nova">Cadastrar ideia</a></p>
-
-    <form role="search" class="my-4 flex flex-wrap items-end gap-4" (submit)="search($event, text)">
-      <div class="flex flex-col gap-1">
-        <label for="busca" class="font-bold">Buscar</label>
-        <input
-          #text
-          id="busca"
-          type="search"
-          maxlength="200"
-          class="field"
-          autocomplete="off"
-          [value]="query().q"
-        />
-      </div>
-      <button type="submit" class="button">Buscar</button>
-      <div class="flex flex-col gap-1">
-        <label for="status" class="font-bold">Status</label>
-        <select
-          id="status"
-          class="field"
-          [value]="query().status"
-          (change)="go({ status: $any($event.target).value })"
-        >
-          <option value="">Todos</option>
-          @for (status of statuses; track status) {
-            <option [value]="status" [selected]="status === query().status">
-              {{ labels[status] }}
-            </option>
-          }
-        </select>
-      </div>
-      <div class="flex flex-col gap-1">
-        <label for="ordem" class="font-bold">Ordenar por</label>
-        <select
-          id="ordem"
-          class="field"
-          [value]="query().sort"
-          (change)="go({ sort: $any($event.target).value })"
-        >
-          @for (sort of sorts; track sort[0]) {
-            <option [value]="sort[0]" [selected]="sort[0] === query().sort">{{ sort[1] }}</option>
-          }
-        </select>
-      </div>
-      @if (isLab()) {
-        <div class="flex items-center gap-2 py-2">
+    <app-page-band heading="Catálogo de ideias" current="Catálogo">
+      <a class="button" routerLink="/ideias/nova">Cadastrar ideia</a>
+    </app-page-band>
+    <div class="wrap pb-14">
+      <form
+        role="search"
+        class="-mt-14 flex flex-wrap items-end gap-4 rounded-card bg-white p-5 shadow-raised"
+        (submit)="search($event, text)"
+      >
+        <div class="flex flex-[1_1_16.25rem] flex-col gap-1 md:max-lg:basis-3/5">
+          <label for="busca" class="text-sm font-semibold">Buscar</label>
           <input
-            id="ocultadas"
-            type="checkbox"
-            class="size-5"
-            [checked]="query().include_hidden"
-            (change)="go({ ocultadas: $any($event.target).checked ? 1 : '' })"
+            #text
+            id="busca"
+            type="search"
+            maxlength="200"
+            class="field placeholder:text-ink-soft max-md:placeholder:text-sm max-[22.5rem]:placeholder:text-xs"
+            placeholder="Palavra do título ou da descrição"
+            autocomplete="off"
+            [value]="query().q"
           />
-          <label for="ocultadas" class="font-bold">Mostrar também as ocultadas</label>
         </div>
+        <button type="submit" class="button max-md:w-full">Buscar</button>
+        <div class="flex flex-col gap-1 max-md:w-full md:max-lg:flex-[1_1_10rem]">
+          <label for="status" class="text-sm font-semibold">Status</label>
+          <select
+            id="status"
+            class="field"
+            [value]="query().status"
+            (change)="go({ status: $any($event.target).value })"
+          >
+            <option value="">Todos</option>
+            @for (status of statuses; track status) {
+              <option [value]="status" [selected]="status === query().status">
+                {{ labels[status] }}
+              </option>
+            }
+          </select>
+        </div>
+        <div class="flex flex-col gap-1 max-md:w-full md:max-lg:flex-[1_1_10rem]">
+          <label for="ordem" class="text-sm font-semibold">Ordenar por</label>
+          <select
+            id="ordem"
+            class="field"
+            [value]="query().sort"
+            (change)="go({ sort: $any($event.target).value })"
+          >
+            @for (sort of sorts; track sort[0]) {
+              <option [value]="sort[0]" [selected]="sort[0] === query().sort">{{ sort[1] }}</option>
+            }
+          </select>
+        </div>
+        @if (isLab()) {
+          <div class="-my-2 flex w-full items-center gap-2">
+            <input
+              id="ocultadas"
+              type="checkbox"
+              class="size-5 shrink-0"
+              [checked]="query().include_hidden"
+              (change)="go({ ocultadas: $any($event.target).checked ? 1 : '' })"
+            />
+            <label for="ocultadas" class="flex min-h-11 items-center font-semibold">
+              Mostrar também as ocultadas
+            </label>
+          </div>
+        }
+      </form>
+
+      <p role="status" class="mt-5 mb-3 font-bold">{{ summary() }}</p>
+
+      @if (error()) {
+        <p role="alert" class="error">{{ error() }}</p>
+      } @else if (!result()) {
+        <p>Carregando…</p>
+      } @else if (result()!.count) {
+        <!-- The role is for the screen readers that ignore a list without markers. -->
+        <ul
+          role="list"
+          class="my-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(18.75rem,100%),1fr))] gap-5 space-y-0 pl-0"
+        >
+          @for (idea of result()!.items; track idea.id) {
+            <li class="min-w-0"><app-idea-card [idea]="idea" showAuthor /></li>
+          }
+        </ul>
+        @if (page() > 1 || page() < pages()) {
+          <nav aria-label="Páginas do catálogo" class="mt-8 flex flex-wrap gap-4">
+            @if (page() > 1) {
+              <a
+                class="button-secondary"
+                [routerLink]="[]"
+                [queryParams]="params({ pagina: page() - 1 })"
+                >Anterior</a
+              >
+            }
+            @if (page() < pages()) {
+              <a
+                class="button-secondary"
+                [routerLink]="[]"
+                [queryParams]="params({ pagina: page() + 1 })"
+                >Próxima</a
+              >
+            }
+          </nav>
+        }
       }
-    </form>
-
-    <p role="status" class="font-bold">{{ summary() }}</p>
-
-    @if (error()) {
-      <p role="alert" class="error">{{ error() }}</p>
-    } @else if (!result()) {
-      <p>Carregando…</p>
-    } @else if (result()!.count) {
-      <ul class="!list-none !space-y-0 divide-y divide-gray-300 !pl-0">
-        @for (idea of result()!.items; track idea.id) {
-          <li class="py-3">
-            <a class="text-lg font-bold" [routerLink]="['/ideias', idea.id]">{{ idea.title }}</a>
-            <p class="!my-0 text-gray-700">
-              {{ labels[idea.status] }}
-              @if (idea.published_at) {
-                · Publicada em {{ date(idea.published_at) }}
-              }
-              · {{ rating(idea) }}
-              @if (idea.author) {
-                · Autor: {{ idea.author.name }}
-              }
-              @if (idea.is_hidden) {
-                · <strong>Ocultada pela moderação</strong>
-              }
-            </p>
-          </li>
-        }
-      </ul>
-      <nav aria-label="Páginas do catálogo" class="my-4 flex gap-6">
-        @if (page() > 1) {
-          <a [routerLink]="[]" [queryParams]="params({ pagina: page() - 1 })">Anterior</a>
-        }
-        @if (page() < pages()) {
-          <a [routerLink]="[]" [queryParams]="params({ pagina: page() + 1 })">Próxima</a>
-        }
-      </nav>
-    }
+    </div>
   `,
 })
 export class Catalog {
@@ -143,7 +155,6 @@ export class Catalog {
   protected readonly statuses = STATUSES;
   protected readonly sorts = Object.entries(SORTS);
   protected readonly labels = STATUS_LABELS;
-  protected readonly date = formatDate;
 
   protected readonly isLab = computed(() => !!this.session.me()?.is_lab);
   private readonly address = toSignal(this.route.queryParams, { initialValue: {} as Params });
@@ -163,16 +174,15 @@ export class Catalog {
       return '';
     }
     if (!result.count) {
-      return this.filtered()
-        ? 'Nenhuma ideia encontrada. Mude a busca ou o status e tente de novo.'
-        : 'Nenhuma ideia foi publicada ainda.';
+      return this.filtered() ? 'Nenhuma ideia encontrada.' : 'Nenhuma ideia foi publicada ainda.';
     }
-    const first = this.query().offset + 1;
-    const last = this.query().offset + result.items.length;
+    const found = formatCount(result.count, 'ideia encontrada', 'ideias encontradas');
     if (result.count === 1) {
-      return '1 ideia encontrada.';
+      return `${found}.`;
     }
-    return `${result.count} ideias encontradas. Mostrando ${first} a ${last} de ${result.count}.`;
+    const first = formatNumber(this.query().offset + 1);
+    const last = formatNumber(this.query().offset + result.items.length);
+    return `${found}. Mostrando ${first} a ${last} de ${formatNumber(result.count)}.`;
   });
 
   constructor() {
@@ -194,14 +204,6 @@ export class Catalog {
         this.error.set(errorMessage(error));
       }
     }
-  }
-
-  protected rating(idea: IdeaSummary): string {
-    if (idea.average === null) {
-      return 'Sem avaliações';
-    }
-    const votes = idea.vote_count === 1 ? '1 voto' : `${idea.vote_count} votos`;
-    return `Nota ${formatAverage(idea.average)} · ${votes}`;
   }
 
   /** The address for these changes over the current one; a new search goes back to page 1. */

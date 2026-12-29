@@ -73,13 +73,17 @@ describe('Dashboard', () => {
   let page: HTMLElement;
   let harness: RouterTestingHarness;
 
-  async function answerAll(ranking = RANKING, offset = 0) {
-    (await nextRequest('GET', `/dashboard/ranking?limit=20&offset=${offset}`)).flush(ranking);
-    (await nextRequest('GET', '/dashboard/status-counts')).flush(COUNTS);
+  async function answerAll(ranking = RANKING, counts = COUNTS) {
+    (await nextRequest('GET', '/dashboard/ranking?limit=20&offset=0')).flush(ranking);
+    (await nextRequest('GET', '/dashboard/status-counts')).flush(counts);
     await settle(harness.fixture);
   }
 
-  async function open(me: Me = person({ is_management: true }), ranking = RANKING) {
+  async function open(
+    me: Me = person({ is_management: true }),
+    ranking = RANKING,
+    { counts = COUNTS, participation = PARTICIPATION } = {},
+  ) {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-20T12:00:00-03:00'));
     TestBed.configureTestingModule({
@@ -96,9 +100,9 @@ describe('Dashboard', () => {
     page = harness.routeNativeElement!;
     document.body.appendChild(harness.fixture.nativeElement);
     (await nextRequest('GET', '/dashboard/participation?from=2026-01-01&to=2026-12-31')).flush(
-      PARTICIPATION,
+      participation,
     );
-    await answerAll(ranking);
+    await answerAll(ranking, counts);
   }
 
   afterEach(() => {
@@ -108,7 +112,12 @@ describe('Dashboard', () => {
 
   const section = (name: string) =>
     page.querySelector<HTMLElement>(`section[aria-labelledby="${name}"]`)!;
-  const rows = () => [...section('ranking').querySelectorAll<HTMLElement>('tbody tr')];
+  const rows = () => [...section('ranking').querySelectorAll<HTMLElement>('ol > li')];
+  /** What each part of a line says, in the order of the page. */
+  const partsOf = (row: HTMLElement) => ([...row.children] as HTMLElement[]).map(textOf);
+  const bars = () => [...section('status').querySelectorAll<HTMLElement>('dl > div')];
+  const widths = () =>
+    bars().map((bar) => bar.querySelector<HTMLElement>('[data-bar]')!.style.width);
   const field = (label: string) =>
     [...page.querySelectorAll<HTMLInputElement>('input')].find(
       (input) => textOf(page.querySelector(`label[for="${input.id}"]`)!) === label,
@@ -151,6 +160,30 @@ describe('Dashboard', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
+  it('refuses a period without one of the dates', async () => {
+    await open();
+    field('De').value = '';
+    buttonNamed(page, 'Ver período').click();
+    await settle(harness.fixture);
+    const error = page.querySelector<HTMLElement>('#erro-periodo')!;
+    expect(textOf(error)).toBe('Informe a data inicial e a data final.');
+    expect(error.getAttribute('role')).toBe('alert');
+    expect(field('De').getAttribute('aria-describedby')).toBe('erro-periodo');
+    TestBed.inject(HttpTestingController).verify();
+  });
+
+  it('puts the point of the thousands in the numbers (D-53)', async () => {
+    await open(
+      undefined,
+      { count: 1, items: [item({ average: 4.7, vote_count: 1202 })] },
+      { counts: { IN_REVIEW: 1500 }, participation: { ...PARTICIPATION, votes: 31415 } },
+    );
+    expect(textOf(section('participacao'))).toMatch(/Votos\s*31\.415/);
+    expect(textOf(bars()[0])).toMatch(/Em avaliação\s*1\.500/);
+    expect(textOf(section('status'))).toContain('no total de 1.500 ideias');
+    expect(textOf(rows()[0])).toContain('1.202 votos');
+  });
+
   it('shows how many ideas are in each status', async () => {
     await open();
     const text = textOf(section('status'));
@@ -160,16 +193,106 @@ describe('Dashboard', () => {
     expect(text).not.toContain('Rascunho');
   });
 
+  it('draws each status as a part of the total, with the number beside it (D-47, D-69)', async () => {
+    await open();
+    expect(textOf(section('status'))).toContain(
+      'Cada barra mostra a parte do status no total de 7 ideias publicadas e não ocultadas.',
+    );
+    expect(bars()).toHaveLength(7);
+    expect(bars().map((bar) => textOf(bar.querySelector('dt')!))[0]).toBe('Em avaliação');
+    expect(bars().map((bar) => textOf(bar.querySelector('dd')!))).toEqual([
+      '3',
+      '0',
+      '1',
+      '2',
+      '0',
+      '1',
+      '0',
+    ]);
+    expect(widths().map((width) => Math.round(parseFloat(width)))).toEqual([
+      43, 0, 14, 29, 0, 14, 0,
+    ]);
+    expect(bars().every((bar) => bar.querySelector('app-meter[aria-hidden=true]'))).toBe(true);
+  });
+
+  it('leaves every bar empty when there is no idea (D-47)', async () => {
+    await open(undefined, { count: 0, items: [] }, { counts: {} });
+    expect(bars()).toHaveLength(7);
+    expect(widths()).toEqual(Array(7).fill('0%'));
+    expect(textOf(section('status'))).toContain('no total de 0 ideias publicadas');
+  });
+
   it('shows the ranking in the order of the server, with the AI scores beside the average', async () => {
     await open();
     expect(textOf(section('ranking'))).toContain(DISCLAIMER);
     const [first, second] = rows();
-    expect(textOf(first)).toMatch(/^1 Painel de filas/);
-    expect(textOf(first)).toMatch(/4,5.*2 votos.*Custo 4.*Viabilidade técnica 3.*Execução 0/);
+    expect(textOf(first)).toMatch(
+      /^1.*4,5.*2 votos.*Painel de filas.*Custo\s*4.*Viabilidade\s*3.*Execução\s*0.*Priorizar/,
+    );
     expect(first.querySelector('a')!.getAttribute('href')).toBe('/ideias/i1');
-    expect(textOf(second)).toMatch(/^2 Horta no estacionamento/);
+    expect(textOf(second)).toMatch(/^2.*Horta no estacionamento/);
     expect(textOf(second)).toContain('Sem avaliações');
-    expect(textOf(second)).toContain('sem avaliação da IA');
+    expect(textOf(second)).toContain('Sem avaliação da IA');
+  });
+
+  it('puts position, score, title, AI and action in this order (D-48)', async () => {
+    await open();
+    const [position, score, title, ai, action] = partsOf(rows()[0]);
+    expect(position).toBe('1');
+    expect(score).toContain('Nota 4,5 de 5');
+    expect(score).toContain('2 votos');
+    expect(title).toMatch(/^Painel de filas/);
+    expect(title).toContain('Em avaliação');
+    expect(ai).toMatch(/^Notas da IA/);
+    expect(action).toMatch(/^Priorizar/);
+    expect(rows()[0].querySelector('h3 a')).not.toBeNull();
+  });
+
+  it('writes the number of each AI score beside its bar (FR-217)', async () => {
+    await open();
+    const drawn = [...rows()[0].querySelectorAll<HTMLElement>('[data-bar]')];
+    expect(drawn.map((bar) => bar.style.width)).toEqual(['80%', '60%', '0%']);
+    expect(drawn.every((bar) => bar.closest('[aria-hidden=true]'))).toBe(true);
+    const numbers = [...rows()[0].querySelectorAll<HTMLElement>('dd')].map(textOf);
+    expect(numbers).toEqual(['4', '3', '0']);
+  });
+
+  it('says that the ranking is a list, even without markers (R209)', async () => {
+    await open();
+    const list = section('ranking').querySelector('ol')!;
+    expect(list.getAttribute('role')).toBe('list');
+    expect(list.getAttribute('start')).toBe('1');
+  });
+
+  it('explains the order, the AI scores and the count of the votes (D-49, D-50, D-51, D-52)', async () => {
+    await open();
+    const ranking = textOf(section('ranking'));
+    expect(ranking).toContain(
+      'Ideias publicadas e não ocultadas, da maior para a menor média de estrelas; no empate, ' +
+        'vem antes a que tem mais votos.',
+    );
+    expect(ranking).toContain(DISCLAIMER);
+    expect(ranking).toContain(
+      'custo (5 = muito barato), viabilidade técnica (5 = muito viável) e execução (5 = rápida).',
+    );
+    expect(textOf(section('participacao'))).toContain(
+      'Participantes distintos são os servidores que publicaram, votaram ou comentaram no ' +
+        'período. Um voto conta na data da última alteração.',
+    );
+  });
+
+  it('lets a long title without spaces break anywhere', async () => {
+    const title = 'W'.repeat(150);
+    await open(undefined, { count: 1, items: [item({ title })] });
+    const link = rows()[0].querySelector('a')!;
+    expect(textOf(link)).toBe(title);
+    expect(link.closest('.wrap-anywhere')).not.toBeNull();
+  });
+
+  it('tells when no idea was published yet', async () => {
+    await open(undefined, { count: 0, items: [] });
+    expect(textOf(section('ranking'))).toContain('Nenhuma ideia publicada ainda.');
+    expect(section('ranking').querySelector('ol, nav')).toBeNull();
   });
 
   it('shows the author only when the server sends it (FR-085)', async () => {
@@ -177,6 +300,9 @@ describe('Dashboard', () => {
     const [hidden, shown] = rows();
     expect(textOf(hidden)).toContain('não revelado');
     expect(textOf(shown)).toContain('Autora Dois');
+    expect(textOf(hidden)).toContain('Autor não revelado');
+    expect(textOf(shown)).toContain('Autor: Autora Dois');
+    expect(textOf(shown)).not.toContain('não revelado');
   });
 
   it('pages through the ranking', async () => {
@@ -187,7 +313,8 @@ describe('Dashboard', () => {
       count: 45,
     });
     await settle(harness.fixture);
-    expect(textOf(rows()[0])).toMatch(/^21 /);
+    expect(partsOf(rows()[0])[0]).toBe('21');
+    expect(section('ranking').querySelector('ol')!.getAttribute('start')).toBe('21');
     expect(textOf(section('ranking'))).toContain('Página 2 de 3');
   });
 
