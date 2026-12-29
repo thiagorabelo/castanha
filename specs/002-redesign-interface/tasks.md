@@ -294,12 +294,12 @@ A tabela do plan.md tem as mesmas mudanças. `features/access/access.spec.ts` n�
 
 **Diferenças**: D-47 a D-53, D-69, D-85. Usa `meter` (E5) e `score-badge` (E3).
 
-- [ ] T394 [US4] Ajustar `frontend/src/app/features/dashboard/dashboard.spec.ts`: linhas do ranking como itens de `<ol>`, na ordem posição, nota, título, IA e ação (D-48), "Viabilidade" e "Sem avaliação da IA" (D-51). Novos: `role="list"` e numeração que continua na página 2 (R209); barras em `<dl>` com número, conforme [data-model.md](./data-model.md#barra-de-ideias-por-status-d-47-d-69), também com soma zero (D-47); frase da D-69; ponto de milhar (D-53); textos da D-49, D-50 e D-52; "Autor não revelado" quando `author` é nulo (FR-228); páginas, erros das datas e "Nenhuma ideia publicada ainda." (D-85); título de 150 caracteres sem espaços com a quebra em qualquer ponto
-- [ ] T395 [US4] Ajustar em `frontend/e2e/us6-dashboard.spec.ts` a busca da linha, de `tbody tr` para o item da lista (D-48), e "Sem avaliação da IA" (D-51)
-- [ ] T396 [US5] Retirar `/painel` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e percorrer período e ranking só com o teclado em 320 px, como `lab1`, em `frontend/e2e/keyboard-mobile.spec.ts`; a janela "Priorizar" continua conferida em `us6-dashboard.spec.ts`, porque `gestor1` é compartilhado
-- [ ] T397 [US4] Refazer `frontend/src/app/features/dashboard/dashboard.ts`, com a disposição estreita até 900 px (`max-lg:`) (depende de T394, T395, T396, T365, T339) (D-47 a D-53, D-69, D-85, FR-217)
-- [ ] T398 [US4] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T394 a T397)
-- [ ] T399 [US4] **Aprovação visual do responsável**: Painel como `gestor1` e como `lab1`, com a segunda página do ranking e a janela "Priorizar", comparado com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T398)
+- [X] T394 [US4] Ajustar `frontend/src/app/features/dashboard/dashboard.spec.ts`: linhas do ranking como itens de `<ol>`, na ordem posição, nota, título, IA e ação (D-48), "Viabilidade" e "Sem avaliação da IA" (D-51). Novos: `role="list"` e numeração que continua na página 2 (R209); barras em `<dl>` com número, conforme [data-model.md](./data-model.md#barra-de-ideias-por-status-d-47-d-69), também com soma zero (D-47); frase da D-69; ponto de milhar (D-53); textos da D-49, D-50 e D-52; "Autor não revelado" quando `author` é nulo (FR-228); páginas, erros das datas e "Nenhuma ideia publicada ainda." (D-85); título de 150 caracteres sem espaços com a quebra em qualquer ponto
+- [X] T395 [US4] Ajustar em `frontend/e2e/us6-dashboard.spec.ts` a busca da linha, de `tbody tr` para o item da lista (D-48), e "Sem avaliação da IA" (D-51)
+- [X] T396 [US5] Retirar `/painel` de `LAYOUT_PENDING` em `frontend/e2e/a11y.ts` e percorrer período e ranking só com o teclado em 320 px, como `lab1`, em `frontend/e2e/keyboard-mobile.spec.ts`; a janela "Priorizar" continua conferida em `us6-dashboard.spec.ts`, porque `gestor1` é compartilhado
+- [X] T397 [US4] Refazer `frontend/src/app/features/dashboard/dashboard.ts`, com a disposição estreita até 900 px (`max-lg:`) (depende de T394, T395, T396, T365, T339) (D-47 a D-53, D-69, D-85, FR-217)
+- [X] T398 [US4] Rodar todas as suítes (regra 6) e registrar em `docs/validacao-redesign.md` (depende de T394 a T397)
+- [X] T399 [US4] **Aprovação visual do responsável**: Painel como `gestor1` e como `lab1`, com a segunda página do ranking e a janela "Priorizar", comparado com o modelo em 1280, 768 e 320 px; registrar em `docs/validacao-redesign.md` (depende de T398)
 
 ---
 

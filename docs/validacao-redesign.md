@@ -20,7 +20,7 @@ A aprovação visual é sempre do responsável pelo produto, com a tela ao lado 
 | E6 | Cadastrar ideia e Editar rascunho | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E7 | Minhas ideias | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
 | E8 | Curadoria e Decisão da Gestão | passaram em 2026-12-28 | aprovada pelo responsável em 2026-12-28 |
-| E9 | Painel da Gestão | — | — |
+| E9 | Painel da Gestão | passaram em 2026-12-29 | aprovada pelo responsável em 2026-12-29 |
 | E10 | Perfis | — | — |
 | E11 | Privacidade | — | — |
 | E12 | Sair, Acesso recusado, Página restrita e Página não encontrada | — | — |
@@ -81,7 +81,7 @@ que resolve cada item:
 | Catálogo | área de toque da caixa e das páginas | E3 (resolvido) |
 | Ideia publicada | área de toque das estrelas e de "Voltar ao catálogo" | E4 (resolvido) |
 | Cadastrar ideia e Editar rascunho | área de toque da caixa da IA | E6 (resolvido) |
-| Painel da Gestão | rolagem lateral em 320 px | E9 |
+| Painel da Gestão | rolagem lateral em 320 px | E9 (resolvido) |
 | Página restrita e Página não encontrada | área de toque de "Voltar ao catálogo" | E12 |
 
 ## E1 — Topo, rodapé e avisos gerais (T326)
@@ -304,3 +304,35 @@ que resolve cada item:
 | `styles` | 32,12 kB | 32,56 kB |
 | Total inicial | 419,43 kB | 420,74 kB |
 | Transferência estimada | 106,72 kB | 106,92 kB |
+
+## E9 — Painel da Gestão (T398)
+
+**Data**: 2026-12-29 · sobre o commit `3e3b52b`.
+
+| Suíte | Resultado |
+|-------|-----------|
+| Backend (`pytest`) | 1372 passaram: 1363, em dois grupos com bancos separados, e os 9 de desempenho |
+| Vitest | 361 passaram (28 arquivos); eram 351 |
+| `npm run lint` | sem erros |
+| `npm run format:check` | sem erros |
+| E2E + axe | 49 passaram: 48 em duas partes simultâneas de até 2,4 min, com 2 processos cada, e `us6-dashboard.spec.ts` depois; 1 é novo, em `keyboard-mobile.spec.ts` |
+
+- `git diff --stat main -- backend infra` não mostra nada, e nenhuma dependência mudou.
+- Dos testes anteriores, mudaram só `dashboard.spec.ts` e `us6-dashboard.spec.ts`, como previsto na
+  tabela do `tasks.md`.
+- O Painel saiu de `LAYOUT_PENDING`. Restam só as duas telas da E12.
+- Nos números do período, o nome vem acima do número, e não abaixo como no modelo: a ordem visual tem de
+  ser a de leitura (FR-220), e o nome vem antes do valor numa lista de definições.
+- Em telas de até 480 px, a barra de cada status fica abaixo do nome e do número, para não ficar curta
+  demais.
+- Para o Laboratório, que não prioriza, o ranking não reserva a coluna do botão.
+- Com respostas simuladas da API, axe, rolagem lateral e área de toque foram conferidos como `gestor1` e
+  como `lab1`, com todos os status, números com milhar, título de 150 letras sem espaço, ideia sem votos
+  e sem avaliação da IA, e com a janela "Priorizar": nenhum problema.
+
+| Tamanho | E8 | E9 |
+|---------|---:|---:|
+| `main` | 388,18 kB | 390,29 kB |
+| `styles` | 32,56 kB | 35,01 kB |
+| Total inicial | 420,74 kB | 425,30 kB |
+| Transferência estimada | 106,92 kB | 107,68 kB |

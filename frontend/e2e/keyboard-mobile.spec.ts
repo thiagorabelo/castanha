@@ -454,3 +454,77 @@ test('the status of an idea is changed with the keyboard only', async ({ page, b
   await expect(history).toContainText('Encerrada por engano.');
   await expect(close).toBeVisible();
 });
+
+test('the dashboard is read with the keyboard only', async ({ page, browser }) => {
+  const author = await (await browser.newContext()).newPage();
+  await signIn(author, 'servidor1');
+  const data = { title: `Painel pelo teclado ${Date.now()}`, description: 'Texto da ideia.' };
+  const { id } = await (await api(author, 'POST', '/ideas', data)).json();
+  await api(author, 'POST', `/ideas/${id}/publish`);
+  await author.context().close();
+
+  // The Laboratório only reads: the dialog of Management is checked in us6-dashboard.spec.ts.
+  await signIn(page, 'lab1');
+  await page.setViewportSize(PHONE);
+  await page.goto('/painel');
+  const main = page.getByRole('main');
+  const ranking = main.getByRole('region', { name: 'Ranking das ideias' });
+  const titles = ranking.getByRole('listitem').getByRole('link');
+  await expect(titles.first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // "Pular para o conteúdo"
+  await expect(main).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expectFocus(page, main.getByRole('link', { name: 'Início' }));
+
+  // A date field has a stop for the day, the month, the year and the calendar.
+  const start = main.getByLabel('De', { exact: true });
+  const end = main.getByLabel('Até', { exact: true });
+  const see = main.getByRole('button', { name: 'Ver período' });
+  const year = new Date().getFullYear();
+  await tabTo(page, start);
+  await page.keyboard.type(`0101${year + 1}`);
+  await expect(start).toHaveValue(`${year + 1}-01-01`);
+  await tabTo(page, end);
+  await tabTo(page, see);
+  await page.keyboard.press('Enter');
+  await expect(main).toContainText('A data final deve ser igual ou posterior à data inicial.');
+  await expectFocus(page, see);
+
+  // Back to the first part of the date, which is put right.
+  for (let step = 0; step < 10; step++) {
+    await page.keyboard.press('Shift+Tab');
+    if (await start.evaluate((element) => element === document.activeElement)) {
+      break;
+    }
+  }
+  await start.press('ArrowLeft');
+  await start.press('ArrowLeft');
+  await start.press('ArrowLeft');
+  await page.keyboard.type(`0101${year}`);
+  await expect(start).toHaveValue(`${year}-01-01`);
+  await tabTo(page, end);
+  await tabTo(page, see);
+  await page.keyboard.press('Enter');
+  await expect(main).not.toContainText('A data final deve ser igual');
+
+  // In the ranking, each idea is a single stop, in the order of the list.
+  for (let index = 0; index < (await titles.count()); index++) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, titles.nth(index));
+  }
+  await expect(ranking.getByRole('button', { name: /Priorizar/ })).toHaveCount(0);
+
+  const next = ranking.getByRole('button', { name: 'Próxima' });
+  if (await next.count()) {
+    await page.keyboard.press('Tab');
+    await expectFocus(page, next);
+    await page.keyboard.press('Enter');
+    await expect(ranking).toContainText('Página 2 de');
+    await expectFocus(page, ranking.getByRole('heading', { name: 'Ranking das ideias' }));
+    await page.keyboard.press('Tab');
+    await expectFocus(page, titles.first());
+  }
+});
