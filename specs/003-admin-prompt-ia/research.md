@@ -85,33 +85,41 @@ FR-320 pede. A proteção real é a validação do formato e o fato de a IA só 
 opcional, data e `is_active` ([data-model.md](./data-model.md)).
 
 - **No máximo uma ativa**: `UniqueConstraint(fields=["is_active"], condition=Q(is_active=True))`.
-- **Pelo menos uma ativa**: a migração cria a inicial já ativa, não há exclusão e a troca desativa e ativa
-  na mesma transação.
-- **Trava**: toda mudança trava primeiro a versão 1, que sempre existe, e só depois lê a ativa. Travar a
+- **Pelo menos uma ativa**: a migração cria a inicial já ativa, a ativa não pode ser excluída e a troca
+  desativa e ativa na mesma transação.
+- **Trava**: toda mudança, inclusive a exclusão, trava primeiro a versão 1, que sempre existe porque não
+  pode ser excluída, e só depois lê a ativa. Travar a
   própria linha ativa falharia: quem esperasse receberia uma consulta vazia, porque a linha deixou de ser
   a ativa.
-- **Número**: `max + 1`, calculado sob a trava.
+- **Número**: a sequência do banco (`BigAutoField`). `max + 1` reutilizaria o número da última versão
+  excluída, o que confundiria o registro e o aviso de edição simultânea (R310). Saltos na numeração são
+  aceitos.
 - **Leitura pelas avaliações**: sem trava. Elas veem a ativa anterior ou a nova, nunca nenhuma.
+- **Exclusão** (FR-328): `AIEvaluation.prompt_version` usa `SET_NULL`, e a avaliação mantém notas e
+  sugestões. Uma execução em andamento termina, porque já tem o texto na memória. Se uma avaliação começar
+  no mesmo instante em que a sua versão deixa de ser a ativa e é excluída, o banco recusa uma das duas
+  transações, sem gravar nada: a avaliação continua pendente e é retomada, ou a exclusão é repetida.
 
 **Alternativas**: tabela com um ponteiro para a ativa (mais uma tabela); "a maior é a ativa" (não permite
-reativar sem copiar, contra FR-317); `django-reversion` ou `django-simple-history` (dependência nova).
+reativar sem copiar, contra FR-317); apagar só o texto e manter a linha (mais código e um estado a mais;
+o histórico não é imprescindível); `django-reversion` ou `django-simple-history` (dependência nova).
 
 ## R305 — Migração
 
 **Decisão**: `ai_evaluation/0003`, nesta ordem: cria `PromptVersion`; acrescenta
-`AIEvaluation.prompt_version` (opcional, `PROTECT`); por último, `RunPython` cria a versão 1 e a liga às
+`AIEvaluation.prompt_version` (opcional, `SET_NULL`); por último, `RunPython` cria a versão 1 e a liga às
 avaliações existentes. O texto inicial fica **escrito na migração**, para não mudar se o código mudar.
 
 São ligadas as concluídas e também as que já tinham começado (`started_at` preenchido: em andamento e com
 falha), porque todas usaram o mesmo texto. As que nunca começaram ficam vazias e recebem a versão ao
 começar.
 
-**Publicação**: parar `worker-ai`, migrar, subir a versão nova. Uma avaliação iniciada por um worker antigo
+**Atualização de um ambiente existente**: parar `worker-ai`, migrar, subir a versão nova. Uma avaliação iniciada por um worker antigo
 depois da migração ficaria sem versão. As interrompidas são retomadas pela tarefa periódica.
 
 **Testes**: `transaction=True` esvazia as tabelas no fim, inclusive a versão 1, e `--reuse-db` manteria o
-banco sem ela. `tests/conftest.py` recria a versão inicial num receptor de `post_migrate`, sinal que o
-Django emite depois dessa limpeza. A produção não ganha nenhum caminho alternativo.
+banco sem ela. `tests/conftest.py` recria a versão inicial, com o número 1 explícito, num receptor de
+`post_migrate`, sinal que o Django emite depois dessa limpeza. A produção não ganha nenhum caminho alternativo.
 
 ## R306 — `PROMPT_VERSION`
 
@@ -132,6 +140,7 @@ e gravada em `prompt_version` ali, e o texto lido é o que vai à IA.
 | Nova tentativa após IA fora do ar ou lenta | a ativa no começo da nova tentativa substitui a anterior |
 | Retomada pela tarefa periódica | idem |
 | Novo pedido após falha | é outra avaliação; usa a ativa ao começar |
+| Versão excluída depois | vazia; notas e sugestões ficam |
 | Resultado atrasado de execução já retomada | descartado, como hoje (`_running` confere `started_at`) |
 
 Entre tentativas, a avaliação pendente mostra a versão da última tentativa.
@@ -177,6 +186,7 @@ rede, com teclado e axe.
 - O campo original **sem** `required` nem `maxlength`: escondido, bloquearia o envio sem mostrar o motivo.
   Quem valida é o servidor.
 - Se a criação falhar no meio, o script mostra de novo o campo original.
+- Um CSS próprio dá aos botões ao menos 44 × 44 px e deixa a barra quebrar de linha em telas estreitas.
 
 **Pendência encontrada pelo axe**: a cor padrão dos endereços (`.cm-url`) não tem contraste suficiente. Um
 CSS próprio corrige as cores com as variáveis do admin, nos temas claro e escuro. O tema escuro ainda não
@@ -200,6 +210,10 @@ infraestrutura não muda.
 
 Licenças do Font Awesome Free: ícones CC BY 4.0, fonte OFL 1.1, código MIT. O `LICENSE.txt` vai junto.
 
+**Manutenção**: quem mantém o projeto confere, antes de cada publicação do sistema, os avisos de segurança
+do EasyMDE, do CodeMirror 5 que ele inclui e do Font Awesome. Se uma falha afetar o uso feito aqui, troca os
+arquivos e os SHA-256 e repete os testes de E4. O README descreve o passo a passo.
+
 **Alternativas**: ícones próprios em SVG ou só os 8 desenhos copiados (recusados pelo solicitante); campo simples com prévia ao lado (não mostra a formatação durante a escrita); CodeMirror 6
 (exige empacotar JavaScript no backend); Toast UI (maior e com mais recursos do que o necessário); pacotes
 Django para EasyMDE (outra dependência só para um widget pequeno).
@@ -210,7 +224,9 @@ Django para EasyMDE (outra dependência só para um widget pequeno).
 
 - **Adicionar** é "Editar o prompt da IA": abre com o texto da versão ativa, mostra a parte fixa como campo
   somente leitura e os lembretes de FR-322. Salvar cria uma versão ativa.
-- **Alterar e excluir** são negados. Abrir uma versão mostra os dados só para leitura.
+- **Alterar** é negado. Abrir uma versão mostra os dados só para leitura.
+- **Excluir** usa a confirmação do próprio admin, uma versão por vez. `has_delete_permission` nega a ativa e
+  a nº 1; `delete_model` confere de novo sob a trava de R304. A ação de exclusão em lote é retirada.
 - **Reativar** é uma ação da lista, para exatamente uma versão, com `log_change`.
 - O registro de criação é o do próprio admin (`LogEntry`), sem o texto.
 
@@ -252,7 +268,8 @@ Conteúdo do ADR:
 - **Consequências**: a TI sem o perfil vota e não vê o autor; um membro pode alterar votos da própria ideia,
   com registro; sem membro ativo, ninguém entra até o login de alguém da lista; quem trocar o próprio e-mail
   por um da lista poderia receber o perfil nesse intervalo, risco já aceito na 001 e agora com novo alcance;
-  atualizar o EasyMDE e o Font Awesome é manual.
+  excluir uma versão do prompt apaga a referência nas avaliações que a usaram; atualizar o EasyMDE e o Font
+  Awesome é manual, por quem mantém o projeto.
 - **Alternativas**: lista na configuração, `is_staff` no banco, papel no Keycloak, telas novas no Angular.
 
 ## R312 — Levantamento da renomeação (FR-308, FR-324)
@@ -300,7 +317,7 @@ Nomes novos:
 **Documentação vigente**
 
 - `README.md` (9 ocorrências), `CLAUDE.md` (3), `.env.example`, `docs/incidentes.md`.
-- Spec 001: `spec.md` (com nova sessão de Clarifications), `data-model.md`, `quickstart.md` (§§ 1, 9, 10 e
+- Spec 001: `spec.md` (requisitos listados em FR-324, com nova sessão de Clarifications), `data-model.md`, `quickstart.md` (§§ 1, 9, 10 e
   condições de implantação), `contracts/api.md`, `contracts/notifications.md`, `contracts/ai-evaluation.md`.
 - Spec 002: `spec.md`, linha do que fica de fora.
 

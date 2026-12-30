@@ -58,11 +58,18 @@ docker compose --profile test run --rm e2e
 5. Reative a nº 1, peça outra avaliação e confira a nº 1. O registro mostra as duas mudanças.
 6. Salve sem mudar o texto, com o campo vazio e com mais de 10.000 caracteres: nada é criado e o texto
    permanece.
+7. Escreva `![x](https://exemplo.invalid/a.png)` no texto, sem salvar: não há pedido a esse endereço.
+8. Marque o tempo para mudar o prompt e para reativar a versão anterior: menos de 2 minutos cada, por
+   alguém do Laboratório que não participou do desenvolvimento (SC-304).
+9. Com a nº 1 ativa, exclua a nº 2: pede confirmação, a versão some da lista, o registro mostra a exclusão
+   sem o texto, e a avaliação que a usou continua, com "—" na versão. A nº 1 não pode ser excluída.
+10. Salve um texto novo: o número não é 2.
 
 ### 5. Edição simultânea (FR-321)
 
 1. Abra a edição em duas janelas. Salve um texto na primeira.
 2. Salve outro na segunda: aparece o aviso, com o seu texto mantido. Salve de novo: agora é criada.
+3. Repita, mas na primeira janela reative outra versão em vez de salvar: o aviso também aparece.
 
 ### 6. Textos (US3)
 
@@ -74,20 +81,47 @@ docker compose --profile test run --rm e2e
 
 ```bash
 git grep -niE "painel de emerg|emergency.?(admin|panel|access|client|warning)" -- \
-  . ':!docs/adr' ':!docs/validacao-*' ':!specs/003-admin-prompt-ia' ':!specs/*/tasks.md' \
+  . ':!docs/adr/000*' ':!docs/adr/0010*' ':!docs/validacao-*' ':!specs/003-admin-prompt-ia' ':!specs/*/tasks.md' \
   ':!specs/*/plan.md' ':!specs/*/research.md' ':!specs/*/checklists' ':!specs/*/modelo' \
   ':!specs/*/diferencas.md'
 ```
 
-Só podem aparecer as sessões datadas de Clarifications da spec 001.
+Só podem aparecer:
+
+- as sessões datadas de Clarifications da spec 001;
+- o título do ADR 0006, em `docs/adr/README.md`, e a referência a ele no ADR 0011;
+- o teste que prova que `EMERGENCY_ADMIN_USERS` não tem efeito.
+
+### 8. Guia de incidentes (US4; SC-309)
+
+Como `lab1`, com dados fictícios, siga cada procedimento de `docs/incidentes.md` do começo ao fim. Todo passo
+no admin funciona sem a TI. Todo passo de configuração ou infraestrutura está identificado como da TI.
+
+## Como cada critério de sucesso é medido
+
+| Critério | Medição |
+|----------|---------|
+| SC-301 | `anonymity/test_admin_access.py`; cenário 1 |
+| SC-302 | `tests/anonymity`, pasta inteira; cenários 1 e 2 |
+| SC-303 | `integration/test_admin.py` e `test_prompt_admin.py`; cenários 2 e 4 |
+| SC-304 | cenário 4, passo 8, com o tempo anotado |
+| SC-305 | `integration/test_ai_evaluation.py` e `test_prompt_migration.py`; cenário 4 |
+| SC-306 | `contract/test_ai_payload.py` e `unit/test_ai_client.py` |
+| SC-307 | cenário 7 |
+| SC-308 | `e2e/admin-prompt.spec.ts`; cenário 4 |
+| SC-309 | cenário 8 |
 
 ## Testar um prompt novo antes da produção (FR-323)
 
 O roteiro completo, com critérios de qualidade, é o cenário 10 do quickstart da 001. Esta funcionalidade
 acrescenta a ele:
 
+Condições: a TI fornece o ambiente e o liga ao LiteLLM do TRE; quem testa tem o perfil Laboratório nele; só
+entram ideias fictícias.
+
 1. Num ambiente **fora da produção**, ligado ao LiteLLM do TRE, salve o prompt novo no admin.
 2. Rode o cenário 10 com **ideias fictícias**.
 3. Registre a data, o modelo, o número da versão, o resultado de cada passo e quem avaliou.
+   O Laboratório guarda esse registro com os seus documentos, fora do Castanha.
 4. Se aprovado, copie o texto à mão para o admin da produção e salve. O número pode ser outro lá: anote-o.
 5. Peça uma avaliação em produção e confira a versão. Se piorar, reative a anterior.

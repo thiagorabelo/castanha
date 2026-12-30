@@ -10,6 +10,8 @@
 | Perdeu o perfil com o admin aberto | `403` no pedido seguinte |
 | Foi desativado com o admin aberto | tratado como sem sessão no pedido seguinte |
 
+O pedido seguinte pode ser o envio de um formulário já aberto: a resposta é a mesma e nada é salvo.
+
 - Título: "Admin". Título da aba: "… | Admin — Castanha". Sem faixa de aviso fixa.
 - "Sair" continua levando a `/sair`.
 - As proteções de FR-305 não mudam.
@@ -21,7 +23,10 @@
 | lista | número, autor ("Sistema" se vazio), data e ativa; da mais nova para a mais antiga |
 | `add/` | "Editar o prompt da IA": texto da versão ativa já preenchido |
 | `<número>/change/` | versão somente leitura |
-| `<número>/delete/` | `403` |
+| `<número>/delete/` | confirmação do próprio admin e exclusão; `403` para a versão ativa e para a nº 1 |
+
+A lista não oferece exclusão em lote. Na lista de avaliações, a coluna da versão mostra "—" quando ela foi
+excluída ou quando a avaliação nunca começou.
 
 **Tela de edição**, nesta ordem:
 
@@ -50,8 +55,11 @@ explica.
 - Barra "Formatação", com ícones servidos pela aplicação: Negrito, Itálico, Título, Citação, Lista, Lista
   numerada, Desfazer e Refazer. Cada botão tem nome para leitor de tela e funciona com Tab e Enter.
 - Tab passa pelos botões, entra no campo e sai dele; Shift+Tab volta.
-- Sem JavaScript, ou se o script falhar, o campo simples aparece e salva normalmente.
+- Sem JavaScript, ou se o script falhar, o campo simples aparece e salva normalmente. Sem o CSS ou sem a
+  fonte de ícones, o texto continua editável e os botões mantêm o nome e a função.
 - Sem erros do axe nos temas claro e escuro.
+- Em 320 px, o campo e a barra não têm rolagem lateral; os botões têm ao menos 44 × 44 px e quebram de
+  linha.
 
 ## Mensagem enviada à IA
 
@@ -76,6 +84,12 @@ descrição e anexos.
 | Acesso recusado, `desativado` | Procurar o Laboratório de Inovação Cajuína LAB para reativar o cadastro |
 | Acesso recusado, `falha` | Sem mudança: tentar de novo ou procurar a TI |
 | Cadastro de ideia | Durante a votação, só o Laboratório vê o autor; sem citar a TI nem o admin |
-| Privacidade | O Laboratório, no admin, vê o autor durante a votação e pode ver e corrigir votos com as notas; também vê recusas de acesso e trocas de e-mail e desativa acessos |
+| Privacidade, "Como você entra" | Só o Laboratório vê, pelo Castanha, as recusas de acesso e as trocas de e-mail; é ele que desativa acessos |
+| Privacidade, "Quais dados são tratados" | Em "Perfis e decisões", inclui quem criou, reativou ou excluiu uma versão do prompt da IA |
+| Privacidade, "Quem vê cada dado" | Uma só exceção: o Laboratório vê o autor durante a votação e, no admin, pode ver e corrigir votos com as notas. Só ele vê quem mudou o prompt |
+| Privacidade, "Prazos" | Sem mudança: o registro do prompt segue o prazo dos registros de decisões |
+| Privacidade, "Seus direitos" | O encarregado decide; o Laboratório elimina os dados e libera e-mails no Castanha |
+
+A página não cita o acesso da TI, nem o do admin antigo nem o técnico à infraestrutura (decisão da spec).
 
 Os textos não trazem e-mail nem telefone do Laboratório.
