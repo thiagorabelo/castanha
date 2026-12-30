@@ -28,6 +28,16 @@ Os requisitos desta spec começam em FR-301 e SC-301. Eles alteram regras da
 - Q: Como recuperar o acesso ao admin se o Laboratório ficar sem nenhum membro ativo? → A: A lista
   `LAB_INITIAL_MEMBERS` volta a valer enquanto não houver membro ativo. O primeiro membro será
   especial e nunca será desativado; o e-mail dele será definido depois.
+- Q: O que um membro do Laboratório pode fazer com os votos das pessoas no admin? → A: Tudo o que o
+  admin já permite (ver, criar, alterar e apagar), inclusive nas ideias de que é autor. O admin é uma
+  ferramenta de gerência de baixo nível, para correções e ajustes, sem restrições novas. As regras
+  normais continuam valendo na aplicação.
+- Q: A tela de acesso recusado deve mostrar um contato do Laboratório? → A: Não. Ela só orienta a
+  procurar o "Laboratório de Inovação Cajuína LAB", com esse nome.
+- Q: Uma nova versão do prompt deve pedir o motivo da mudança ou avisar os outros membros? → A: Não.
+  Basta o registro de quem mudou e quando.
+- Q: Cada avaliação deve registrar também qual parte fixa do prompt foi usada? → A: Não. Se for
+  preciso saber, a TI compara a data da avaliação com o histórico do código.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -60,9 +70,12 @@ perfis; só o primeiro consegue, e a alteração que ele fizer aparece no regist
 7. **Given** um Laboratório sem nenhum membro ativo, **When** uma pessoa já cadastrada, ativa e
    listada em `LAB_INITIAL_MEMBERS` entra no sistema, **Then** recebe o perfil Laboratório, com
    registro, e consegue abrir o admin.
-8. **Given** um Laboratório com algum membro ativo, **When** uma pessoa já cadastrada e listada em
+8. **Given** um membro do Laboratório que é autor de uma ideia, **When** ele corrige ou apaga um voto
+   dela no admin, **Then** a alteração é aceita, a média e a contagem são atualizadas e o registro
+   mostra quem a fez.
+9. **Given** um Laboratório com algum membro ativo, **When** uma pessoa já cadastrada e listada em
    `LAB_INITIAL_MEMBERS`, mas sem o perfil, entra no sistema, **Then** não o recebe.
-9. **Given** uma pessoa da TI sem o perfil Laboratório, **When** ela abre uma ideia de outra pessoa
+10. **Given** uma pessoa da TI sem o perfil Laboratório, **When** ela abre uma ideia de outra pessoa
    em votação, **Then** pode votar como qualquer servidor e não vê o autor.
 
 ---
@@ -114,14 +127,14 @@ procurar menções ao admin nas demais telas.
 **Acceptance Scenarios**:
 
 1. **Given** uma pessoa cujo e-mail já pertence a outro cadastro, **When** a entrada é recusada,
-   **Then** a tela orienta a procurar o Laboratório para liberar o e-mail.
+   **Then** a tela orienta a procurar o Laboratório de Inovação Cajuína LAB para liberar o e-mail.
 2. **Given** uma pessoa com o cadastro desativado, **When** a entrada é recusada, **Then** a tela
-   orienta a procurar o Laboratório para reativá-lo.
+   orienta a procurar o Laboratório de Inovação Cajuína LAB para reativá-lo.
 3. **Given** uma falha técnica no login, **When** a tela de erro aparece, **Then** ela orienta a
    tentar de novo ou procurar a TI.
 4. **Given** a página de privacidade, **When** alguém a lê, **Then** encontra que o Laboratório pode
-   ver o autor durante a votação e, no admin, as notas individuais, e nenhuma menção a esse acesso
-   pela TI.
+   ver o autor durante a votação e, no admin, ver e corrigir as notas individuais, e nenhuma menção
+   a esse acesso pela TI.
 5. **Given** qualquer outra tela pública, **When** alguém a lê, **Then** não encontra menção ao admin.
 
 ---
@@ -154,6 +167,8 @@ Laboratório, do começo ao fim.
 - **Último membro ativo desativa a si mesmo ou elimina os próprios dados**: continua permitido, com
   o aviso que já existe nas ações de eliminar dados e liberar e-mail.
 - **Pessoa com perfil Laboratório e Gestão**: entra no admin, pelo perfil Laboratório.
+- **Membro do Laboratório que é autor de uma ideia**: no admin, pode ver e alterar tudo dela, como em
+  qualquer outra, inclusive os votos. Nas telas e na API, segue as regras normais do autor.
 - **Pessoa da TI que também é do Laboratório**: tem o acesso e as restrições do Laboratório,
   inclusive a de não votar.
 - **Pessoa que estava na lista antiga**: perde o acesso ao admin na atualização. Uma lista esquecida na
@@ -183,10 +198,13 @@ Laboratório, do começo ao fim.
   O acesso DEVE ser verificado a cada pedido.
 - **FR-302**: NÃO DEVE existir lista de pessoas autorizadas ao admin na configuração. A configuração
   `EMERGENCY_ADMIN_USERS` deixa de existir.
-- **FR-303**: O admin PODE mostrar ao Laboratório as notas individuais dos votos. Nas telas e na API,
-  elas DEVEM continuar ocultas para todos, inclusive para o Laboratório.
-- **FR-304**: Membros do Laboratório DEVEM continuar sem votar, nas regras atuais (FR-036 da spec
-  001). O bloqueio de voto por acesso ao painel (FR-037 da spec 001) deixa de existir, com o seu
+- **FR-303**: O admin DEVE permitir ao Laboratório ver, criar, alterar e apagar votos, com as notas
+  individuais, e atualizar a média e a contagem da ideia. Nas telas e na API, as notas individuais
+  DEVEM continuar ocultas para todos, inclusive para o Laboratório.
+- **FR-326**: O admin NÃO DEVE ter restrições além das de FR-305, nem mesmo para o membro que é autor
+  da ideia alterada. As regras das telas e da API NÃO DEVEM mudar por causa do acesso ao admin.
+- **FR-304**: Nas telas e na API, membros do Laboratório DEVEM continuar sem votar, nas regras atuais
+  (FR-036 da spec 001). O bloqueio de voto por acesso ao painel (FR-037 da spec 001) deixa de existir, com o seu
   motivo e a sua mensagem.
 - **FR-305**: O registro de cada alteração (quem, o quê, quando) e as demais proteções atuais do admin
   DEVEM continuar: registro somente para leitura e sem valores anteriores; dados de identificação não
@@ -211,10 +229,11 @@ Laboratório, do começo ao fim.
   no guia de incidentes.
 - **FR-310**: As telas fora do admin NÃO DEVEM mencioná-lo, com exceção da página de privacidade.
 - **FR-311**: A página de privacidade DEVE informar, de forma breve, que o Laboratório usa o admin e
-  nele pode ver as notas individuais. Ela DEVE indicar o Laboratório, e não a TI, em tudo o que passou
-  a ele (FR-307), inclusive nas recusas de acesso e nas trocas de e-mail.
-- **FR-312**: As telas de acesso recusado DEVEM orientar a procurar o Laboratório quando o e-mail já
-  pertence a outro cadastro e quando o cadastro está desativado. Nas falhas técnicas do login, DEVEM
+  nele pode ver e corrigir os votos, com as notas individuais. Ela DEVE indicar o Laboratório, e não
+  a TI, em tudo o que passou a ele (FR-307), inclusive nas recusas de acesso e nas trocas de e-mail.
+- **FR-312**: As telas de acesso recusado DEVEM orientar a procurar o "Laboratório de Inovação Cajuína
+  LAB", com esse nome e sem e-mail nem telefone, quando o e-mail já pertence a outro cadastro e quando
+  o cadastro está desativado. Nas falhas técnicas do login, DEVEM
   continuar orientando a tentar de novo ou procurar a TI.
 
 #### Prompt da IA
@@ -225,14 +244,16 @@ Laboratório, do começo ao fim.
   teclado, inclusive para sair dele, e DEVE continuar utilizável como texto simples se o recurso
   visual não carregar.
 - **FR-315**: Cada mudança salva DEVE criar uma versão numerada, com autor e data. Versões NÃO DEVEM
-  ser alteradas nem excluídas. Exatamente uma versão DEVE estar ativa.
+  ser alteradas nem excluídas. Exatamente uma versão DEVE estar ativa. O sistema NÃO DEVE pedir o
+  motivo da mudança nem avisar os outros membros.
 - **FR-316**: O texto editável em uso na data da atualização DEVE ser a versão inicial, sem autor.
 - **FR-317**: O Laboratório DEVE poder ver todas as versões e reativar uma anterior. A reativação DEVE
   registrar quem a fez e quando, sem criar uma cópia do texto.
 - **FR-318**: A versão ativa DEVE valer para toda avaliação que começar depois da mudança, sem nova
   publicação nem reinício do sistema.
 - **FR-319**: Cada avaliação DEVE registrar a versão do prompt usada, visível ao Laboratório no admin.
-  As avaliações concluídas antes desta funcionalidade DEVEM indicar a versão inicial.
+  As avaliações concluídas antes desta funcionalidade DEVEM indicar a versão inicial. O registro
+  cobre só a parte editável, não a parte fixa (FR-320).
 - **FR-320**: Uma parte do prompt DEVE ser fixa e enviada em toda avaliação, qualquer que seja a versão
   ativa. Ela manda ignorar instruções contidas no título, na descrição e nos anexos das ideias e
   responder no formato pedido. A tela do prompt DEVE mostrá-la, identificada como não editável.
@@ -294,6 +315,9 @@ Laboratório, do começo ao fim.
 - **Teste fora da produção**: é um procedimento, não um bloqueio. O sistema não verifica se foi feito
   nem copia prompts entre ambientes.
 - **Quem pode mudar o prompt**: qualquer membro do Laboratório, sem aprovação de outro.
+- **Mudança na parte fixa**: só acontece com uma nova publicação do sistema e não cria versão do prompt.
+  Para saber qual texto fixo uma avaliação usou, a TI compara a data dela com o histórico do código e
+  das publicações.
 - **Visibilidade da versão**: o número da versão aparece só no admin, não ao autor da ideia.
 - **Avaliações antigas**: o texto do prompt nunca mudou desde a sua criação; por isso, todas podem ser
   ligadas à versão inicial.
