@@ -41,6 +41,19 @@ def test_ask_and_ask_again(user_client, draft):
     assert AIEvaluation.objects.count() == 1
 
 
+def test_the_version_of_the_prompt_is_not_exposed(user_client, lab_client):
+    idea = IdeaFactory(author=user_client.user, status=IdeaStatus.IN_REVIEW)
+    AIEvaluationFactory(idea=idea, done=True, prompt_version_id=1)
+    for client in (user_client, lab_client):
+        response = client.get(url(idea))
+        assert response.status_code == 200
+        assert set(response.json()) == {
+            "status", "cost_score", "feasibility_score", "execution_score", "suggestions",
+            "skipped_attachments", "outdated", "requested_at", "completed_at", "disclaimer",
+        }  # fmt: skip
+        assert "prompt" not in response.text
+
+
 def test_none_yet(user_client, draft):
     response = user_client.get(url(draft))
     assert (response.status_code, response.content) == (204, b"")

@@ -55,8 +55,14 @@ test('leaving also closes the institutional account, after a confirmation @a11y'
   await expect(page).toHaveURL('/ideias');
 });
 
-test('the emergency panel leaves through the same confirmation', async ({ page }) => {
+test('the admin refuses IT without the Laboratório role', async ({ page }) => {
   await signIn(page, 'ti1');
+  const response = await page.goto('/admin/');
+  expect(response?.status()).toBe(403);
+});
+
+test('the admin leaves through the same confirmation', async ({ page }) => {
+  await signIn(page, 'lab1');
   await page.goto('/admin/');
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page).toHaveURL('/sair');

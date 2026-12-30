@@ -1,6 +1,6 @@
 import { DOCUMENT, Injectable, inject } from '@angular/core';
 
-/** Leaves the SPA: the login and the emergency panel belong to Django, not to the router. */
+/** Leaves the SPA: the login and the admin belong to Django, not to the router. */
 @Injectable({ providedIn: 'root' })
 export class BrowserNavigation {
   private readonly document = inject(DOCUMENT);

@@ -1,7 +1,7 @@
 """Who sees what about an idea: the only place with this rule (Principle III, research R7).
 
-Every output schema and every e-mail must go through these functions. Access to the emergency
-panel is deliberately not considered here: it does not change what the API shows.
+Every output schema and every e-mail must go through these functions. Access to the
+admin is deliberately not considered here: it does not change what the API shows.
 """
 
 from apps.ideas.models import IdeaStatus

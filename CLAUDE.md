@@ -16,7 +16,7 @@ sobre qualquer outra prática. Os pontos que mais afetam o código:
 - **TDD é inegociável**: escreva o teste, veja-o falhar, depois implemente. Correção de defeito
   começa por um teste que o reproduz.
 - **Anonimato do autor** (Princípio III): durante a avaliação, ninguém além do autor e do
-  Laboratório vê quem é o autor, nem a Gestão, nem a TI pela API. Uma vez revelado, fica revelado.
+  Laboratório vê quem é o autor, nem a Gestão, nem a TI. Uma vez revelado, fica revelado.
 - **IA só orienta**: nunca bloqueia, oculta ou reordena ideias; falha da IA não impede o cadastro.
   A IA recebe só título, descrição e anexos, nada sobre pessoas. Acesso só pelo LiteLLM do TRE
   (nunca defina `OPENAI_API_KEY`; `AGNO_TELEMETRY=false` nunca sai).
@@ -35,10 +35,13 @@ Funcionalidades seguem o Spec Kit (skills `speckit-*`): spec → plan → tasks 
 
 - [specs/001-catalogo-ideias-mvp/](specs/001-catalogo-ideias-mvp/): o sistema e a API. Numeração a
   partir de FR-001, SC-001, R1 e T001.
-- [specs/002-redesign-interface/](specs/002-redesign-interface/): a interface, a funcionalidade atual.
+- [specs/002-redesign-interface/](specs/002-redesign-interface/): a interface.
   Numeração a partir de FR-201, SC-201, R201 e T301; as D-xx são as diferenças decididas em relação ao
   modelo visual (`diferencas.md`). Resultados em
   [docs/validacao-redesign.md](docs/validacao-redesign.md).
+- [specs/003-admin-prompt-ia/](specs/003-admin-prompt-ia/): o admin do Laboratório e o prompt da IA
+  editável, a funcionalidade atual. Numeração a partir de FR-301, SC-301, R301 e T501. Resultados em
+  [docs/validacao-admin-prompt.md](docs/validacao-admin-prompt.md).
 
 ## Comandos
 
@@ -92,13 +95,19 @@ Cada app segue o mesmo padrão: `api.py` (router Ninja) → `services.py` (regra
 - **IA**: Agno apontando para o LiteLLM. Em dev, o `infra/ai-stub` responde; marcadores no texto
   da ideia forçam cenários: `[ai:fail]`, `[ai:unavailable]`, `[ai:invalid]`, `[ai:slow]`.
 - **Busca**: full-text search nativo do PostgreSQL (`apps/ideas/search.py`, ADR 0001).
-- **Painel de emergência**: Django admin em `/admin/`
-  ([backend/config/admin_site.py](backend/config/admin_site.py)), só para e-mails em
-  `EMERGENCY_ADMIN_USERS`, com auditoria de cada alteração (ADR 0006).
+- **Prompt da IA**: a parte editável fica no banco, em versões imutáveis (`PromptVersion`, uma só ativa),
+  escritas só pelos serviços de `apps/ai_evaluation/services.py`; a parte fixa fica em
+  [prompts.py](backend/apps/ai_evaluation/prompts.py) e é enviada sempre. Cada avaliação registra a
+  versão usada, que aparece só no admin, nunca na API.
+- **Admin**: Django admin em `/admin/` ([backend/config/admin_site.py](backend/config/admin_site.py)), só
+  para membros ativos do Laboratório, com auditoria de cada alteração (ADR 0011). O acesso vem do perfil,
+  por `can_use_admin` (`apps/accounts/policies.py`), que a API nunca consulta; não há lista na
+  configuração. O editor do prompt (EasyMDE e Font Awesome) está no repositório: ver
+  [VENDOR.md](backend/apps/ai_evaluation/static/admin/ai_evaluation/VENDOR.md).
 
 **Testes do backend** (`backend/tests/`): `unit`, `integration`, `contract`, `anonymity`,
-`performance`, com fixtures em `tests/conftest.py` (`user_client`, `lab_client`,
-`management_client`, `emergency_client`, `storage`, `attach`, `keycloak` com provedor OIDC
+`performance`, com fixtures em `tests/conftest.py` (`user_client`, `lab_client`, que também abre o admin,
+`management_client`, `storage`, `attach`, `keycloak` com provedor OIDC
 falso) e factories em `tests/factories.py`.
 
 - `tests/contract/test_openapi.py` compara o OpenAPI gerado com

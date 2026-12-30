@@ -1,8 +1,7 @@
-"""The emergency panel of IT (FR-007, research R11).
+"""The admin of the Laboratório (FR-301, FR-305, research R301).
 
-Who enters is computed on every request from EMERGENCY_ADMIN_USERS and `is_active`; nothing in the
-database grants it. The login is only the institutional one, and leaving goes through /sair, as in
-the rest of the system (FR-009).
+Who enters is computed on every request from the role and `is_active`. The login is only the
+institutional one, and leaving goes through /sair, as in the rest of the system (FR-009).
 """
 
 from functools import update_wrapper
@@ -18,12 +17,12 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 
-from apps.accounts.policies import has_emergency_access
+from apps.accounts.policies import can_use_admin
 
 
-class EmergencyAdminSite(admin.AdminSite):
-    site_header = "Painel de emergência"
-    site_title = "Painel de emergência — Castanha"
+class CastanhaAdminSite(admin.AdminSite):
+    site_header = "Admin"
+    site_title = "Admin — Castanha"
     index_title = "Dados do catálogo"
     enable_nav_sidebar = False
 
@@ -32,12 +31,12 @@ class EmergencyAdminSite(admin.AdminSite):
         self.register(LogEntry, LogEntryAdmin)
 
     def each_context(self, request):
-        """The link to the catalog is absolute: the panel may be open on the backend itself."""
+        """The link to the catalog is absolute: the admin may be open on the backend itself."""
         return super().each_context(request) | {"site_url": f"{settings.APP_BASE_URL}/ideias"}
 
     def has_permission(self, request):
         user = request.user
-        return user.is_authenticated and has_emergency_access(user)
+        return user.is_authenticated and can_use_admin(user)
 
     def admin_view(self, view, cacheable=False):
         """Someone signed in without access gets 403 instead of a login form."""
@@ -83,13 +82,13 @@ class EmergencyAdminSite(admin.AdminSite):
 def _logout(request):
     """Leads to the confirmation of the SPA, which ends the session (FR-009).
 
-    The address is absolute because the panel may be open on the backend itself, without the SPA.
+    The address is absolute because the admin may be open on the backend itself, without the SPA.
     """
     return HttpResponseRedirect(f"{settings.APP_BASE_URL}/sair")
 
 
 class LogEntryAdmin(admin.ModelAdmin):
-    """The change log of the panel: read-only and permanent (FR-007, FR-103)."""
+    """The change log of the admin: read-only and permanent (FR-103, FR-305)."""
 
     list_display = ["action_time", "user", "content_type", "object_id", "action_flag"]
     list_filter = ["action_flag", "content_type"]

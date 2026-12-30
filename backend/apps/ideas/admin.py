@@ -1,4 +1,4 @@
-"""Ideas and their status records in the emergency panel (FR-007, FR-089, research R11)."""
+"""Ideas and their status records in the admin (FR-089, FR-305)."""
 
 from django.contrib import admin
 
@@ -7,7 +7,7 @@ from apps.ideas.models import Idea, IdeaStatus, StatusChange
 
 @admin.register(Idea)
 class IdeaAdmin(admin.ModelAdmin):
-    """The panel shows the author, as the exception of FR-007.
+    """The admin shows the author, whom the Laboratório always sees (FR-060).
 
     Only drafts are deleted: a published idea keeps its votes, comments and audit records
     (FR-089, FR-103). Personal data in it is removed by editing the texts.

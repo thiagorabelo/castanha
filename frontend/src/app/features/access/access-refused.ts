@@ -7,7 +7,7 @@ import { LoginLink } from '../../shared/login-link';
 import { PageBand } from '../../shared/page-band/page-band';
 import { AccessPanel } from './access-panel';
 
-/** The reasons that only the TI, or another account, can solve. */
+/** The reasons that only the Laboratório, or another account, can solve. */
 const REFUSED = ['dominio', 'cadastro', 'desativado'];
 
 /** Public page where the login ends when it is refused (FR-001, FR-107 to FR-109). */
@@ -30,11 +30,17 @@ const REFUSED = ['dominio', 'cadastro', 'desativado'];
         }
         @case ('cadastro') {
           <p>O e-mail da sua conta já está ligado a outro cadastro do Castanha.</p>
-          <p>Procure a TI do TRE-PI, que pode liberar o e-mail para você entrar.</p>
+          <p>
+            Procure o Laboratório de Inovação Cajuína LAB, que pode liberar o e-mail para você
+            entrar.
+          </p>
         }
         @case ('desativado') {
           <p>O seu cadastro no Castanha está desativado.</p>
-          <p>Procure a TI do TRE-PI se precisar voltar a usar o Castanha.</p>
+          <p>
+            Procure o Laboratório de Inovação Cajuína LAB para reativar o cadastro, se precisar
+            voltar a usar o Castanha.
+          </p>
         }
         @default {
           <p>Tente de novo em alguns minutos. Se o problema continuar, procure a TI do TRE-PI.</p>

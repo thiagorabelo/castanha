@@ -1,10 +1,48 @@
 import uuid
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
 SCORES = ("cost_score", "feasibility_score", "execution_score")
+
+
+class PromptVersion(models.Model):
+    """The editable part of the prompt. Only `is_active` changes, and only by the services."""
+
+    FIRST = 1  # the original text; it can never be deleted, so it is the lock of every change
+
+    # Given by the database and never reused, so it identifies a version even after a deletion.
+    number = models.BigAutoField(verbose_name="número", primary_key=True)
+    text = models.TextField(verbose_name="texto")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        models.PROTECT,
+        related_name="+",
+        verbose_name="autor",
+        null=True,  # only version 1, created by the system
+        blank=True,
+    )
+    created_at = models.DateTimeField(verbose_name="criada em", default=timezone.now)
+    is_active = models.BooleanField(verbose_name="ativa", default=False)
+
+    class Meta:
+        verbose_name = "versão do prompt"
+        verbose_name_plural = "versões do prompt"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_active"], condition=Q(is_active=True), name="promptversion_one_active"
+            ),
+        ]
+
+    def __str__(self):
+        """Copied to the admin log: neither the author nor the text."""
+        return f"Versão {self.number} do prompt"
+
+    @property
+    def is_deletable(self):
+        return not self.is_active and self.number != self.FIRST
 
 
 class AIEvaluation(models.Model):
@@ -38,6 +76,15 @@ class AIEvaluation(models.Model):
         verbose_name="anexos não considerados", default=list, blank=True
     )
     model_name = models.CharField(verbose_name="modelo", max_length=255, blank=True, default="")
+    # The one of the last attempt; empty before the first one or if the version was deleted.
+    prompt_version = models.ForeignKey(
+        PromptVersion,
+        models.SET_NULL,
+        related_name="evaluations",
+        verbose_name="versão do prompt",
+        null=True,
+        blank=True,
+    )
     # Internal code; the author only sees that it failed.
     failure_reason = models.CharField(  # noqa: DJ001
         verbose_name="motivo da falha", max_length=50, null=True, blank=True

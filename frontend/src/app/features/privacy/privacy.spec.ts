@@ -68,6 +68,68 @@ describe('Privacy', () => {
     expect(page).toContain('sem o e-mail antigo nem o novo');
   });
 
+  describe('who sees and does what (spec 003, FR-311)', () => {
+    /** The text between the title of a part and the next one. */
+    async function part(title: string): Promise<string> {
+      const page = await open();
+      const heading = [...page.querySelectorAll('h2[tabindex="-1"]')].find(
+        (item) => item.textContent!.trim() === title,
+      )!;
+      let content = '';
+      for (
+        let item = heading.nextElementSibling;
+        item && item.tagName !== 'H2';
+        item = item.nextElementSibling
+      ) {
+        content += ` ${item.textContent}`;
+      }
+      return content.replace(/\s+/g, ' ');
+    }
+
+    it('"Como você entra": the Laboratório sees the records and deactivates accesses', async () => {
+      const content = await part('Como você entra');
+      expect(content).toContain('para que o Laboratório de Inovação possa investigar');
+      expect(content.match(/No Castanha, só o Laboratório vê esse registro\./g)).toHaveLength(2);
+      expect(content).toContain('quando o Laboratório desativa o seu acesso');
+    });
+
+    it('"Quais dados são tratados": who changed the prompt of the AI, and why it is kept', async () => {
+      expect(await part('Quais dados são tratados e para quê')).toMatch(
+        /Perfis e decisões:.*criou, reativou ou excluiu uma versão do prompt da IA.*para prestação de contas\./,
+      );
+    });
+
+    it('"Quem vê cada dado": one exception, with the votes in the admin', async () => {
+      const content = await part('Quem vê cada dado');
+      expect(content).toContain(
+        'Há uma só exceção: o Laboratório de Inovação pode ver o autor mesmo durante a votação',
+      );
+      expect(content).toMatch(/no admin.*pode ver e corrigir os votos, com as notas individuais/);
+      expect(content).toContain('Só o Laboratório vê quem mudou o prompt da IA.');
+    });
+
+    it('"Prazos": the records of decisions stay as long as the Castanha exists', async () => {
+      expect(await part('Por quanto tempo os dados são guardados')).toMatch(
+        /registros de decisões ficam guardados enquanto o Castanha existir/,
+      );
+    });
+
+    it('"Seus direitos": the officer decides and the Laboratório executes', async () => {
+      expect(await part('Seus direitos e contato')).toContain(
+        'O encarregado decide sobre o pedido, e o Laboratório de Inovação elimina os dados e libera e-mails no Castanha.',
+      );
+    });
+
+    it.each([
+      ['with the configuration', {}],
+      ['without the configuration', null],
+    ])('never mentions the TI nor the old name of the admin %s', async (_, config) => {
+      const page = await text(config);
+      expect(page).not.toMatch(/\bTI\b/);
+      expect(page).not.toMatch(/painel/i);
+    });
+  });
+
   it('still opens without the configuration', async () => {
     const page = await text(null);
     expect(page).toContain('Não foi possível carregar');

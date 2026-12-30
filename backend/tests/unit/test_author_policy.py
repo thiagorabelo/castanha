@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.accounts.policies import has_emergency_access
+from apps.accounts.policies import can_use_admin
 from apps.ideas.models import IdeaStatus
 from apps.ideas.policies import (
     can_see_ai_evaluation,
@@ -83,23 +83,29 @@ def test_author_and_lab_only(policy):
     assert not policy(UserFactory.build(is_lab=True), draft)
 
 
-def test_emergency_access_does_not_change_the_policy(settings):
-    user = UserFactory.build()
-    settings.EMERGENCY_ADMIN_USERS = [user.email]
+def test_the_admin_does_not_change_the_policy():
+    """The API never asks who may use the admin: the role alone decides (plan.md, FR-326)."""
+    member = UserFactory.build(is_lab=True)
+    assert can_use_admin(member)
+    draft = idea(S.DRAFT)
+    assert not can_view_idea(member, draft)
+    assert not can_see_ai_evaluation(member, draft)
+
+    it = UserFactory.build(email="ti1@tre-pi.example")
     target = idea(S.IN_REVIEW)
-    assert has_emergency_access(user)
-    assert not can_see_author(user, target)
-    assert not can_see_original_filename(user, target)
-    assert not can_see_ai_evaluation(user, target)
-    assert not can_view_idea(user, idea(S.DRAFT))
+    assert not can_use_admin(it)
+    assert not can_see_author(it, target)
+    assert not can_see_original_filename(it, target)
+    assert not can_see_ai_evaluation(it, target)
 
 
-def test_emergency_access_comes_only_from_the_configuration(settings):
-    user = UserFactory.build(is_lab=True, is_management=True)
-    assert not has_emergency_access(user)
-    assert not (user.is_staff or user.has_perm("ideas.change_idea") or user.has_module_perms("x"))
-    settings.EMERGENCY_ADMIN_USERS = [user.email]
-    assert user.is_staff and user.has_perm("ideas.change_idea") and user.has_module_perms("ideas")
-    user.is_active = False
-    assert not has_emergency_access(user)
-    assert not user.has_perm("ideas.change_idea")
+@pytest.mark.parametrize("is_active", [True, False])
+@pytest.mark.parametrize("is_lab", [True, False])
+@pytest.mark.parametrize("is_management", [True, False])
+def test_the_admin_is_for_active_lab_members(is_active, is_lab, is_management):
+    user = UserFactory.build(is_active=is_active, is_lab=is_lab, is_management=is_management)
+    expected = is_active and is_lab
+    assert can_use_admin(user) is expected
+    assert user.is_staff is expected
+    assert user.has_perm("ideas.change_idea") is expected
+    assert user.has_module_perms("ideas") is expected

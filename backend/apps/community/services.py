@@ -24,11 +24,6 @@ REFUSALS = {
         "lab_cannot_vote",
         "Quem integra o Laboratório de Inovação não avalia ideias.",
     ),
-    VoteBlock.EMERGENCY_ADMIN: (
-        403,
-        "emergency_admin_cannot_vote",
-        "Quem tem acesso ao painel de emergência não avalia ideias.",
-    ),
     VoteBlock.FORMER_LAB: (
         403,
         "former_lab_cannot_vote",
@@ -179,7 +174,7 @@ def _notify(commenter, idea, parent, text):
 
 
 def refresh_vote_totals(idea_ids):
-    """Recalculates the totals of these ideas, locked. For the emergency panel (research R11)."""
+    """Recalculates the totals of these ideas, locked. For the admin (FR-303)."""
     with transaction.atomic():
         for idea in Idea.objects.select_for_update().filter(pk__in=set(idea_ids)).order_by("pk"):
             idea.vote_sum, idea.vote_count = recalculated_totals(idea)

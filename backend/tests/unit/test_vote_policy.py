@@ -1,4 +1,4 @@
-"""`vote_block_reason`: the order of research R12 (T072; FR-031, FR-036, FR-037)."""
+"""`vote_block_reason`: the order of research R12 (T072; FR-031, FR-036, FR-304)."""
 
 from datetime import timedelta
 
@@ -51,16 +51,12 @@ def test_management_alone_may_vote():
     assert vote_block_reason(UserFactory(management=True), in_review()) is None
 
 
-def test_emergency_panel_access_blocks(settings):
-    user = UserFactory()
-    settings.EMERGENCY_ADMIN_USERS = [user.email]
-    assert vote_block_reason(user, in_review()) == VoteBlock.EMERGENCY_ADMIN
+def test_it_without_the_role_may_vote():
+    assert vote_block_reason(UserFactory(email="ti1@tre-pi.example"), in_review()) is None
 
 
-def test_an_inactive_person_in_the_configuration_has_no_panel_access(settings):
-    user = UserFactory(is_active=False)
-    settings.EMERGENCY_ADMIN_USERS = [user.email]
-    assert vote_block_reason(user, in_review()) is None
+def test_there_are_only_four_reasons_in_this_order():
+    assert VoteBlock.values == ["VOTING_CLOSED", "AUTHOR", "LAB", "FORMER_LAB"]
 
 
 def test_a_former_member_may_not_vote_on_ideas_published_before_leaving():
@@ -89,7 +85,7 @@ def test_a_reopened_vote_keeps_the_block_because_published_at_does_not_change():
     assert vote_block_reason(user, idea) == VoteBlock.FORMER_LAB
 
 
-def test_the_reasons_follow_the_order_of_research_r12(settings):
+def test_the_reasons_follow_the_order_of_research_r12():
     closed_author_lab = UserFactory(lab=True)
     idea = IdeaFactory(author=closed_author_lab, status=IdeaStatus.REVIEW_CLOSED)
     assert vote_block_reason(closed_author_lab, idea) == VoteBlock.VOTING_CLOSED
@@ -97,11 +93,6 @@ def test_the_reasons_follow_the_order_of_research_r12(settings):
     author_lab = UserFactory(lab=True)
     assert vote_block_reason(author_lab, in_review(author=author_lab)) == VoteBlock.AUTHOR
 
-    both = UserFactory(lab=True)
-    settings.EMERGENCY_ADMIN_USERS = [both.email]
-    assert vote_block_reason(both, in_review()) == VoteBlock.LAB
-
-    panel_and_former = UserFactory()
-    settings.EMERGENCY_ADMIN_USERS = [panel_and_former.email]
-    left_lab(panel_and_former, days_ago=1)
-    assert vote_block_reason(panel_and_former, in_review()) == VoteBlock.EMERGENCY_ADMIN
+    back_in_lab = UserFactory(lab=True)
+    left_lab(back_in_lab, days_ago=1)
+    assert vote_block_reason(back_in_lab, in_review()) == VoteBlock.LAB

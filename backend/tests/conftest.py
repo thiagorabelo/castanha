@@ -1,13 +1,43 @@
 import contextlib
 
 import pytest
+from django.apps import apps
 from django.contrib.sessions.models import Session
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.db import connections
+from django.db.models.signals import post_migrate
+from django.dispatch import receiver
 from django.test import Client
 
+from apps.ai_evaluation.models import PromptVersion
 from tests.factories import AttachmentFactory, UserFactory
 from tests.support.oidc import FakeProvider
+from tests.support.prompts import initial_text
+
+
+@receiver(post_migrate, sender=apps.get_app_config("ai_evaluation"))
+def _restore_the_first_prompt_version(using, **kwargs):
+    """A test with `transaction=True` ends by emptying the tables, version 1 included (R305).
+
+    Django sends this signal after that. Without this, `--reuse-db` would keep the database
+    without the version that only the migration creates.
+    """
+    connection = connections[using]
+    table = PromptVersion._meta.db_table
+    if table not in connection.introspection.table_names():
+        return
+    versions = PromptVersion.objects.using(using)
+    if versions.filter(pk=1).exists():
+        return
+    versions.create(number=1, text=initial_text(), is_active=True)
+    with connection.cursor() as cursor:  # an explicit number does not move the sequence
+        cursor.execute("SELECT pg_get_serial_sequence(%s, 'number')", [table])
+        [sequence] = cursor.fetchone()
+        cursor.execute(
+            f"SELECT setval(%s, GREATEST(1, (SELECT last_value FROM {sequence})))",  # noqa: S608
+            [sequence],
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -15,7 +45,6 @@ def _stable_settings(settings):
     """Tests must not depend on the developer's .env."""
     settings.APP_BASE_URL = "http://localhost:8080"
     settings.LAB_INITIAL_MEMBERS = []
-    settings.EMERGENCY_ADMIN_USERS = []
     settings.AI_ENABLED = False
 
 
@@ -96,10 +125,3 @@ def lab_client(db):
 @pytest.fixture
 def management_client(db):
     return logged_in(UserFactory(management=True))
-
-
-@pytest.fixture
-def emergency_client(db, settings):
-    user = UserFactory()
-    settings.EMERGENCY_ADMIN_USERS = [user.email]
-    return logged_in(user)

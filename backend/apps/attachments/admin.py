@@ -1,4 +1,4 @@
-"""Attachments in the emergency panel: viewed and deleted, never served (FR-021, FR-089)."""
+"""Attachments in the admin: viewed and deleted, never served (FR-021, FR-089)."""
 
 from django.contrib import admin
 

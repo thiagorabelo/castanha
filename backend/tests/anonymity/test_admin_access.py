@@ -1,7 +1,7 @@
-"""Who enters the emergency panel (T137; FR-007, FR-009, research R11).
+"""Who enters the admin (T137, T503; FR-009, FR-301, FR-302, FR-309, SC-301).
 
-Access comes only from the configuration (EMERGENCY_ADMIN_USERS) and `is_active`: the roles grant
-nothing, nobody can grant it from the panel, and the API stays the same for those who have it.
+Access is the Laboratório role of an active person, checked on every request. No list in the
+configuration grants it, and the API stays the same for those who have it.
 """
 
 from urllib.parse import urlsplit
@@ -11,10 +11,13 @@ from django.contrib import admin
 from django.contrib.sessions.models import Session
 from django.test import Client
 
-from apps.accounts.models import User
+from apps.accounts.models import RoleGrant, User
+from apps.accounts.services import revoke_role
 from tests.conftest import logged_in
 from tests.factories import IdeaFactory, UserFactory
+from tests.support.admin import admin_url, entries, form_data
 from tests.support.oidc import FAKE_CPF, FAKE_VINCULO
+from tests.support.settings import load_settings
 
 pytestmark = pytest.mark.django_db
 
@@ -57,120 +60,159 @@ def test_there_is_no_password_form():
     assert urlsplit(response["Location"]).path == "/oidc/authenticate/"
 
 
-@pytest.mark.parametrize("role", ["server", "lab", "management", "lab_and_management"])
+@pytest.mark.parametrize("management", [False, True])
 @pytest.mark.parametrize("url", PAGES)
-def test_roles_do_not_open_the_panel(role, url):
-    user = UserFactory(is_lab="lab" in role, is_management="management" in role)
-    response = logged_in(user).get(url)
-    assert response.status_code == 403
+def test_the_lab_enters_with_or_without_the_management_role(management, url):
+    client = logged_in(UserFactory(lab=True, management=management))
+    assert client.get(url).status_code == 200
 
 
-def test_the_e_mail_in_the_configuration_opens_it(settings):
-    user = UserFactory(email="ti1@tre-pi.example")
+@pytest.mark.parametrize("url", PAGES)
+def test_nobody_else_enters(outsider, url):
+    """A server, Management and IT without the role."""
+    assert outsider.get(url).status_code == 403
+
+
+def test_the_old_list_in_the_environment_has_no_effect(settings):
+    """A forgotten variable grants nothing and does not stop the system (FR-302, SC-307)."""
+    loaded = load_settings(EMERGENCY_ADMIN_USERS="ti1@tre-pi.example")
+    assert "EMERGENCY_ADMIN_USERS" not in loaded
     settings.EMERGENCY_ADMIN_USERS = ["ti1@tre-pi.example"]
-    client = logged_in(user)
-    for url in PAGES:
-        assert client.get(url).status_code == 200, url
+    client = logged_in(UserFactory(email="ti1@tre-pi.example"))
+    assert client.get("/admin/").status_code == 403
 
 
-def test_the_comparison_ignores_case(settings):
-    user = UserFactory(email="ti1@tre-pi.example")
-    settings.EMERGENCY_ADMIN_USERS = ["ti1@tre-pi.example"]
-    User.objects.filter(pk=user.pk).update(email="TI1@tre-pi.example")
-    user.refresh_from_db()
-    assert logged_in(user).get("/admin/").status_code == 200
+def test_being_an_initial_member_without_the_role_does_not_open_it(settings):
+    settings.LAB_INITIAL_MEMBERS = ["lab9@tre-pi.example"]
+    client = logged_in(UserFactory(email="lab9@tre-pi.example"))
+    assert client.get("/admin/").status_code == 403
 
 
-def test_access_ends_when_the_e_mail_leaves_the_configuration(emergency_client, settings):
-    assert emergency_client.get("/admin/").status_code == 200
-    settings.EMERGENCY_ADMIN_USERS = []
-    assert emergency_client.get("/admin/").status_code == 403
+# --- Losing the access (FR-301) --------------------------------------------------------------
 
 
-def test_access_ends_when_the_person_is_deactivated(emergency_client):
-    assert emergency_client.get("/admin/").status_code == 200
-    User.objects.filter(pk=emergency_client.user.pk).update(is_active=False)
-    location = _final_location(emergency_client, "/admin/")
+def _lose_the_role(user):
+    revoke_role(UserFactory(lab=True), user, RoleGrant.Role.LAB)
+
+
+def _be_deactivated(user):
+    User.objects.filter(pk=user.pk).update(is_active=False)
+
+
+def test_access_ends_on_the_request_after_losing_the_role(lab_client):
+    assert lab_client.get("/admin/").status_code == 200
+    _lose_the_role(lab_client.user)
+    assert lab_client.get("/admin/").status_code == 403
+
+
+def test_access_ends_when_the_person_is_deactivated(lab_client):
+    assert lab_client.get("/admin/").status_code == 200
+    _be_deactivated(lab_client.user)
+    location = _final_location(lab_client, "/admin/")
     assert urlsplit(location).path == "/oidc/authenticate/"
 
 
-def test_nothing_in_the_database_grants_access(emergency_client):
-    """The panel shows no field that could open it to someone else."""
+@pytest.mark.parametrize("lose", [_lose_the_role, _be_deactivated])
+def test_a_form_already_open_saves_nothing(lab_client, lose):
+    """The submission is the next request: refused, not saved and not logged (CHK311)."""
+    idea = IdeaFactory(title="Título original")
+    url = admin_url(idea, "change")
+    data = form_data(lab_client.get(url), title="Título trocado")
+    lose(lab_client.user)
+
+    response = lab_client.post(url, data)
+
+    if lose is _lose_the_role:
+        assert response.status_code == 403
+    else:
+        assert response.status_code == 302
+        location = _final_location(lab_client, response["Location"])
+        assert urlsplit(location).path == "/oidc/authenticate/"
+    idea.refresh_from_db()
+    assert idea.title == "Título original"
+    assert not entries()
+
+
+def test_no_other_field_grants_access(lab_client):
+    """Besides the role, the admin shows no field that could open it to someone else."""
     other = UserFactory()
-    page = emergency_client.get(f"/admin/accounts/user/{other.pk}/change/").content.decode()
+    page = lab_client.get(f"/admin/accounts/user/{other.pk}/change/").content.decode()
     for name in ("is_staff", "is_superuser", "user_permissions", "groups", "password"):
         assert f'name="{name}"' not in page
 
 
-def test_no_password_change(emergency_client):
-    assert emergency_client.get("/admin/password_change/").status_code == 404
-    assert emergency_client.get("/admin/password_change/done/").status_code == 404
-    assert b"password_change" not in emergency_client.get("/admin/").content
+def test_no_password_change(lab_client):
+    assert lab_client.get("/admin/password_change/").status_code == 404
+    assert lab_client.get("/admin/password_change/done/").status_code == 404
+    assert b"password_change" not in lab_client.get("/admin/").content
 
 
-def test_sign_out_leads_to_the_confirmation_of_the_catalog(emergency_client, settings):
+def test_sign_out_leads_to_the_confirmation_of_the_catalog(lab_client, settings):
     """The session ends only when the person confirms there, as in the rest of the system.
 
-    The address is the public one: the panel may be open straight on the backend (T208).
+    The address is the public one: the admin may be open straight on the backend (T208).
     """
     settings.APP_BASE_URL = "https://castanha.test"
-    response = emergency_client.post("/admin/logout/")
+    response = lab_client.post("/admin/logout/")
     assert response.status_code == 302
     assert response["Location"] == "https://castanha.test/sair"
-    assert emergency_client.get("/api/v1/me").status_code == 200
-    assert emergency_client.get("/admin/").status_code == 200
+    assert lab_client.get("/api/v1/me").status_code == 200
+    assert lab_client.get("/admin/").status_code == 200
 
 
-def test_the_panel_links_to_the_catalog_and_shows_the_name_of_the_system(
-    emergency_client, settings
-):
-    """The link is absolute: the panel may be open straight on the backend (T208)."""
+def test_the_admin_links_to_the_catalog_and_shows_the_name_of_the_system(lab_client, settings):
+    """The link is absolute: the admin may be open straight on the backend (T208)."""
     settings.APP_BASE_URL = "https://castanha.test"
-    page = emergency_client.get("/admin/").content.decode()
+    page = lab_client.get("/admin/").content.decode()
     assert '<a href="https://castanha.test/ideias">Ir para o catálogo</a>' in page
-    assert "Painel de emergência — Castanha</title>" in page
+    assert "| Admin — Castanha</title>" in page
+    assert '<div id="site-name"><a href="/admin/">Admin</a></div>' in page
 
 
-def test_sign_out_only_by_post(emergency_client):
-    assert emergency_client.get("/admin/logout/").status_code == 405
-    assert emergency_client.get("/admin/").status_code == 200
+def test_sign_out_only_by_post(lab_client):
+    assert lab_client.get("/admin/logout/").status_code == 405
+    assert lab_client.get("/admin/").status_code == 200
 
 
-def test_the_panel_carries_its_warning(emergency_client):
-    page = emergency_client.get("/admin/").content.decode()
-    assert "Painel de emergência" in page
-    assert "nenhum e-mail é enviado" in page
+def test_there_is_no_fixed_warning(lab_client):
+    """The guidance is in docs/incidentes.md (FR-309)."""
+    page = lab_client.get("/admin/").content.decode()
+    assert 'role="note"' not in page
+    assert "nenhum e-mail é enviado" not in page
+    assert "emergência" not in page.lower()
 
 
-def test_the_api_does_not_change_for_who_has_access(settings, secret_author, assert_anonymous):
-    """The panel is the exception of FR-007; the catalog still hides the author (FR-060)."""
+def test_only_the_role_changes_what_the_api_shows(lab_client, secret_author, assert_anonymous):
+    """IT sees what any server sees, and the admin gives nothing in the API (FR-301, FR-326)."""
     from apps.ideas.lifecycle import transition
     from apps.ideas.models import ActorRole, IdeaStatus
 
     idea = IdeaFactory(author=secret_author)
     transition(idea, IdeaStatus.IN_REVIEW, secret_author, ActorRole.AUTHOR)
-    it = UserFactory()
     plain = logged_in(UserFactory())
-    settings.EMERGENCY_ADMIN_USERS = [it.email]
-    client = logged_in(it)
+    it = logged_in(UserFactory(email="ti1@tre-pi.example"))
 
-    me = client.get("/api/v1/me").json()
+    me = it.get("/api/v1/me").json()
     assert set(me) == set(plain.get("/api/v1/me").json())
+    assert set(me) == set(lab_client.get("/api/v1/me").json())
     assert me["is_lab"] is False
     assert me["is_management"] is False
 
     for url in (f"/api/v1/ideas/{idea.pk}", "/api/v1/ideas", "/api/v1/dashboard/ranking"):
-        response = client.get(url)
+        response = it.get(url)
         assert response.status_code == plain.get(url).status_code, url
         assert_anonymous(response)
 
-    # In the panel, the author is shown.
-    page = client.get(f"/admin/ideas/idea/{idea.pk}/change/").content.decode()
-    assert str(secret_author.pk) in page or secret_author.full_name in page
+    # In the admin, the Laboratório sees the author; IT does not get there.
+    url = f"/admin/ideas/idea/{idea.pk}/change/"
+    assert str(secret_author.pk) in lab_client.get(url).content.decode()
+    response = it.get(url)
+    assert response.status_code == 403
+    assert_anonymous(response)
 
 
-def test_the_panel_never_shows_cpf_or_vinculo(emergency_client, keycloak):
-    """FR-007, FR-111: the session keeps the ID token with them, but no page shows it."""
+def test_the_admin_never_shows_cpf_or_vinculo(lab_client, keycloak):
+    """FR-111, FR-305: the session keeps the ID token with them, but no page shows it."""
     keycloak.login(Client())
     person = User.objects.get(oidc_sub="sub-maria")
     pages = [
@@ -179,12 +221,12 @@ def test_the_panel_never_shows_cpf_or_vinculo(emergency_client, keycloak):
         "/admin/",
     ]
     for url in pages:
-        response = emergency_client.get(url)
+        response = lab_client.get(url)
         assert response.status_code == 200, url
         body = response.content.decode()
         assert FAKE_CPF not in body and FAKE_VINCULO not in body, url
 
 
-def test_sessions_are_not_in_the_panel(emergency_client):
+def test_sessions_are_not_in_the_admin(lab_client):
     assert Session not in admin.site._registry
-    assert emergency_client.get("/admin/sessions/session/").status_code == 404
+    assert lab_client.get("/admin/sessions/session/").status_code == 404

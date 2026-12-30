@@ -11,9 +11,9 @@ def evaluate_idea(evaluation_id):
     started = services.start(evaluation_id)
     if started is None:
         return
-    run, payload = started
+    run, payload, prompt_text = started
     try:
-        result = client.evaluate(payload)
+        result = client.evaluate(payload, prompt_text)
     except client.TransientError as exc:
         services.postpone(run, is_timeout=exc.is_timeout)
     except client.PermanentError as exc:

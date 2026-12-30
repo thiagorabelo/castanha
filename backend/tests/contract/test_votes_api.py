@@ -56,8 +56,12 @@ def test_lab_cannot_vote(lab_client, idea):
     assert code(vote(lab_client, idea, 3)) == (403, "lab_cannot_vote")
 
 
-def test_emergency_admin_cannot_vote(emergency_client, idea):
-    assert code(vote(emergency_client, idea, 3)) == (403, "emergency_admin_cannot_vote")
+def test_it_without_the_role_may_vote(idea):
+    """Access to the admin is no longer a reason of its own (FR-304)."""
+    client = logged_in(UserFactory(email="ti1@tre-pi.example"))
+    assert vote(client, idea, 3).status_code == 200
+    body = client.get(f"/api/v1/ideas/{idea.pk}").json()
+    assert (body["can_vote"], body["vote_block_reason"]) == (True, None)
 
 
 def test_former_lab_cannot_vote_on_an_idea_published_before_leaving(idea):
@@ -130,11 +134,13 @@ def test_voters_are_paginated(user_client, idea):
     assert (len(body["items"]), body["count"]) == (2, 3)
 
 
-def test_nobody_gets_the_stars_of_someone_else(lab_client, management_client, emergency_client):
-    idea = IdeaFactory(status=IdeaStatus.IN_REVIEW)
+def test_nobody_gets_the_stars_of_someone_else(lab_client, management_client):
+    """Not even a Laboratório member who wrote the idea and sees the votes in the admin."""
+    author = UserFactory(lab=True)
+    idea = IdeaFactory(author=author, status=IdeaStatus.IN_REVIEW)
     voter = UserFactory(full_name="Votante Reservado")
     VoteFactory(idea=idea, voter=voter, stars=1)
-    for client in (lab_client, management_client, emergency_client, logged_in(UserFactory())):
+    for client in (lab_client, management_client, logged_in(author), logged_in(UserFactory())):
         detail = client.get(f"/api/v1/ideas/{idea.pk}")
         voters = client.get(f"/api/v1/ideas/{idea.pk}/voters")
         assert detail.json()["my_vote"] is None

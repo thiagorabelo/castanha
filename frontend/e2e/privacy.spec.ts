@@ -14,7 +14,8 @@ test('the footer leads to the privacy page, without login @a11y', async ({ page 
     'nome, e-mail institucional', // data and purpose
     'O nome de quem vota e de quem comenta é visível a todos',
     'A nota que cada pessoa deu não é exibida',
-    'Laboratório de Inovação e a TI',
+    'Há uma só exceção: o Laboratório de Inovação', // who sees the author (spec 003, FR-311)
+    'no admin',
     'apagados 90 dias', // e-mails
     'apagado 90 dias depois da tentativa', // refusals (FR-107)
     'enquanto o Castanha existir',
@@ -26,6 +27,20 @@ test('the footer leads to the privacy page, without login @a11y', async ({ page 
   }
   await expectNoA11yViolations(page);
   expect((await page.request.get('/api/v1/me')).status()).toBe(401);
+});
+
+test('no other public page mentions the admin (FR-310)', async ({ page }) => {
+  for (const url of [
+    '/',
+    '/sair',
+    ...['dominio', 'cadastro', 'desativado', 'falha'].map(
+      (reason) => `/acesso-recusado?motivo=${reason}`,
+    ),
+  ]) {
+    await page.goto(url);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(/\badmin\b|painel de/i);
+  }
 });
 
 test('the keyboard reaches the content through the skip link @a11y', async ({ page }) => {

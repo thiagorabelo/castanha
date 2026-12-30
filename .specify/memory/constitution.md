@@ -35,16 +35,14 @@ melhorar a proposta, mas não pode virar um filtro opaco.
 
 - Durante a avaliação pela comunidade, a identidade do autor da ideia NÃO DEVE ser exibida em
   nenhuma tela, resposta de API ou notificação acessível a outros usuários, inclusive aos que têm
-  o perfil Gestão.
-- Há somente duas exceções:
-  - membros do Laboratório de Inovação PODEM ver a identidade do autor durante a avaliação, para
-    apoiar a curadoria;
-  - pessoas da TI autorizadas PODEM vê-la no painel de emergência, que DEVE ser usado só para
-    modificações nos dados não previstas nas demais telas. O acesso DEVE ser restrito a pessoas
-    definidas por configuração e autenticadas com a conta institucional. Os perfis Laboratório e
-    Gestão não dão acesso ao painel. Cada alteração feita nele DEVE ser registrada (quem, o quê,
-    quando).
-- Quem vê o autor por uma dessas exceções NÃO DEVE divulgá-lo pelo sistema a outros usuários.
+  o perfil Gestão e às pessoas da TI.
+- Há somente uma exceção: membros do Laboratório de Inovação PODEM ver a identidade do autor
+  durante a avaliação, para apoiar a curadoria. Eles NÃO DEVEM divulgá-la pelo sistema a outros
+  usuários.
+- O admin DEVE ser usado só para edições que as telas não permitem:
+  - o acesso DEVE vir do perfil Laboratório, com autenticação pela conta institucional; NÃO DEVE
+    existir lista de pessoas autorizadas na configuração, e nenhum outro perfil dá acesso;
+  - cada alteração feita nele DEVE ser registrada (quem, o quê, quando).
 - O autor é revelado na primeira vez em que a avaliação é encerrada, inclusive quando a ideia é
   levada à gestão ou priorizada. Uma vez revelado, o autor DEVE permanecer visível, mesmo que a
   votação seja reaberta.
@@ -53,9 +51,10 @@ melhorar a proposta, mas não pode virar um filtro opaco.
 **Justificativa**: a ideia deve ser julgada pelo conteúdo, não por quem a propôs. Identificar
 avaliadores e comentaristas mantém a discussão responsável. O Laboratório precisa saber quem é
 o autor para fazer a curadoria e não vota as ideias. Por isso a exceção não compromete a
-imparcialidade da comunidade nem a da Gestão. A TI precisa ver os dados reais para corrigir
-situações imprevistas; o acesso restrito e o registro das alterações limitam esse risco. Ocultar de
-novo um autor já revelado não restauraria o anonimato e só criaria uma falsa sensação de sigilo.
+imparcialidade da comunidade nem a da Gestão. Como o admin mostra os dados reais, só
+o Laboratório, que já pode ver o autor, tem acesso a ele; o registro das alterações permite conferir
+o que foi mudado. Ocultar de novo um autor já revelado não restauraria o anonimato e só criaria uma
+falsa sensação de sigilo.
 
 ### IV. Pouco Atrito e Acessibilidade
 
@@ -134,9 +133,10 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
 - Nas tarefas, os testes DEVEM vir antes da implementação correspondente (Princípio I).
 - Uma mudança só pode ser integrada com todos os testes passando.
 - Toda revisão de código DEVE verificar, no mínimo:
-  - anonimato do autor durante a avaliação, incluindo as exceções restritas ao Laboratório e
-    ao painel de emergência da TI (com acesso por configuração e registro das alterações) e a
-    permanência da revelação após reabertura (Princípio III);
+  - anonimato do autor durante a avaliação (identidade visível só ao próprio autor e ao
+    Laboratório) e permanência da revelação após reabertura (Princípio III);
+  - acesso ao admin somente pelo perfil Laboratório, com registro de cada alteração
+    (Princípio III);
   - dados enviados à IA e tratamento de anexos (Princípio V);
   - acessibilidade das telas novas ou alteradas (Princípio IV).
 
@@ -152,4 +152,4 @@ usuários. Proteção de dados e segurança não podem ser adicionadas depois.
 - Planos e revisões DEVEM verificar a conformidade com estes princípios.
 - Qualquer complexidade extra DEVE ser justificada.
 
-**Version**: 1.6.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-22
+**Version**: 2.0.0 | **Ratified**: 2026-12-16 | **Last Amended**: 2026-12-29

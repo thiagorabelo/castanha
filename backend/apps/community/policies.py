@@ -1,4 +1,4 @@
-"""Who may vote on an idea (research R12; FR-031, FR-033, FR-036, FR-037).
+"""Who may vote on an idea (research R12; FR-031, FR-033, FR-036, FR-304).
 
 The vote service and the `can_vote` field use this one function.
 """
@@ -6,7 +6,6 @@ The vote service and the `can_vote` field use this one function.
 from django.db import models
 
 from apps.accounts.models import RoleGrant
-from apps.accounts.policies import has_emergency_access
 from apps.ideas.models import IdeaStatus
 
 
@@ -14,7 +13,6 @@ class VoteBlock(models.TextChoices):
     VOTING_CLOSED = "VOTING_CLOSED"
     AUTHOR = "AUTHOR"
     LAB = "LAB"
-    EMERGENCY_ADMIN = "EMERGENCY_ADMIN"
     FORMER_LAB = "FORMER_LAB"
 
 
@@ -39,8 +37,6 @@ def vote_block_reason(user, idea):
         return VoteBlock.AUTHOR
     if user.is_lab:
         return VoteBlock.LAB
-    if has_emergency_access(user):
-        return VoteBlock.EMERGENCY_ADMIN
     if _left_lab_after(user, idea):
         return VoteBlock.FORMER_LAB
     return None

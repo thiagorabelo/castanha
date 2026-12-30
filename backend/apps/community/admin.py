@@ -1,4 +1,4 @@
-"""Votes and comments in the emergency panel (FR-007, FR-089, research R8, R11)."""
+"""Votes and comments in the admin (FR-089, FR-303, FR-305, research R8)."""
 
 from django import forms
 from django.contrib import admin
@@ -17,10 +17,11 @@ class VoteForm(forms.ModelForm):
 
 @admin.register(Vote)
 class VoteAdmin(admin.ModelAdmin):
-    """Shows the stars (exception of FR-007) and keeps the totals of the idea right."""
+    """Shows the stars (only here, FR-303) and keeps the totals of the idea right."""
 
     form = VoteForm
     list_display = ["idea", "voter_name", "stars", "updated_at"]
+    ordering = ["-updated_at", "-pk"]
     raw_id_fields = ["idea", "voter"]
     list_select_related = ["voter"]
     readonly_fields = ["updated_at"]

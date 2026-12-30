@@ -35,7 +35,7 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 APP_BASE_URL = _required("APP_BASE_URL").rstrip("/")
 
 INSTALLED_APPS = [
-    "config.apps.EmergencyAdminConfig",
+    "config.apps.CastanhaAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -121,7 +121,6 @@ LOGIN_REDIRECT_URL = "/ideias"
 LOGIN_URL = "/oidc/authenticate/"
 
 LAB_INITIAL_MEMBERS = _lowercase_list("LAB_INITIAL_MEMBERS")
-EMERGENCY_ADMIN_USERS = _lowercase_list("EMERGENCY_ADMIN_USERS")
 
 # --- Session, cookies and CSRF (FR-009) -----------------------------------------------------
 

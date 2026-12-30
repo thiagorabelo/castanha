@@ -1,6 +1,6 @@
 # Data Model: Catálogo de Ideias de Inovação do TRE-PI — MVP
 
-**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-18 | **Plano**: [plan.md](./plan.md)
+**Feature**: `001-catalogo-ideias-mvp` | **Data**: 2026-12-17, atualizado em 2026-12-30 | **Plano**: [plan.md](./plan.md)
 
 Banco: PostgreSQL 18. Os nomes de tabelas e campos estão em inglês (constituição) e as
 descrições, em português. Toda chave primária pública é UUID, para não expor a contagem nem a
@@ -18,6 +18,8 @@ User 1───* Idea 1───* Attachment
   │          └ 1───* Notification *───1 User (recipient)
   └ 1───* RoleGrant (subject, actor)
 
+PromptVersion 1───* AIEvaluation   (PromptVersion.author → User)
+
 AccessRefusal   (sem relação com User)
 ```
 
@@ -33,7 +35,7 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 | oidc_sub | varchar(255) | único, obrigatório; claim `sub` do provedor ativo; única chave usada para reconhecer a pessoa no login (research R2) |
 | username | varchar(254) | único; `preferred_username` do Keycloak; atualizado a cada login |
 | full_name | varchar(255) | obrigatório; atualizado a cada login |
-| email | email (254) | obrigatório; institucional; em minúsculas; único (`UNIQUE` em `lower(email)`); atualizado a cada login; usado em `LAB_INITIAL_MEMBERS` e `EMERGENCY_ADMIN_USERS` |
+| email | email (254) | obrigatório; institucional; em minúsculas; único (`UNIQUE` em `lower(email)`); atualizado a cada login; usado em `LAB_INITIAL_MEMBERS` |
 | is_lab | bool | padrão `false`; perfil Laboratório |
 | is_management | bool | padrão `false`; perfil Gestão |
 | is_active | bool | padrão `true`; `false` bloqueia o acesso no pedido seguinte e o login (FR-009) |
@@ -44,15 +46,18 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
   token nunca viram campos do `User` (FR-111).
 - **Troca de e-mail no login** (FR-102): se um usuário ativo entra com e-mail diferente, o cadastro é
   atualizado e um `EmailChange` é criado na mesma transação.
-- **Sessões apagadas na hora** (FR-111): ao passar `is_active` de `true` para `false` no painel, e nas
+- **Sessões apagadas na hora** (FR-111): ao passar `is_active` de `true` para `false` no admin, e nas
   ações "Eliminar dados pessoais" e "Liberar e-mail", as sessões não vencidas do usuário são
   apagadas (research R2).
-- Acesso ao painel de emergência (FR-007): **calculado**, não armazenado:
-  `is_active and email in EMERGENCY_ADMIN_USERS` (research R11). Independe de `is_lab` e
-  `is_management`.
+- Acesso ao admin (FR-007): **calculado** a cada pedido, não armazenado: `is_active and is_lab`
+  ([research da 003](../003-admin-prompt-ia/research.md), R301). Independe de `is_management` e da
+  configuração.
+- **Laboratório sem membro ativo** (FR-006): no login de um usuário ativo cujo e-mail está em
+  `LAB_INITIAL_MEMBERS`, `is_lab` passa a `true`, com um `RoleGrant` sem `actor`. Havendo membro ativo, a
+  lista só vale na criação do cadastro.
 - **E-mail já cadastrado com outro `oidc_sub`** (FR-108): a entrada é recusada e nada é criado nem
   alterado.
-- No painel, `oidc_sub`, `username`, `email` e `full_name` são somente leitura. A ação "Eliminar dados
+- No admin, `oidc_sub`, `username`, `email` e `full_name` são somente leitura. A ação "Eliminar dados
   pessoais" (FR-102, research R14) troca os três últimos por valores neutros e únicos, desativa o usuário e apaga as
   `Notification` destinadas a ele e as suas ideias em `DRAFT`, com anexos, e
   retira `is_lab` e `is_management`, com um `RoleGrant` `REVOKE` para cada perfil que havia. A ação "Liberar e-mail" (FR-110, research R11) troca só `username` e
@@ -68,7 +73,7 @@ Modelo de usuário próprio (`AUTH_USER_MODEL`), criado no primeiro login OIDC (
 ## RoleGrant (`accounts.RoleGrant`)
 
 Registro de concessões e revogações (FR-004, FR-005, FR-006). A aplicação nunca o altera. No
-painel de emergência é somente leitura, sem inclusão nem exclusão; só o serviço de perfis o cria.
+admin é somente leitura, sem inclusão nem exclusão; só o serviço de perfis o cria.
 
 A saída mais recente do Laboratório é o último registro com `role=LAB` e `action=REVOKE` do
 usuário. Ela define em quais ideias um ex-membro pode votar (FR-036, research R12). Índice:
@@ -80,7 +85,7 @@ usuário. Ela define em quais ideias um ex-membro pode votar (FR-036, research R
 | subject | FK User | quem recebe ou perde o perfil |
 | role | enum `LAB`, `MANAGEMENT` | |
 | action | enum `GRANT`, `REVOKE` | |
-| actor | FK User, nulo | nulo = sistema (membros iniciais, FR-006) |
+| actor | FK User, nulo | nulo = sistema (lista de FR-006, no primeiro acesso ou sem membro ativo) |
 | created_at | timestamptz | |
 
 ## AccessRefusal (`accounts.AccessRefusal`)
@@ -95,7 +100,7 @@ Recusa de conta de fora dos domínios institucionais (FR-001, FR-107, research R
 
 - Não guarda nome, `sub`, IP nem outro dado, e não cria `User`. Outros motivos de recusa não geram
   registro.
-- Visível só no painel de emergência, sem inclusão nem alteração.
+- Visível só no admin, sem inclusão nem alteração.
 - **Retenção**: um *job* diário apaga o registro quando
   `created_at < agora - ACCESS_REFUSAL_RETENTION_DAYS` (padrão 90).
 
@@ -112,9 +117,9 @@ Registro de cada troca de e-mail percebida no login (FR-102, FR-103, research R2
 | created_at | timestamptz | data e hora do login com o novo e-mail; indexado |
 
 - Não guarda o e-mail antigo nem o novo, nem outro dado do acesso.
-- Criado só pelo `sign_in`. As trocas feitas pelas ações do painel ("Eliminar dados pessoais",
+- Criado só pelo `sign_in`. As trocas feitas pelas ações do admin ("Eliminar dados pessoais",
   "Liberar e-mail") já ficam no `LogEntry` e não geram `EmailChange`.
-- No painel de emergência: somente leitura, sem inclusão, alteração nem exclusão.
+- No admin: somente leitura, sem inclusão, alteração nem exclusão.
 - **Retenção**: como os demais registros de auditoria, enquanto o catálogo existir (FR-103). A
   eliminação de dados (FR-102) o mantém, porque ele só aponta para o cadastro, que fica neutro.
 
@@ -124,7 +129,7 @@ Modelo nativo do Django, sem campos novos. Cada sessão guarda o ID token inteir
 (`oidc_id_token`), com CPF, `vinculoTre` e os demais dados do perfil enviados pelo Keycloak, só para
 a saída (FR-009, FR-111).
 
-- Não é registrada no painel de emergência e nunca é entregue à SPA.
+- Não é registrada no admin e nunca é entregue à SPA.
 - Apagada: ao sair; na desativação, em "Liberar e-mail" e em "Eliminar dados pessoais"; e pelo
   `clearsessions` do *job* diário de retenção, no máximo 1 dia depois de vencer.
 
@@ -215,7 +220,7 @@ exclusivo de MANAGEMENT. Nesse caso, o papel registrado é o escolhido na ação
 | Campo | Tipo | Regras |
 |-------|------|--------|
 | id | UUID PK | |
-| idea | FK Idea (CASCADE) | só é criado ou removido com a ideia em DRAFT; exceção: exclusão pela TI no painel (FR-089) |
+| idea | FK Idea (CASCADE) | só é criado ou removido com a ideia em DRAFT; exceção: exclusão pelo Laboratório no admin (FR-089) |
 | storage_key | varchar | `attachments/<uuid4>`, aleatório; sem o nome original |
 | original_name | varchar(255) | visível só ao autor e ao Laboratório (FR-029) |
 | display_name | varchar(64) | `anexo-<8 hex>.<ext>`; gerado no envio |
@@ -249,6 +254,7 @@ Regra: no máximo `ATTACHMENT_MAX_COUNT` (padrão 5) por ideia, validado no serv
 | suggestions | text | obrigatório se DONE |
 | skipped_attachments | jsonb | lista de `display_name` não considerados |
 | model_name | varchar | modelo configurado usado |
+| prompt_version | FK PromptVersion (`SET_NULL`), nulo | versão do prompt usada; gravada em cada `PENDING → RUNNING`; nula se nunca começou ou se a versão foi excluída. Só aparece no admin, nunca em `AIEvaluationOut` |
 | failure_reason | varchar, nulo | interno; o autor vê só "falhou" |
 | attempts | smallint | padrão 0; tentativas do ciclo atual; volta a 0 a cada novo ciclo; não passa de `AI_MAX_ATTEMPTS` |
 | timeout_cycles | smallint | padrão 0; ciclos seguidos encerrados por tempo excedido com a IA respondendo a outras ideias |
@@ -291,6 +297,27 @@ ser religada (FR-105).
 
 ---
 
+## PromptVersion (`ai_evaluation.PromptVersion`)
+
+A parte editável do prompt da IA. A parte fixa fica no código. As regras completas estão no
+[modelo da 003](../003-admin-prompt-ia/data-model.md).
+
+| Campo | Tipo | Regras |
+|-------|------|--------|
+| number | bigint PK, automático | crescente a partir de 1; nunca reutilizado; pode haver saltos |
+| text | text | 1 a 10.000 caracteres, sem contar os espaços das pontas; sem dados de pessoas (a tela lembra, o sistema não verifica) |
+| author | FK User (PROTECT), nulo | nulo só na versão 1, a inicial |
+| created_at | timestamptz | |
+| is_active | bool | no máximo uma linha verdadeira (`UniqueConstraint` condicional) |
+
+- **Imutável**: só `is_active` muda, ao criar outra versão ou reativar uma anterior.
+- **Exclusão**: uma por vez, com confirmação, salvo a ativa e a nº 1. As avaliações que a usaram ficam sem
+  versão.
+- Criar, reativar e excluir geram um `LogEntry`, sem o texto.
+- Eliminar os dados do autor (FR-102) mantém a versão, ligada ao cadastro com valores neutros.
+
+---
+
 ## Vote (`community.Vote`)
 
 | Campo | Tipo | Regras |
@@ -304,11 +331,12 @@ ser religada (FR-105).
 - `UNIQUE(idea, voter)` (FR-032).
 - Regras no serviço, numa única transação com `select_for_update` na ideia:
   `idea.status == IN_REVIEW` (FR-033); `voter != idea.author` (FR-031); `not voter.is_lab` e, para
-  ex-membros, `idea.published_at > data da última saída` (FR-036); o votante não tem acesso ao
-  painel de emergência (FR-037). A política
-  `vote_block_reason` (research R12) reúne essas regras. Depois, *upsert* e ajuste de `vote_sum`/`vote_count`.
+  ex-membros, `idea.published_at > data da última saída` (FR-036). A política
+  `vote_block_reason` (research R12) reúne essas regras e devolve o primeiro motivo que valer, nesta ordem:
+  `VOTING_CLOSED`, `AUTHOR`, `LAB`, `FORMER_LAB`. Depois, *upsert* e ajuste de `vote_sum`/`vote_count`.
 - `stars` **nunca é serializado** a ninguém além do próprio votante, para que ele veja o
-  próprio voto (FR-035). A única exceção é o painel de emergência (FR-007).
+  próprio voto (FR-035). A única exceção é o admin (FR-007), onde o Laboratório vê e corrige os votos, com
+  `vote_sum`/`vote_count` recalculados.
 
 ---
 
@@ -336,8 +364,8 @@ ser religada (FR-105).
 
 ## StatusChange (`ideas.StatusChange`)
 
-Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nunca o altera. No painel de
-emergência, só `justification` pode ser editada, para retirar dados pessoais (FR-102); os demais campos
+Registro de cada transição (FR-073, FR-079, FR-087, FR-088). A aplicação nunca o altera. No
+admin, só `justification` pode ser editada, para retirar dados pessoais (FR-102); os demais campos
 são somente leitura, sem inclusão nem exclusão.
 
 | Campo | Tipo | Regras |
@@ -359,7 +387,7 @@ sobre a mudança efetiva mais recente. Se ela for `DRAFT→IN_REVIEW`, a ação 
 
 ## ModerationAction (`curation.ModerationAction`)
 
-A aplicação nunca o altera. No painel de emergência vale a mesma regra de `StatusChange`: só
+A aplicação nunca o altera. No admin vale a mesma regra de `StatusChange`: só
 `justification` pode ser editada.
 
 | Campo | Tipo | Regras |
@@ -407,9 +435,10 @@ A aplicação nunca o altera. No painel de emergência vale a mesma regra de `St
 
 ---
 
-## Alteração no painel de emergência (`django.contrib.admin.LogEntry`)
+## Alteração no admin (`django.contrib.admin.LogEntry`)
 
-Modelo do próprio Django, sem tabela nova (FR-007, research R11).
+Modelo do próprio Django, sem tabela nova (FR-007, research R11). Registra o que o Laboratório faz no admin,
+inclusive criar, reativar e excluir versões do prompt.
 
 | Campo | Regras |
 |-------|--------|
@@ -419,16 +448,16 @@ Modelo do próprio Django, sem tabela nova (FR-007, research R11).
 | change_message | nomes dos campos alterados ou da ação executada, nunca os valores |
 | action_time | quando |
 
-É somente leitura no painel. A exclusão de `User` é desativada no painel, para não apagar esses
+É somente leitura no admin. A exclusão de `User` é desativada no admin, para não apagar esses
 registros em cascata. Como o registro é permanente, o `__str__` de todos os modelos devolve só o tipo e
 o id; assim, um dado eliminado a pedido do titular (FR-102) não continua no registro.
 
 `StatusChange`, `ModerationAction` e `RoleGrant` apontam para `User` por chave, sem copiar nome, login ou
 e-mail, então a eliminação vale também para eles (FR-103). Um dado pessoal escrito numa justificativa é
-corrigido à parte pela TI, no painel.
+corrigido à parte pelo Laboratório, no admin.
 
-Como esses registros não podem ser excluídos, o painel também não exclui ideias publicadas nem
-comentários. Para eliminar dados pessoais deles, a TI edita os textos (título, descrição, comentário e
+Como esses registros não podem ser excluídos, o admin também não exclui ideias publicadas nem
+comentários. Para eliminar dados pessoais deles, o Laboratório edita os textos (título, descrição, comentário e
 `AIEvaluation.suggestions`) e exclui os anexos (FR-089).
 
 ---

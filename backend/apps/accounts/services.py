@@ -1,9 +1,10 @@
-"""Granting and revoking the Laboratório and Management roles (FR-004, FR-005, FR-102).
+"""Granting and revoking the Laboratório and Management roles (FR-004, FR-005, FR-102, FR-306).
 
 Every operation locks the rows of the Laboratório members first, always in the same order, so two
 removals at the same time cannot leave the Laboratório without an active member.
 """
 
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.models import Session
 from django.db import transaction
@@ -87,11 +88,33 @@ def revoke_role(actor, subject, role):
 
 
 @transaction.atomic
+def grant_lab_if_leaderless(user, email):
+    """FR-306: a listed person who signs in recovers a Laboratório without active members.
+
+    `email` is the one validated in this login; `user.email` may still be the previous one. Call it
+    before writing to the row of `user`, or two logins could wait for each other (research R302).
+    """
+    if user.is_lab or email not in settings.LAB_INITIAL_MEMBERS:
+        return
+    if any(member.is_active for member in _lock_lab_members()):
+        return
+    # An empty Laboratório has no row to lock: the listed people are what simultaneous logins share.
+    listed = User.objects.select_for_update().filter(email__in=settings.LAB_INITIAL_MEMBERS)
+    list(listed.order_by("pk"))
+    if User.objects.filter(is_lab=True, is_active=True).exists():
+        return
+    subject = _lock(user.pk)
+    if subject.is_active:
+        _record(subject, Role.LAB, RoleGrant.Action.GRANT, actor=None)
+        user.is_lab = True
+
+
+@transaction.atomic
 def revoke_roles_for_erasure(actor, subject):
     """Erasure of personal data (FR-102): every role goes, even from the last active member.
 
-    `actor` is the IT person of the emergency panel. Returns whether the Laboratório was left
-    without an active member, so the panel can warn about it.
+    `actor` is the Laboratório member in the admin, who may be the subject too. Returns whether the
+    Laboratório was left without an active member.
     """
     members = _lock_lab_members()
     subject = _lock(subject.pk)
@@ -102,7 +125,7 @@ def revoke_roles_for_erasure(actor, subject):
     return was_last
 
 
-# --- Emergency panel (FR-005, FR-007, research R11) -------------------------------------------
+# --- Admin (FR-005, FR-305, research R301) ----------------------------------------------------
 
 
 class InactiveSubject(DomainError):
@@ -113,8 +136,8 @@ class InactiveSubject(DomainError):
 
 
 @transaction.atomic
-def set_roles_from_panel(actor, subject, wanted):
-    """Applies `wanted` ({role: bool}) for IT, who is not a Laboratório member.
+def set_roles_from_admin(actor, subject, wanted):
+    """Applies `wanted` ({role: bool}) for the member in the admin, who may be the subject.
 
     The same rules of the Laboratório's screen hold: a record for each change, no role for an
     inactive person and never the last active member out (FR-005).

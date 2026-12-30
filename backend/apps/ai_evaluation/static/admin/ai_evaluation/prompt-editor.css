@@ -1,0 +1,87 @@
+/*
+ * The editor of the prompt with the colors of the admin, in both themes (spec 003, research R308).
+ * EasyMDE has fixed colors, for a light page only.
+ */
+
+.EasyMDEContainer {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The admin takes the markers out of every list. */
+.module .description li {
+  list-style-type: disc;
+}
+
+/* --- Bar --------------------------------------------------------------------------------------- */
+
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-color: var(--border-color);
+  background: var(--darkened-bg);
+}
+
+.editor-toolbar button {
+  min-width: 44px;
+  height: 44px;
+  color: var(--body-fg);
+}
+
+.editor-toolbar button.active,
+.editor-toolbar button:hover {
+  border-color: var(--body-quiet-color);
+  background: var(--selected-bg);
+}
+
+.editor-toolbar button:focus-visible {
+  outline: 2px solid var(--link-fg);
+  outline-offset: 1px;
+}
+
+/* --- Text -------------------------------------------------------------------------------------- */
+
+.EasyMDEContainer .CodeMirror {
+  border-color: var(--border-color);
+  background: var(--body-bg);
+  color: var(--body-fg);
+}
+
+.EasyMDEContainer .CodeMirror-focused {
+  border-color: var(--body-quiet-color);
+}
+
+.EasyMDEContainer .CodeMirror-cursor {
+  border-color: var(--body-fg);
+}
+
+.EasyMDEContainer .CodeMirror .CodeMirror-selected,
+.EasyMDEContainer .CodeMirror-line::selection,
+.EasyMDEContainer .CodeMirror-line ::selection {
+  background: color-mix(in srgb, var(--link-fg) 30%, var(--body-bg));
+  color: var(--body-fg);
+}
+
+.EasyMDEContainer .CodeMirror [class*="cm-"] {
+  color: inherit;
+}
+
+.EasyMDEContainer .CodeMirror .cm-link,
+.EasyMDEContainer .CodeMirror .cm-url {
+  color: var(--link-fg);
+}
+
+.EasyMDEContainer .CodeMirror .cm-quote,
+.EasyMDEContainer .CodeMirror .cm-comment {
+  color: var(--body-quiet-color);
+}
+
+.EasyMDEContainer .CodeMirror .cm-comment {
+  background: var(--darkened-bg);
+}
+
+.EasyMDEContainer .CodeMirror .cm-formatting-list {
+  font-weight: bold;
+}

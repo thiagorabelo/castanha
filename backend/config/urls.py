@@ -1,6 +1,6 @@
 """Routes served by Django; everything else belongs to the SPA (infra/nginx/default.conf).
 
-`/admin/` is the emergency panel, with its own AdminSite (config/admin_site.py).
+`/admin/` is the admin of the Laboratório, with its own AdminSite (config/admin_site.py).
 """
 
 from django.contrib import admin
