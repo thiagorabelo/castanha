@@ -15,7 +15,6 @@ def _stable_settings(settings):
     """Tests must not depend on the developer's .env."""
     settings.APP_BASE_URL = "http://localhost:8080"
     settings.LAB_INITIAL_MEMBERS = []
-    settings.EMERGENCY_ADMIN_USERS = []
     settings.AI_ENABLED = False
 
 
@@ -96,10 +95,3 @@ def lab_client(db):
 @pytest.fixture
 def management_client(db):
     return logged_in(UserFactory(management=True))
-
-
-@pytest.fixture
-def emergency_client(db, settings):
-    user = UserFactory()
-    settings.EMERGENCY_ADMIN_USERS = [user.email]
-    return logged_in(user)

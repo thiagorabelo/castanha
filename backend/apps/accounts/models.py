@@ -4,7 +4,7 @@ from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
 from django.db.models.functions import Lower
 
-from apps.accounts.policies import has_emergency_access
+from apps.accounts.policies import can_use_admin
 
 
 class UserManager(BaseUserManager):
@@ -47,17 +47,17 @@ class User(AbstractBaseUser):
         # Type and id only: the admin log copies it into a permanent record (data-model.md).
         return f"User {self.pk}"
 
-    # The emergency panel is the only use of Django permissions (research R11).
+    # The admin is the only use of Django permissions (research R301).
 
     @property
     def is_staff(self):
-        return has_emergency_access(self)
+        return can_use_admin(self)
 
     def has_perm(self, perm, obj=None):
-        return has_emergency_access(self)
+        return can_use_admin(self)
 
     def has_module_perms(self, app_label):
-        return has_emergency_access(self)
+        return can_use_admin(self)
 
 
 class RoleGrant(models.Model):
@@ -114,7 +114,8 @@ class AccessRefusal(models.Model):
 class EmailChange(models.Model):
     """A user signed in with an e-mail other than the stored one (FR-102, FR-103).
 
-    Neither e-mail is kept: who and when are enough for IT to check it in Keycloak.
+    Neither e-mail is kept: who and when are enough for the Laboratório, which
+    asks IT to check it in Keycloak.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

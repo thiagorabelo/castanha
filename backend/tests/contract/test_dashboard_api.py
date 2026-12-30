@@ -46,8 +46,9 @@ def test_the_dashboard_is_denied_from_the_request_after_the_revocation():
     assert code(client.get(ROUTES[0])) == (403, "forbidden")
 
 
-def test_the_emergency_panel_does_not_open_the_dashboard(emergency_client):
-    assert emergency_client.get(ROUTES[0]).status_code == 403
+def test_it_without_a_role_does_not_open_the_dashboard():
+    client = logged_in(UserFactory(email="ti1@tre-pi.example"))
+    assert code(client.get(ROUTES[0])) == (403, "forbidden")
 
 
 # --- GET /dashboard/ranking ---------------------------------------------------------------------

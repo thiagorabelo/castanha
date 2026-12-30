@@ -11,7 +11,6 @@ const BLOCKED: Record<VoteBlockReason, string> = {
   VOTING_CLOSED: 'A votação desta ideia está encerrada.',
   AUTHOR: 'Você é o autor desta ideia e não pode avaliá-la.',
   LAB: 'Quem integra o Laboratório de Inovação não avalia ideias.',
-  EMERGENCY_ADMIN: 'Quem tem acesso ao painel de emergência não avalia ideias.',
   FORMER_LAB:
     'Esta ideia foi publicada antes da sua saída do Laboratório de Inovação, por isso você não pode avaliá-la.',
 };

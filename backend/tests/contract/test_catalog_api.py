@@ -127,7 +127,7 @@ def test_include_hidden_never_adds_drafts(lab_client):
     assert ids(lab_client, include_hidden="true") == pks(hidden)
 
 
-@pytest.mark.parametrize("who", ["user_client", "management_client", "emergency_client"])
+@pytest.mark.parametrize("who", ["user_client", "management_client"])
 def test_include_hidden_is_refused_to_everyone_else(request, who):
     client = request.getfixturevalue(who)
     published(is_hidden=True)

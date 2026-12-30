@@ -96,7 +96,7 @@ export type Person = Me;
 
 export type RoleName = 'lab' | 'management';
 
-export type VoteBlockReason = 'VOTING_CLOSED' | 'AUTHOR' | 'LAB' | 'EMERGENCY_ADMIN' | 'FORMER_LAB';
+export type VoteBlockReason = 'VOTING_CLOSED' | 'AUTHOR' | 'LAB' | 'FORMER_LAB';
 
 export interface VoteResult {
   average: number | null;

@@ -1,7 +1,7 @@
-"""Users and their audit records in the emergency panel (FR-007, FR-102, FR-107, FR-110).
+"""Users and their audit records in the admin (FR-102, FR-107, FR-110, FR-305).
 
 The fields that identify a person are read-only: if the e-mail could be edited, whoever is in the
-panel could grant it to someone else. They change only through the two actions below.
+admin could hand an account to someone else. They change only through the two actions below.
 """
 
 from django import forms
@@ -82,7 +82,7 @@ class UserAdmin(admin.ModelAdmin):
         obj.save(update_fields=["is_active"])
         if stored.is_active and not obj.is_active:
             services.end_sessions(obj)
-        services.set_roles_from_panel(request.user, obj, wanted)
+        services.set_roles_from_admin(request.user, obj, wanted)
         obj.refresh_from_db()
 
     # --- Actions (FR-102, FR-110) ------------------------------------------------------------
@@ -145,23 +145,19 @@ class UserAdmin(admin.ModelAdmin):
         if services.leaves_lab_without_active_member(users):
             return [
                 "Esta ação atinge o último membro ativo do Laboratório de Inovação. Depois "
-                "dela, o Laboratório fica sem ninguém para administrar perfis e curadoria: "
-                "inclua outra pessoa no perfil Laboratório por este painel (FR-005)."
+                "dela, ninguém entra no admin nem administra perfis e curadoria. "
+                "Inclua outra pessoa no perfil Laboratório antes de confirmar."
             ]
         return []
 
     @staticmethod
     def _list_warnings(users):
-        lists = {
-            "LAB_INITIAL_MEMBERS": settings.LAB_INITIAL_MEMBERS,
-            "EMERGENCY_ADMIN_USERS": settings.EMERGENCY_ADMIN_USERS,
-        }
         return [
-            f"O e-mail {user.email} está na lista {name}. Se ele passou a outra pessoa, "
-            "retire-o da configuração antes de liberar; senão, ela herda esse acesso ao entrar."
+            f"O e-mail {user.email} está na lista LAB_INITIAL_MEMBERS. Se ele passou a outra "
+            "pessoa, peça à TI que o retire da configuração antes de confirmar; senão, ela recebe "
+            "o perfil Laboratório ao entrar."
             for user in users
-            for name, emails in lists.items()
-            if user.email.lower() in emails
+            if user.email.lower() in settings.LAB_INITIAL_MEMBERS
         ]
 
 
@@ -214,7 +210,7 @@ class AccessRefusalAdmin(admin.ModelAdmin):
 class EmailChangeAdmin(admin.ModelAdmin):
     """Read-only audit record (FR-102, FR-103): who signed in with another e-mail, and when.
 
-    It keeps neither e-mail; IT checks the account in Keycloak.
+    It keeps neither e-mail; the Laboratório asks IT to check the account in Keycloak.
     """
 
     list_display = ["created_at", "user_name"]

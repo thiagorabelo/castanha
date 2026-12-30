@@ -90,14 +90,11 @@ def test_closed_voting_refuses_new_and_changed_votes(status):
     assert totals(idea) == (5, 1)
 
 
-def test_each_block_has_its_own_code(settings, idea):
+def test_each_block_has_its_own_code(idea):
     cases = {
         "author_cannot_vote": (idea.author, 403),
         "lab_cannot_vote": (UserFactory(lab=True), 403),
     }
-    panel = UserFactory()
-    settings.EMERGENCY_ADMIN_USERS = [panel.email]
-    cases["emergency_admin_cannot_vote"] = (panel, 403)
     for code, (user, status) in cases.items():
         with pytest.raises(DomainError) as error:
             cast_vote(user, idea, 3)

@@ -90,8 +90,8 @@ def revoke_role(actor, subject, role):
 def revoke_roles_for_erasure(actor, subject):
     """Erasure of personal data (FR-102): every role goes, even from the last active member.
 
-    `actor` is the IT person of the emergency panel. Returns whether the Laboratório was left
-    without an active member, so the panel can warn about it.
+    `actor` is the Laboratório member in the admin, who may be the subject too. Returns whether the
+    Laboratório was left without an active member.
     """
     members = _lock_lab_members()
     subject = _lock(subject.pk)
@@ -102,7 +102,7 @@ def revoke_roles_for_erasure(actor, subject):
     return was_last
 
 
-# --- Emergency panel (FR-005, FR-007, research R11) -------------------------------------------
+# --- Admin (FR-005, FR-305, research R301) ----------------------------------------------------
 
 
 class InactiveSubject(DomainError):
@@ -113,8 +113,8 @@ class InactiveSubject(DomainError):
 
 
 @transaction.atomic
-def set_roles_from_panel(actor, subject, wanted):
-    """Applies `wanted` ({role: bool}) for IT, who is not a Laboratório member.
+def set_roles_from_admin(actor, subject, wanted):
+    """Applies `wanted` ({role: bool}) for the member in the admin, who may be the subject.
 
     The same rules of the Laboratório's screen hold: a record for each change, no role for an
     inactive person and never the last active member out (FR-005).

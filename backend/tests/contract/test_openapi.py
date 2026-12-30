@@ -198,7 +198,6 @@ ENUMS = {
         "VOTING_CLOSED",
         "AUTHOR",
         "LAB",
-        "EMERGENCY_ADMIN",
         "FORMER_LAB",
     },
     ("AttachmentCreatedOut", "warnings"): {"SIGNATURE_REMOVED", "VIDEO_METADATA_KEPT"},

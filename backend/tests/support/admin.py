@@ -1,4 +1,4 @@
-"""Helpers to drive the emergency panel the way a browser does."""
+"""Helpers to drive the admin the way a browser does."""
 
 import datetime
 

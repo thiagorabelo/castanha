@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 @receiver(post_delete, sender=Attachment)
 def delete_file_after_commit(sender, instance, **kwargs):
-    """Also covers cascades and the emergency panel (FR-021)."""
+    """Also covers cascades and the admin (FR-021)."""
     transaction.on_commit(lambda: _delete(instance.pk, instance.storage_key))
 
 

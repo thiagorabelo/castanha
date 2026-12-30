@@ -75,7 +75,7 @@ async function smallTargets(page: Page): Promise<{ inMain: string[]; around: str
 
 /**
  * Checks the open screen: axe on the computer and on the phone, no horizontal scrolling and the
- * touch area (R210, SC-203, SC-206). The emergency panel is out of the redesign: only axe.
+ * touch area (R210, SC-203, SC-206). The admin is out of the redesign: only axe.
  */
 export async function expectNoA11yViolations(page: Page): Promise<void> {
   await expectAxe(page);

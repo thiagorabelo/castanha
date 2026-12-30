@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { ideaDetail, nextRequest, settle, textOf } from '../../../../testing/ideas';
 import { httpProviders } from '../../../../testing/session';
 import { Announcer } from '../../../core/announcer';
-import { IdeaDetail } from '../../../core/api.types';
+import { IdeaDetail, VoteBlockReason } from '../../../core/api.types';
 import { VotePanel } from './vote-panel';
 
 const OPEN: Partial<IdeaDetail> = {
@@ -174,18 +174,24 @@ describe('VotePanel', () => {
     expect(TestBed.inject(Announcer).message()).toContain('encerrada');
   });
 
-  it.each([
-    ['VOTING_CLOSED', /votação desta ideia está encerrada/],
-    ['AUTHOR', /autor desta ideia e não pode avaliá-la/],
-    ['LAB', /Laboratório de Inovação não avalia/],
-    ['EMERGENCY_ADMIN', /painel de emergência não avalia/],
-    ['FORMER_LAB', /antes da sua saída do Laboratório/],
-  ] as const)('explains the block %s and offers no stars', async (reason, text) => {
-    await open({ can_vote: false, vote_block_reason: reason, my_vote: 2 });
-    expect(radios()).toEqual([]);
-    expect(textOf(page)).toMatch(text);
-    expect(textOf(page)).toContain('Sua nota: 2 de 5');
-  });
+  // Typed by the reasons of the API: one more or one less there does not compile here (FR-304).
+  const messages: Record<VoteBlockReason, string> = {
+    VOTING_CLOSED: 'A votação desta ideia está encerrada.',
+    AUTHOR: 'Você é o autor desta ideia e não pode avaliá-la.',
+    LAB: 'Quem integra o Laboratório de Inovação não avalia ideias.',
+    FORMER_LAB:
+      'Esta ideia foi publicada antes da sua saída do Laboratório de Inovação, por isso você não pode avaliá-la.',
+  };
+
+  it.each(Object.entries(messages) as [VoteBlockReason, string][])(
+    'explains the block %s and offers no stars',
+    async (reason, text) => {
+      await open({ can_vote: false, vote_block_reason: reason, my_vote: 2 });
+      expect(radios()).toEqual([]);
+      expect(textOf(page)).toContain(text);
+      expect(textOf(page)).toContain('Sua nota: 2 de 5');
+    },
+  );
 
   it('keeps showing the page when the names cannot be loaded', async () => {
     TestBed.configureTestingModule({ providers: httpProviders });

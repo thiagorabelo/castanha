@@ -24,7 +24,6 @@ REQUIRED_FOR_LOGIN = (
 def test_safe_defaults():
     settings = load_settings()
     assert settings["AI_ENABLED"] is False
-    assert settings["EMERGENCY_ADMIN_USERS"] == []
     assert settings["ACCESS_REFUSAL_RETENTION_DAYS"] == 90
     assert settings["EMAIL_RETENTION_DAYS"] == 90
     assert settings["EMAIL_MAX_ATTEMPTS"] == 10
@@ -78,11 +77,9 @@ def test_a_leftover_provider_variable_is_ignored():
 def test_emails_and_domains_are_lowercased():
     settings = load_settings(
         OIDC_ALLOWED_DOMAINS="TRE-PI.example, Outro.example",
-        EMERGENCY_ADMIN_USERS="TI1@tre-pi.example",
         LAB_INITIAL_MEMBERS=" Lab1@TRE-PI.example ",
     )
     assert settings["OIDC_ALLOWED_DOMAINS"] == ["tre-pi.example", "outro.example"]
-    assert settings["EMERGENCY_ADMIN_USERS"] == ["ti1@tre-pi.example"]
     assert settings["LAB_INITIAL_MEMBERS"] == ["lab1@tre-pi.example"]
 
 

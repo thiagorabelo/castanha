@@ -4,7 +4,7 @@ import { expectNoA11yViolations } from './a11y';
 import { api, attachImage, signIn, type Username } from './support/session';
 
 // T147 (FR-093, SC-010): axe on every screen of the catalog, including its errors, empty states and
-// dialogs, and on the emergency panel. The journeys in us*.spec.ts check the same screens along
+// dialogs, and on the admin. The journeys in us*.spec.ts check the same screens along
 // the way; this file is the complete list, so a new screen must be added here.
 //
 // The "Priorizar a ideia?" dialog needs gestor1 with the Management role, which
@@ -250,8 +250,8 @@ test.describe('every screen passes axe @a11y', () => {
     await lab.context().close();
   });
 
-  test('the emergency panel', async ({ page }) => {
-    await signIn(page, 'ti1');
+  test('the admin', async ({ page }) => {
+    await signIn(page, 'lab1');
     for (const path of [
       '/admin/',
       '/admin/ideas/idea/',

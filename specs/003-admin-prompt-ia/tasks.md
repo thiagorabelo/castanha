@@ -64,16 +64,16 @@ O plano deixa estes itens para outra etapa. Eles vêm antes, porque a etapa indi
 
 > Escrever primeiro. DEVEM ser vistos falhar porque o Laboratório recebe `403` e a lista ainda dá acesso.
 
-- [ ] T501 [US1] Em `backend/tests/conftest.py`, retirar a fixture `emergency_client` e a linha de `EMERGENCY_ADMIN_USERS` de `_stable_settings`; quem usa o admin passa a ser `lab_client`, que já existe. Ajustar o texto inicial de `backend/tests/support/admin.py` (R312). As tarefas T502 a T510 dependem desta
-- [ ] T502 [US1] Em `backend/tests/anonymity/conftest.py`, trocar o caso `emergency` de `outsider` por `it`, uma pessoa da TI sem o perfil, que não vê o autor em nenhuma rota (depende de T501) (US1, cenário 10; SC-302)
-- [ ] T503 [US1] Refazer `backend/tests/anonymity/test_admin_access.py` conforme "Acesso a `/admin/`" do contrato (depende de T502) (FR-301, FR-302, FR-309, SC-301):
+- [X] T501 [US1] Em `backend/tests/conftest.py`, retirar a fixture `emergency_client` e a linha de `EMERGENCY_ADMIN_USERS` de `_stable_settings`; quem usa o admin passa a ser `lab_client`, que já existe. Ajustar o texto inicial de `backend/tests/support/admin.py` (R312). As tarefas T502 a T510 dependem desta
+- [X] T502 [US1] Em `backend/tests/anonymity/conftest.py`, trocar o caso `emergency` de `outsider` por `it`, uma pessoa da TI sem o perfil, que não vê o autor em nenhuma rota (depende de T501) (US1, cenário 10; SC-302)
+- [X] T503 [US1] Refazer `backend/tests/anonymity/test_admin_access.py` conforme "Acesso a `/admin/`" do contrato (depende de T502) (FR-301, FR-302, FR-309, SC-301):
   - entra: Laboratório, com e sem Gestão; `403`: servidor, Gestão e TI; sem sessão: login institucional, sem formulário de senha;
   - perder o perfil dá `403` no pedido seguinte, e ser desativado leva ao login;
   - **envio de um formulário já aberto**, nos dois casos: abrir a tela de alteração, tirar o acesso, enviar e conferir que nada foi salvo nem registrado (CHK311);
   - `EMERGENCY_ADMIN_USERS` no ambiente não cria configuração, não impede a subida e não dá acesso (`load_settings`, de `tests/support/settings.py`). É o único teste que cita o nome antigo (SC-307);
   - estar em `LAB_INITIAL_MEMBERS` sem ter o perfil não dá acesso;
   - títulos "Admin" e "Admin — Castanha", sem a faixa de aviso; "Sair", troca de senha, sessões fora do admin e CPF e vínculo nunca exibidos continuam como hoje
-- [ ] T504 [US1] Renomear com `git mv` `backend/tests/integration/test_emergency_admin.py` para `backend/tests/integration/test_admin.py`, usar `lab_client` e conferir **uma a uma as proteções de FR-305**, acrescentando o que faltar (depende de T501) (FR-303, FR-305, FR-326, SC-303):
+- [X] T504 [US1] Renomear com `git mv` `backend/tests/integration/test_emergency_admin.py` para `backend/tests/integration/test_admin.py`, usar `lab_client` e conferir **uma a uma as proteções de FR-305**, acrescentando o que faltar (depende de T501) (FR-303, FR-305, FR-326, SC-303):
   - registro somente leitura e permanente, com tipo, identificador, ação e campos, sem valores (CHK312);
   - usuários sem inclusão nem exclusão, com nome, e-mail, login e identificador não editáveis;
   - perfil só para pessoa ativa, com `RoleGrant`; histórico de perfis e trocas de e-mail somente leitura; recusas de acesso só excluíveis;
@@ -82,35 +82,35 @@ O plano deixa estes itens para outra etapa. Eles vêm antes, porque a etapa indi
   - média e contagem recalculadas ao criar, alterar, mover e apagar votos;
   - **novo**: o membro que é autor da ideia altera e apaga um voto dela, com média, contagem e registro certos (US1, cenário 8);
   - `test_email_changes_only_for_it` passa a negar só servidor e Gestão
-- [ ] T505 [US1] Em `backend/tests/integration/test_admin.py`, refazer os cenários de **último membro ativo com quem usa o admin como alvo** (`it.user`), sem criar outro membro ativo, e cobrir o membro que age sobre si mesmo (depende de T504) (FR-305, spec "Edge Cases", R301, CHK328):
+- [X] T505 [US1] Em `backend/tests/integration/test_admin.py`, refazer os cenários de **último membro ativo com quem usa o admin como alvo** (`it.user`), sem criar outro membro ativo, e cobrir o membro que age sobre si mesmo (depende de T504) (FR-305, spec "Edge Cases", R301, CHK328):
   - retirar o próprio perfil sendo o último ativo é recusado; um membro inativo não conta;
   - desativar a si mesmo sendo o último é aceito: termina em redirecionamento, a sessão some, e o pedido seguinte leva ao login;
   - retirar o próprio perfil havendo outro membro: o pedido seguinte ao admin dá `403`, e a sessão continua em `/api/v1/me`;
   - em todos, o registro aponta para o cadastro da própria pessoa
-- [ ] T506 [P] [US1] Em `backend/tests/integration/test_erase_personal_data.py`, usar `lab_client` e refazer com ele como alvo `test_also_from_the_last_active_lab_member` e `test_the_warning_considers_everyone_selected`. Novo: eliminar os próprios dados termina em redirecionamento, encerra a sessão e deixa o registro ligado ao cadastro com valores neutros. A confirmação cita só `LAB_INITIAL_MEMBERS` e manda pedir a retirada à TI antes; `test_only_who_enters_the_panel` passa a negar só servidor e Gestão (depende de T501) (FR-305, FR-307, R301)
-- [ ] T507 [P] [US1] Em `backend/tests/integration/test_release_email.py`, o mesmo: `lab_client`, aviso de último membro com ele como alvo, aviso de lista só com `LAB_INITIAL_MEMBERS` e, novo, liberar o próprio e-mail sem erro, com a sessão encerrada (depende de T501) (FR-305, FR-307, R301)
-- [ ] T508 [P] [US1] Em `backend/tests/unit/test_author_policy.py` e `test_vote_policy.py`, trocar os casos da lista por: `can_use_admin` igual a `is_active and is_lab`, também em `is_staff`, `has_perm` e `has_module_perms`; usar o admin não muda a política do autor; ordem dos bloqueios `VOTING_CLOSED`, `AUTHOR`, `LAB`, `FORMER_LAB`; TI sem o perfil pode votar (FR-301, FR-304, data-model.md "Motivos de bloqueio do voto")
-- [ ] T509 [P] [US1] Em `backend/tests/unit/test_settings.py`, retirar `EMERGENCY_ADMIN_USERS` de `test_safe_defaults` e de `test_emails_and_domains_are_lowercased`; a prova de que ela não tem efeito fica em T503 (FR-302)
-- [ ] T510 [P] [US1] Ajustar os demais testes do backend (depende de T501) (FR-303, FR-304, SC-302):
+- [X] T506 [P] [US1] Em `backend/tests/integration/test_erase_personal_data.py`, usar `lab_client` e refazer com ele como alvo `test_also_from_the_last_active_lab_member` e `test_the_warning_considers_everyone_selected`. Novo: eliminar os próprios dados termina em redirecionamento, encerra a sessão e deixa o registro ligado ao cadastro com valores neutros. A confirmação cita só `LAB_INITIAL_MEMBERS` e manda pedir a retirada à TI antes; `test_only_who_enters_the_panel` passa a negar só servidor e Gestão (depende de T501) (FR-305, FR-307, R301)
+- [X] T507 [P] [US1] Em `backend/tests/integration/test_release_email.py`, o mesmo: `lab_client`, aviso de último membro com ele como alvo, aviso de lista só com `LAB_INITIAL_MEMBERS` e, novo, liberar o próprio e-mail sem erro, com a sessão encerrada (depende de T501) (FR-305, FR-307, R301)
+- [X] T508 [P] [US1] Em `backend/tests/unit/test_author_policy.py` e `test_vote_policy.py`, trocar os casos da lista por: `can_use_admin` igual a `is_active and is_lab`, também em `is_staff`, `has_perm` e `has_module_perms`; usar o admin não muda a política do autor; ordem dos bloqueios `VOTING_CLOSED`, `AUTHOR`, `LAB`, `FORMER_LAB`; TI sem o perfil pode votar (FR-301, FR-304, data-model.md "Motivos de bloqueio do voto")
+- [X] T509 [P] [US1] Em `backend/tests/unit/test_settings.py`, retirar `EMERGENCY_ADMIN_USERS` de `test_safe_defaults` e de `test_emails_and_domains_are_lowercased`; a prova de que ela não tem efeito fica em T503 (FR-302)
+- [X] T510 [P] [US1] Ajustar os demais testes do backend (depende de T501) (FR-303, FR-304, SC-302):
   - `backend/tests/contract/test_openapi.py`: sai `EMERGENCY_ADMIN`;
   - `backend/tests/contract/test_votes_api.py`: a TI sem o perfil vota, o Laboratório não vota, e ninguém recebe a nota de outra pessoa, nem o Laboratório que é autor;
   - `backend/tests/contract/test_catalog_api.py` e `test_dashboard_api.py`: sai `emergency_client`; a TI sem o perfil não abre o Painel da Gestão;
   - `backend/tests/integration/test_vote_service.py`: sai `emergency_admin_cannot_vote`
-- [ ] T511 [P] [US1] Em `frontend/src/app/features/idea/vote-panel/vote-panel.spec.ts`, retirar o caso `EMERGENCY_ADMIN` e conferir que as mensagens de bloqueio são exatamente as quatro que restam (FR-304)
-- [ ] T512 [P] [US1] Em `frontend/e2e/access.spec.ts` e `frontend/e2e/a11y.spec.ts`, abrir o admin com `lab1` em vez de `ti1`, renomear os testes e conferir que `ti1` recebe `403`; ajustar o comentário de `frontend/e2e/a11y.ts` (FR-301, FR-308)
+- [X] T511 [P] [US1] Em `frontend/src/app/features/idea/vote-panel/vote-panel.spec.ts`, retirar o caso `EMERGENCY_ADMIN` e conferir que as mensagens de bloqueio são exatamente as quatro que restam (FR-304)
+- [X] T512 [P] [US1] Em `frontend/e2e/access.spec.ts` e `frontend/e2e/a11y.spec.ts`, abrir o admin com `lab1` em vez de `ti1`, renomear os testes e conferir que `ti1` recebe `403`; ajustar o comentário de `frontend/e2e/a11y.ts` (FR-301, FR-308)
 
 #### Implementação da E1
 
-- [ ] T513 [US1] Criar `can_use_admin` em `backend/apps/accounts/policies.py`, no lugar de `has_emergency_access`, e usá-la em `backend/apps/accounts/models.py` (`is_staff`, `has_perm`, `has_module_perms`) e em `has_permission` de `backend/config/admin_site.py`. Fazer no mesmo commit de T515: até lá, `backend/apps/community/policies.py` importa a função retirada e o backend não sobe (depende de T503, T508) (FR-301, R301)
-- [ ] T514 [US1] Renomear para `CastanhaAdminSite` e `CastanhaAdminConfig` em `backend/config/admin_site.py`, `backend/config/apps.py`, `backend/config/settings.py` (`INSTALLED_APPS`) e `backend/config/urls.py`, com os títulos novos; retirar a faixa e o CSS dela de `backend/templates/admin/base_site.html` (depende de T513) (FR-308, FR-309, R312)
-- [ ] T515 [P] [US1] Retirar `VoteBlock.EMERGENCY_ADMIN` e a sua mensagem de `backend/apps/community/policies.py` e `services.py`, e o nome antigo de `backend/apps/community/admin.py`. No mesmo commit de T513 (depende de T510, T513) (FR-304, R301)
-- [ ] T516 [US1] Em `backend/apps/accounts/services.py` e `admin.py`, renomear `set_roles_from_panel` para `set_roles_from_admin`, deixar o aviso de lista só com `LAB_INITIAL_MEMBERS` e corrigir os comentários que citam a TI, também em `models.py`. O aviso de último membro deve mandar incluir outra pessoa **antes** de confirmar, porque depois ninguém entra no admin. Se T505 a T507 mostrarem erro quando a sessão em uso é apagada durante o pedido, corrigir aqui (depende de T505, T506, T507, T513) (FR-305, FR-307, R301, R312)
-- [ ] T517 [P] [US1] Atualizar `backend/templates/admin/accounts/user/erase_personal_data.html` e `release_email.html`: só `LAB_INITIAL_MEMBERS`, com o pedido à TI antes de executar; quem reativa é o Laboratório; "no admin" no lugar de "neste painel" (depende de T506, T507) (FR-307, FR-308)
-- [ ] T518 [US1] Retirar `EMERGENCY_ADMIN_USERS` de `backend/config/settings.py` (depende de T513, T515, T516) (FR-302)
-- [ ] T519 [P] [US1] Retirar `EMERGENCY_ADMIN` de `frontend/src/app/core/api.types.ts` e a mensagem dele de `frontend/src/app/features/idea/vote-panel/vote-panel.ts` (depende de T511) (FR-304)
-- [ ] T520 [P] [US1] Trocar o nome antigo nos comentários de `backend/apps/ideas/policies.py`, `backend/apps/ideas/admin.py`, `backend/apps/attachments/admin.py`, `backend/apps/attachments/signals.py` e `infra/nginx/default.conf` (FR-308, R312)
-- [ ] T521 [P] [US1] Atualizar `specs/001-catalogo-ideias-mvp/contracts/api.md`: `vote_block_reason`, erros de `PUT /ideas/{id}/vote`, tabela de acesso ao admin e a nota da matriz de visibilidade (contrato, "API `/api/v1`"; FR-324)
-- [ ] T522 [US1] **Verificação da E1** (regra 5), com tudo passando (depende de T501 a T521)
+- [X] T513 [US1] Criar `can_use_admin` em `backend/apps/accounts/policies.py`, no lugar de `has_emergency_access`, e usá-la em `backend/apps/accounts/models.py` (`is_staff`, `has_perm`, `has_module_perms`) e em `has_permission` de `backend/config/admin_site.py`. Fazer no mesmo commit de T515: até lá, `backend/apps/community/policies.py` importa a função retirada e o backend não sobe (depende de T503, T508) (FR-301, R301)
+- [X] T514 [US1] Renomear para `CastanhaAdminSite` e `CastanhaAdminConfig` em `backend/config/admin_site.py`, `backend/config/apps.py`, `backend/config/settings.py` (`INSTALLED_APPS`) e `backend/config/urls.py`, com os títulos novos; retirar a faixa e o CSS dela de `backend/templates/admin/base_site.html` (depende de T513) (FR-308, FR-309, R312)
+- [X] T515 [P] [US1] Retirar `VoteBlock.EMERGENCY_ADMIN` e a sua mensagem de `backend/apps/community/policies.py` e `services.py`, e o nome antigo de `backend/apps/community/admin.py`. No mesmo commit de T513 (depende de T510, T513) (FR-304, R301)
+- [X] T516 [US1] Em `backend/apps/accounts/services.py` e `admin.py`, renomear `set_roles_from_panel` para `set_roles_from_admin`, deixar o aviso de lista só com `LAB_INITIAL_MEMBERS` e corrigir os comentários que citam a TI, também em `models.py`. O aviso de último membro deve mandar incluir outra pessoa **antes** de confirmar, porque depois ninguém entra no admin. Se T505 a T507 mostrarem erro quando a sessão em uso é apagada durante o pedido, corrigir aqui (depende de T505, T506, T507, T513) (FR-305, FR-307, R301, R312)
+- [X] T517 [P] [US1] Atualizar `backend/templates/admin/accounts/user/erase_personal_data.html` e `release_email.html`: só `LAB_INITIAL_MEMBERS`, com o pedido à TI antes de executar; quem reativa é o Laboratório; "no admin" no lugar de "neste painel" (depende de T506, T507) (FR-307, FR-308)
+- [X] T518 [US1] Retirar `EMERGENCY_ADMIN_USERS` de `backend/config/settings.py` (depende de T513, T515, T516) (FR-302)
+- [X] T519 [P] [US1] Retirar `EMERGENCY_ADMIN` de `frontend/src/app/core/api.types.ts` e a mensagem dele de `frontend/src/app/features/idea/vote-panel/vote-panel.ts` (depende de T511) (FR-304)
+- [X] T520 [P] [US1] Trocar o nome antigo nos comentários de `backend/apps/ideas/policies.py`, `backend/apps/ideas/admin.py`, `backend/apps/attachments/admin.py`, `backend/apps/attachments/signals.py` e `infra/nginx/default.conf` (FR-308, R312)
+- [X] T521 [P] [US1] Atualizar `specs/001-catalogo-ideias-mvp/contracts/api.md`: `vote_block_reason`, erros de `PUT /ideas/{id}/vote`, tabela de acesso ao admin e a nota da matriz de visibilidade (contrato, "API `/api/v1`"; FR-324)
+- [X] T522 [US1] **Verificação da E1** (regra 5), com tudo passando (depende de T501 a T521)
 
 **Checkpoint**: a TI não entra mais no admin nem vê o autor. O Laboratório entra.
 

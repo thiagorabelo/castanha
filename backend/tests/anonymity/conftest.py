@@ -20,13 +20,12 @@ def secret_author(db):
     )
 
 
-@pytest.fixture(params=["server", "management", "emergency"])
-def outsider(request, db, settings):
-    """Everyone who must not learn who the author is."""
-    user = UserFactory(management=request.param == "management")
-    if request.param == "emergency":
-        settings.EMERGENCY_ADMIN_USERS = [user.email]
-    return logged_in(user)
+@pytest.fixture(params=["server", "management", "it"])
+def outsider(request, db):
+    """Everyone who must not learn who the author is. IT has no access of its own (FR-301)."""
+    if request.param == "it":
+        return logged_in(UserFactory(full_name="Pessoa da TI", email="ti1@tre-pi.example"))
+    return logged_in(UserFactory(management=request.param == "management"))
 
 
 @pytest.fixture

@@ -37,7 +37,7 @@ IdeaSummaryOut   { id, title, status, published_at, average: float|null,
 IdeaDetailOut    IdeaSummaryOut + { description, attachments: AttachmentOut[],
                    voting_open, discussion_open, editable**, my_vote: int|null,
                    can_vote: bool,
-                   vote_block_reason: "VOTING_CLOSED"|"AUTHOR"|"LAB"|"EMERGENCY_ADMIN"
+                   vote_block_reason: "VOTING_CLOSED"|"AUTHOR"|"LAB"
                                       |"FORMER_LAB"|null,
                    can_prioritize: bool, allowed_transitions: str[]***,
                    can_revert: bool***, content_version** }
@@ -134,7 +134,7 @@ se reduz a vazio (só stopwords) retorna `items: []`.
 
 | Método e rota | Quem | Descrição / regras |
 |---------------|------|--------------------|
-| `PUT /ideas/{id}/vote` | autenticado | `{stars: 1..5}` → `200 {average, vote_count, my_vote}`. `409 voting_closed` (fora de IN_REVIEW); `403 author_cannot_vote`; `403 lab_cannot_vote`; `403 former_lab_cannot_vote` (ideia publicada até a data da última saída do Laboratório); `403 emergency_admin_cannot_vote` (FR-030–037). Idempotente. |
+| `PUT /ideas/{id}/vote` | autenticado | `{stars: 1..5}` → `200 {average, vote_count, my_vote}`. `409 voting_closed` (fora de IN_REVIEW); `403 author_cannot_vote`; `403 lab_cannot_vote`; `403 former_lab_cannot_vote` (ideia publicada até a data da última saída do Laboratório) (FR-030–036). Idempotente. |
 | `GET /ideas/{id}/voters` | quem vê a ideia | `VoterOut[]` paginado, ordenado por nome. Nunca inclui as estrelas (FR-035). |
 
 ### Comentários (US3)
@@ -173,21 +173,22 @@ Todas as rotas abaixo aceitam Gestão **ou** Laboratório (FR-080); os demais re
 | `GET /dashboard/status-counts` | `{<status>: int}` das ideias publicadas e não ocultas (FR-082). |
 | `GET /dashboard/participation?from=YYYY-MM-DD&to=YYYY-MM-DD` | Padrão: o ano corrente. `{ideas_published, votes, comments, distinct_participants}` (FR-083). Conta votos pela data da última alteração. |
 
-### Painel de emergência (fora da API)
+### Admin (fora da API)
 
-`/admin/` é o Django admin, com HTML próprio, e não faz parte do OpenAPI (FR-007, research R11).
+`/admin/` é o Django admin, com HTML próprio, e não faz parte do OpenAPI (FR-007;
+[contrato da 003](../../003-admin-prompt-ia/contracts/admin.md)).
 
 | Quem acessa | Resposta |
 |-------------|----------|
 | Sem sessão | redireciona ao login OIDC; não há formulário de senha |
-| Autenticado fora de `EMERGENCY_ADMIN_USERS`, inclusive Laboratório e Gestão | `403` |
-| "Sair" do painel (`POST /admin/logout/`) | redireciona a `/sair`, sem encerrar a sessão; a saída segue o fluxo de "Login e saída" (FR-009) |
-| Autenticado em `EMERGENCY_ADMIN_USERS` | painel com todos os dados, inclusive as recusas de acesso (`AccessRefusal`), que só aparecem aqui; cada alteração gera um `LogEntry` |
+| Autenticado sem o perfil Laboratório: servidor, Gestão ou TI | `403` |
+| "Sair" do admin (`POST /admin/logout/`) | redireciona a `/sair`, sem encerrar a sessão; a saída segue o fluxo de "Login e saída" (FR-009) |
+| Ativo com perfil Laboratório, com ou sem Gestão | admin com todos os dados, inclusive as recusas de acesso (`AccessRefusal`), que só aparecem aqui; cada alteração gera um `LogEntry` |
 
 ## Matriz de visibilidade do autor (🔒)
 
-A matriz vale para a API. O painel de emergência é a exceção prevista em FR-007, e o acesso a ele
-não muda a linha em que a pessoa se encaixa aqui.
+A matriz vale para a API. Só o Laboratório acessa o admin (FR-007), que também mostra o autor. O acesso
+a ele não muda a linha em que a pessoa se encaixa aqui. A TI sem perfil segue a linha do servidor.
 
 | Quem pede ↓ / status da ideia → | IN_REVIEW, não revelado | IN_REVIEW, revelado (reaberta) | Demais status publicados |
 |---------------------------------|-------------------------|--------------------------------|--------------------------|

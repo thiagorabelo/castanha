@@ -1,6 +1,6 @@
-"""What the emergency panel may change, and how each change is recorded (T138).
+"""What the Laboratório may change in the admin, and how it is recorded (T138, T504, T505).
 
-FR-005, FR-007, FR-089, FR-103; research R11.
+FR-005, FR-089, FR-103, FR-303, FR-305, FR-326.
 """
 
 import json
@@ -35,8 +35,8 @@ S = IdeaStatus
 
 
 @pytest.fixture
-def it(emergency_client):
-    return emergency_client
+def it(lab_client):
+    return lab_client
 
 
 def editable_fields(client, obj):
@@ -83,6 +83,7 @@ def test_every_change_is_logged(it):
     assert [entry.action_flag for entry in logged] == [ADDITION, CHANGE, DELETION]
     assert {entry.user_id for entry in logged} == {it.user.pk}
     assert {entry.object_id for entry in logged} == {str(vote.pk)}
+    assert {entry.content_type.model_class() for entry in logged} == {Vote}
     assert all(entry.action_time for entry in logged)
     # The field's label, never its old or new value.
     assert json.loads(logged[1].change_message) == [{"changed": {"fields": ["estrelas"]}}]
@@ -206,26 +207,31 @@ def test_comments_are_not_deleted_but_their_text_is_edited(it):
 
 def test_ai_suggestions_can_be_edited(it):
     evaluation = AIEvaluationFactory(done=True, idea__status=S.IN_REVIEW)
-    assert "suggestions" in editable_fields(it, evaluation)
+    assert_cannot_add(it, AIEvaluation)
+    assert editable_fields(it, evaluation) == {
+        "status",
+        "cost_score",
+        "feasibility_score",
+        "execution_score",
+        "suggestions",
+    }
     assert change(it, evaluation, suggestions="Sugestão corrigida").status_code == 302
     evaluation.refresh_from_db()
     assert evaluation.suggestions == "Sugestão corrigida"
 
 
 @pytest.mark.django_db(transaction=True)
-def test_attachments_of_a_published_idea_are_deleted_with_their_file(
-    emergency_client, attach, storage
-):
+def test_attachments_of_a_published_idea_are_deleted_with_their_file(lab_client, attach, storage):
     idea = IdeaFactory(status=S.IN_REVIEW)
     gone = attach(idea)
     kept = attach(idea)
-    delete(emergency_client, gone)
+    delete(lab_client, gone)
     assert list(Attachment.objects.all()) == [kept]
     assert stored_keys(storage) == {kept.storage_key}
     assert Idea.objects.filter(pk=idea.pk).exists()
 
 
-def test_the_panel_does_not_serve_the_content_of_attachments(it):
+def test_the_admin_does_not_serve_the_content_of_attachments(it):
     attachment = Attachment.objects.create(
         idea=IdeaFactory(),
         storage_key="attachments/x",
@@ -240,7 +246,10 @@ def test_the_panel_does_not_serve_the_content_of_attachments(it):
     assert "/download" not in page
     assert 'href="attachments/x"' not in page
     assert "storage_key" not in editable_fields(it, attachment)
-    assert not editable_fields(it, attachment) & {"idea", "mime_type", "kind", "size_bytes"}
+    assert editable_fields(it, attachment) == set()
+    response = it.post(admin_url(attachment, "change"), {"display_name": "outro.pdf"})
+    assert response.status_code == 403
+    assert_cannot_add(it, Attachment)
 
 
 # --- Votes (research R8) -------------------------------------------------------------------
@@ -280,6 +289,28 @@ def test_moving_a_vote_fixes_both_ideas(it):
     assert (new.vote_sum, new.vote_count) == (4, 1)
 
 
+@pytest.mark.parametrize("remove", [False, True])
+def test_a_member_corrects_the_votes_of_their_own_idea(it, remove):
+    """No extra restriction for the author (FR-326); the record shows who did it (FR-305)."""
+    own = IdeaFactory(author=it.user, status=S.IN_REVIEW)
+    voter = UserFactory()
+    cast_vote(voter, own, 1)
+    cast_vote(UserFactory(), own, 4)
+    vote = Vote.objects.get(voter=voter)
+
+    if remove:
+        delete(it, vote)
+    else:
+        assert change(it, vote, stars="5").status_code == 302
+
+    own.refresh_from_db()
+    assert (own.vote_sum, own.vote_count) == ((4, 1) if remove else (9, 2))
+    [entry] = entries()
+    assert (entry.user_id, entry.object_id) == (it.user.pk, str(vote.pk))
+    assert entry.content_type.model_class() is Vote
+    assert entry.action_flag == (DELETION if remove else CHANGE)
+
+
 def test_stars_out_of_range_are_a_form_error(it):
     vote = VoteFactory()
     response = change(it, vote, stars="9")
@@ -303,7 +334,6 @@ def test_granting_a_role_records_it(it):
 
 
 def test_revoking_a_role_records_it(it):
-    UserFactory(lab=True)
     person = UserFactory(lab=True, management=True)
     assert change(it, person, is_lab=False, is_management=False).status_code == 302
     person.refresh_from_db()
@@ -313,7 +343,8 @@ def test_revoking_a_role_records_it(it):
 
 
 def test_the_last_active_lab_member_is_protected(it):
-    last = UserFactory(lab=True)
+    """Who uses the admin is a member, so the last one can only be that same person (R301)."""
+    last = it.user
     UserFactory(lab=True, is_active=False)  # does not count
     response = change(it, last, is_lab=False)
     assert response.status_code == 200
@@ -321,14 +352,40 @@ def test_the_last_active_lab_member_is_protected(it):
     last.refresh_from_db()
     assert last.is_lab
     assert not RoleGrant.objects.exists()
+    assert not entries()
+    assert it.get("/admin/").status_code == 200
 
 
-def test_deactivating_the_last_lab_member_is_not_prevented(it):
-    """FR-005: deactivation by IT is allowed; only the role removal is protected."""
-    last = UserFactory(lab=True)
-    assert change(it, last, is_active=False).status_code == 302
-    last.refresh_from_db()
-    assert not last.is_active and last.is_lab
+def test_the_last_lab_member_may_deactivate_themselves(it):
+    """Only the role removal is protected (FR-005). The session goes during the request (R301)."""
+    me = it.user
+    assert change(it, me, is_active=False).status_code == 302
+    me.refresh_from_db()
+    assert not me.is_active and me.is_lab
+    assert sessions_of(me) == set()
+    [entry] = entries()
+    assert (entry.user_id, entry.object_id) == (me.pk, str(me.pk))
+
+    following = it.get("/admin/")
+    assert following.status_code == 302
+    assert following["Location"].startswith("/admin/login/")
+    assert it.get("/api/v1/me").status_code == 401
+
+
+def test_a_member_may_leave_the_lab_when_there_is_another(it):
+    """The next request to the admin is refused, but the session goes on in the system."""
+    UserFactory(lab=True)
+    me = it.user
+    assert change(it, me, is_lab=False).status_code == 302
+    [revoke] = RoleGrant.objects.filter(subject=me)
+    assert (revoke.action, revoke.actor_id) == (RoleGrant.Action.REVOKE, me.pk)
+    [entry] = entries()
+    assert (entry.user_id, entry.object_id) == (me.pk, str(me.pk))
+
+    assert it.get("/admin/").status_code == 403
+    response = it.get("/api/v1/me")
+    assert response.status_code == 200
+    assert response.json()["is_lab"] is False
 
 
 def test_an_inactive_person_gets_no_role(it):
@@ -378,16 +435,18 @@ def test_access_refusals_are_only_viewed_and_deleted(it):
     assert not AccessRefusal.objects.exists()
 
 
-def test_notifications_can_be_deleted(it):
+def test_notifications_are_not_added_and_only_their_text_is_edited(it):
     idea = IdeaFactory(status=S.IN_REVIEW)
     notification = Notification.objects.create(
         recipient=UserFactory(), reason="NEW_COMMENT", idea=idea, subject="s", body_text="b"
     )
+    assert_cannot_add(it, Notification)
+    assert editable_fields(it, notification) == {"subject", "body_text"}
     delete(it, notification)
     assert not Notification.objects.exists()
 
 
-def test_every_model_is_in_the_panel(it):
+def test_every_model_is_in_the_admin(it):
     page = it.get("/admin/").content.decode()
     for model in (
         User,
@@ -419,8 +478,8 @@ def test_email_changes_are_read_only(it):
     assert_cannot_delete(it, record)
 
 
-@pytest.mark.parametrize("roles", [{}, {"lab": True}, {"management": True}])
-def test_email_changes_only_for_it(roles):
+@pytest.mark.parametrize("roles", [{}, {"management": True}])
+def test_email_changes_only_for_the_lab(roles):
     EmailChange.objects.create(user=UserFactory())
     client = logged_in(UserFactory(**roles))
     assert client.get(admin_url(EmailChange, "changelist")).status_code == 403

@@ -1,9 +1,6 @@
-from django.conf import settings
+def can_use_admin(user):
+    """The Django admin is for active Laboratório members (FR-301): computed, never stored.
 
-
-def has_emergency_access(user):
-    """Emergency panel (FR-007): computed from the configuration, never stored.
-
-    It does not depend on the roles and grants nothing in the API.
+    The API never asks this: it follows the roles, whatever the admin allows.
     """
-    return bool(user.is_active and user.email.lower() in settings.EMERGENCY_ADMIN_USERS)
+    return bool(user.is_active and user.is_lab)
