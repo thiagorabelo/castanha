@@ -8,7 +8,7 @@ import { PageBand } from '../../shared/page-band/page-band';
 import { AccessPanel } from './access-panel';
 
 /**
- * The confirmation before leaving, also for the emergency panel (FR-009, ADR 0008). Public, because
+ * The confirmation before leaving, also for the admin (FR-009, ADR 0008). Public, because
  * the session may have expired while the institutional account is still open.
  */
 @Component({
@@ -46,7 +46,7 @@ export class SignOut {
     field.value = this.csrfToken.getToken() ?? '';
   }
 
-  /** The history of the browser, because the previous page may be the emergency panel. */
+  /** The history of the browser, because the previous page may be the admin. */
   protected cancel(): void {
     if (this.navigation.hasPrevious()) {
       this.navigation.back();

@@ -115,6 +115,14 @@ describe('IdeaEditor', () => {
     expect(description('input[type=checkbox]')).toContain(CONFIG.ai_provider_notice);
   });
 
+  it('tells that only the Laboratório sees the author during the voting (FR-310)', async () => {
+    await open('/ideias/nova');
+    expect(textOf(page.querySelector('#aviso-autor')!)).toContain(
+      'Durante a votação, só o Laboratório de Inovação. Seu nome é revelado a todos quando a votação termina.',
+    );
+    expect(textOf(page)).not.toMatch(/\bTI\b|\badmin\b|painel de/i);
+  });
+
   it('saves, then attaches, and only then asks for the evaluation', async () => {
     await open('/ideias/nova');
     fillIn();

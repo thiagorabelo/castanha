@@ -47,12 +47,24 @@ describe('access pages', () => {
   it.each([
     ['cadastro', 'já está ligado a outro cadastro'],
     ['desativado', 'está desativado'],
-  ])('%s: contact the TI', async (reason, text) => {
+  ])('%s: contact the Laboratório, only by its name (FR-312)', async (reason, text) => {
     const page = await visit(`/acesso-recusado?motivo=${reason}`);
-    expect(page.textContent).toContain(text);
-    expect(page.textContent).toContain('Procure a TI');
-    expect(page.textContent).not.toContain('registrada');
+    const shown = page.textContent!.replace(/\s+/g, ' ');
+    expect(shown).toContain(text);
+    expect(shown).toContain('Procure o Laboratório de Inovação Cajuína LAB');
+    expect(shown).not.toMatch(/\bTI\b/);
+    expect(shown).not.toMatch(/@|\d/); // neither an e-mail nor a phone number
+    expect(links(page).join(' ')).not.toMatch(/mailto:|tel:/);
+    expect(shown).not.toContain('registrada');
   });
+
+  it.each(['dominio', 'cadastro', 'desativado', 'falha', 'inexistente'])(
+    '%s: never mentions the admin (FR-310)',
+    async (reason) => {
+      const page = await visit(`/acesso-recusado?motivo=${reason}`);
+      expect(page.textContent).not.toMatch(/\badmin\b|painel/i);
+    },
+  );
 
   it.each(['falha', 'inexistente', ''])('"%s": try again or contact the TI', async (reason) => {
     const page = await visit(`/acesso-recusado?motivo=${reason}`);

@@ -244,18 +244,18 @@ Depende da E1. Os textos estão no contrato, "Textos do frontend".
 
 > DEVEM ser vistos falhar porque as telas ainda citam a TI e o nome antigo.
 
-- [ ] T555 [P] [US3] Em `frontend/src/app/features/access/access.spec.ts`: `cadastro` e `desativado` citam o "Laboratório de Inovação Cajuína LAB", sem a TI, sem e-mail e sem telefone; `falha` e motivo desconhecido continuam mandando tentar de novo ou procurar a TI; nenhum motivo menciona o admin (FR-310, FR-312)
-- [ ] T556 [P] [US3] Em `frontend/src/app/features/privacy/privacy.spec.ts`, um teste para **cada linha de privacidade do contrato**: "Como você entra", "Quais dados são tratados", "Quem vê cada dado", "Prazos" e "Seus direitos"; e a página não cita a TI (FR-311, CHK307, CHK320, CHK321)
-- [ ] T557 [P] [US3] Em `frontend/src/app/features/idea-editor/idea-editor.spec.ts`: durante a votação, só o Laboratório vê o autor; o texto não cita a TI nem o admin (FR-310)
-- [ ] T558 [P] [US3] Em `frontend/e2e/privacy.spec.ts`, trocar "Laboratório de Inovação e a TI" pelo texto novo e conferir que o admin é citado aqui e não nas outras telas públicas (Início, `/sair` e `/acesso-recusado` em cada motivo) (FR-310, FR-311)
+- [X] T555 [P] [US3] Em `frontend/src/app/features/access/access.spec.ts`: `cadastro` e `desativado` citam o "Laboratório de Inovação Cajuína LAB", sem a TI, sem e-mail e sem telefone; `falha` e motivo desconhecido continuam mandando tentar de novo ou procurar a TI; nenhum motivo menciona o admin (FR-310, FR-312)
+- [X] T556 [P] [US3] Em `frontend/src/app/features/privacy/privacy.spec.ts`, um teste para **cada linha de privacidade do contrato**: "Como você entra", "Quais dados são tratados", "Quem vê cada dado", "Prazos" e "Seus direitos"; e a página não cita a TI (FR-311, CHK307, CHK320, CHK321)
+- [X] T557 [P] [US3] Em `frontend/src/app/features/idea-editor/idea-editor.spec.ts`: durante a votação, só o Laboratório vê o autor; o texto não cita a TI nem o admin (FR-310)
+- [X] T558 [P] [US3] Em `frontend/e2e/privacy.spec.ts`, trocar "Laboratório de Inovação e a TI" pelo texto novo e conferir que o admin é citado aqui e não nas outras telas públicas (Início, `/sair` e `/acesso-recusado` em cada motivo) (FR-310, FR-311)
 
 #### Implementação da E5
 
-- [ ] T559 [P] [US3] Atualizar as telas de acesso recusado em `frontend/src/app/features/access/access-refused.ts` (depende de T555) (FR-312)
-- [ ] T560 [P] [US3] Atualizar a tela de cadastro de ideia em `frontend/src/app/features/idea-editor/idea-editor.html` (depende de T557) (FR-310)
-- [ ] T561 [P] [US3] Atualizar a página de privacidade em `frontend/src/app/features/privacy/privacy.html`, com **todas as linhas de privacidade do contrato**: recusas de acesso, trocas de e-mail e desativação de acessos com o Laboratório; registro de quem criou, reativou ou excluiu uma versão do prompt, com finalidade e quem vê; uma só exceção ao anonimato, com os votos e as notas no admin; prazos sem mudança; o encarregado decide, e o Laboratório executa (depende de T556, T558) (FR-303, FR-307, FR-311)
-- [ ] T562 [P] [US3] Trocar o nome antigo nos comentários de `frontend/src/app/core/browser-navigation.ts` e `frontend/src/app/features/access/sign-out.ts` e conferir, com uma busca em `frontend/src/app/`, que só a página de privacidade menciona o admin às pessoas (FR-308, FR-310)
-- [ ] T563 [US3] **Verificação da E5** (regra 5), com tudo passando (depende de T555 a T562)
+- [X] T559 [P] [US3] Atualizar as telas de acesso recusado em `frontend/src/app/features/access/access-refused.ts` (depende de T555) (FR-312)
+- [X] T560 [P] [US3] Atualizar a tela de cadastro de ideia em `frontend/src/app/features/idea-editor/idea-editor.html` (depende de T557) (FR-310)
+- [X] T561 [P] [US3] Atualizar a página de privacidade em `frontend/src/app/features/privacy/privacy.html`, com **todas as linhas de privacidade do contrato**: recusas de acesso, trocas de e-mail e desativação de acessos com o Laboratório; registro de quem criou, reativou ou excluiu uma versão do prompt, com finalidade e quem vê; uma só exceção ao anonimato, com os votos e as notas no admin; prazos sem mudança; o encarregado decide, e o Laboratório executa (depende de T556, T558) (FR-303, FR-307, FR-311)
+- [X] T562 [P] [US3] Trocar o nome antigo nos comentários de `frontend/src/app/core/browser-navigation.ts` e `frontend/src/app/features/access/sign-out.ts` e conferir, com uma busca em `frontend/src/app/`, que só a página de privacidade menciona o admin às pessoas (FR-308, FR-310)
+- [X] T563 [US3] **Verificação da E5** (regra 5), com tudo passando (depende de T555 a T562)
 
 **Checkpoint**: a User Story 3 está completa. Nenhuma tela manda procurar quem não pode resolver.
 
