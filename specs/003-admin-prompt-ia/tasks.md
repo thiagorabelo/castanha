@@ -306,7 +306,7 @@ Vem por último, depois de E2, E4 e E5. Documento não tem teste automático: as
 - [X] T580 Executar o quickstart, cenários 4 (menos o passo 8) e 5, com `AI_ENABLED=true` e o `ai-stub`, e registrar em `docs/validacao-admin-prompt.md`; no fim, a nº 1 ativa e a IA como estava (depende de T579) (SC-303, SC-305, SC-306, SC-308, FR-321, FR-328)
 - [X] T581 Executar o quickstart, cenários 6 e 7 (**as duas buscas pelo nome antigo**), e registrar em `docs/validacao-admin-prompt.md` cada ocorrência que restar e a exceção que a permite (depende de T580) (SC-307, FR-308, FR-310)
 - [X] T582 Rever os quatro pontos de atenção do plan.md em `backend/apps/` e `backend/config/`, e os itens de revisão da constituição, e registrar em `docs/validacao-admin-prompt.md` (depende de T581) (Princípios III, IV e V)
-- [ ] T585 Rodar a verificação da regra 5 pela última vez e completar a tabela de medição em `docs/validacao-admin-prompt.md` (depende de T578 a T582) (SC-301 a SC-309, menos SC-304 e SC-309, não medidos)
+- [X] T585 Rodar a verificação da regra 5 pela última vez e completar a tabela de medição em `docs/validacao-admin-prompt.md` (depende de T578 a T582) (SC-301 a SC-309, menos SC-304 e SC-309, não medidos)
 
 **Fora do escopo** (decisão do responsável, 2026-12-30): os testes manuais de SC-304 e SC-309, que eram a T583 e a T584. Os números não são reutilizados.
 

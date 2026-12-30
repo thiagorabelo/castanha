@@ -4,23 +4,23 @@ Resultados da funcionalidade 003. O roteiro está no
 [quickstart](../specs/003-admin-prompt-ia/quickstart.md), e as tarefas, em
 [tasks.md](../specs/003-admin-prompt-ia/tasks.md), T578 a T585.
 
-**Situação**: T578 a T582 concluídas, sem defeito que impeça a entrega. Falta a execução final (T585).
+**Situação**: T578 a T582 e T585 concluídas, sem defeito que impeça a entrega.
 Os testes manuais de SC-304 e SC-309 ficaram fora do escopo.
 
-**Data**: 2026-12-30 · **Commit**: `2f7c08e` · **Ambiente**: Docker Compose local
+**Data**: 2026-12-30 · **Commit**: `2f7c08e` (T578 a T582) e `c125fd4` (T585) · **Ambiente**: Docker Compose local
 
 ## Suítes automáticas (T578 e T585)
 
 | Suíte | Primeira execução (T578) | Execução final (T585) |
 |-------|--------------------------|-----------------------|
-| Backend (`pytest`) | 1483 passaram em 1 min 48 s | pendente |
-| Anonimato (`pytest tests/anonymity`) | 176 passaram | pendente |
-| `ruff check` e `ruff format --check` | **falhou ao iniciar**, por permissão na pasta de cache; com `--no-cache`, sem erros (177 arquivos) | pendente |
-| `makemigrations --check --dry-run` | nenhuma mudança | pendente |
-| Vitest | 391 passaram (28 arquivos) | pendente |
-| `npm run lint` | sem erros | pendente |
-| `npm run format:check` | sem erros | pendente |
-| E2E + axe | 70 passaram em 4 min 36 s | pendente |
+| Backend (`pytest`) | 1483 passaram em 1 min 48 s | 1485 passaram, em grupos com bancos separados |
+| Anonimato (`pytest tests/anonymity`) | 176 passaram | 176 passaram |
+| `ruff check` e `ruff format --check` | **falhou ao iniciar**, por permissão na pasta de cache; com `--no-cache`, sem erros (177 arquivos) | sem erros, com `--no-cache` (177 arquivos) |
+| `makemigrations --check --dry-run` | nenhuma mudança | nenhuma mudança |
+| Vitest | 391 passaram (28 arquivos) | 391 passaram (28 arquivos) |
+| `npm run lint` | sem erros | sem erros |
+| `npm run format:check` | sem erros | sem erros |
+| E2E + axe | 70 passaram em 4 min 36 s | 70 passaram em 4 min 48 s |
 
 **Falha do `ruff`**: os dois comandos do `CLAUDE.md` pararam com `Permission denied` em `/app/.ruff_cache`, antes
 de conferir o código. O contêiner roda com o usuário 10001, que não pode escrever na pasta `backend/` montada do
@@ -31,7 +31,7 @@ computador. Não é defeito do código. As permissões não foram alteradas; os 
 
 A medição é a do quickstart; aqui só se acrescenta "(manual)" em SC-304 e SC-309, que não foram
 medidos. Resultados da primeira execução,
-a confirmar na T585.
+confirmados na T585 pelas suítes automáticas; os cenários do quickstart não foram repetidos.
 
 | Critério | Medição | Resultado |
 |----------|---------|-----------|
@@ -96,7 +96,7 @@ o roteiro, sem mudança no sistema.
    **Corrigido no mesmo dia, depois da T582**: as duas listas vêm do mais recente para o mais antigo. O teste
    `test_the_most_recent_records_come_first` falhou antes da mudança. Depois dela passaram os 1485 testes do backend,
    o `ruff` (com `--no-cache`) e os 21 testes E2E que abrem o admin, e a ordem foi conferida na tela. O E2E completo
-   fica para a T585.
+   passou na T585.
 2. **Os números não foram os do roteiro.** O quickstart fala em "nº 2", mas os testes E2E já tinham usado os números
    até 56. As versões criadas foram da nº 57 em diante, e a nº 58 veio depois de excluída a nº 57, como esperado.
 
