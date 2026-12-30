@@ -11,6 +11,7 @@ from django.db import IntegrityError, models, transaction
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
 from apps.accounts.models import AccessRefusal, EmailChange, RoleGrant, User
+from apps.accounts.services import grant_lab_if_leaderless
 
 
 class Reason(models.TextChoices):
@@ -90,6 +91,7 @@ def sign_in(claims):
             if user is None:
                 return _create_user(oidc_sub=sub, **profile)
             if user.is_active:
+                grant_lab_if_leaderless(user, email)
                 if user.email.lower() != email:  # a change of case only is not recorded (FR-102)
                     EmailChange.objects.create(user=user)
                 for field, value in profile.items():

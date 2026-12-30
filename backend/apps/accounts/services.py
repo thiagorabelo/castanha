@@ -1,9 +1,10 @@
-"""Granting and revoking the Laboratório and Management roles (FR-004, FR-005, FR-102).
+"""Granting and revoking the Laboratório and Management roles (FR-004, FR-005, FR-102, FR-306).
 
 Every operation locks the rows of the Laboratório members first, always in the same order, so two
 removals at the same time cannot leave the Laboratório without an active member.
 """
 
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.models import Session
 from django.db import transaction
@@ -84,6 +85,28 @@ def revoke_role(actor, subject, role):
     if role == Role.LAB and _is_last_active_member(subject, members):
         raise LastLabMember
     return _record(subject, role, RoleGrant.Action.REVOKE, actor)
+
+
+@transaction.atomic
+def grant_lab_if_leaderless(user, email):
+    """FR-306: a listed person who signs in recovers a Laboratório without active members.
+
+    `email` is the one validated in this login; `user.email` may still be the previous one. Call it
+    before writing to the row of `user`, or two logins could wait for each other (research R302).
+    """
+    if user.is_lab or email not in settings.LAB_INITIAL_MEMBERS:
+        return
+    if any(member.is_active for member in _lock_lab_members()):
+        return
+    # An empty Laboratório has no row to lock: the listed people are what simultaneous logins share.
+    listed = User.objects.select_for_update().filter(email__in=settings.LAB_INITIAL_MEMBERS)
+    list(listed.order_by("pk"))
+    if User.objects.filter(is_lab=True, is_active=True).exists():
+        return
+    subject = _lock(user.pk)
+    if subject.is_active:
+        _record(subject, Role.LAB, RoleGrant.Action.GRANT, actor=None)
+        user.is_lab = True
 
 
 @transaction.atomic

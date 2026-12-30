@@ -122,17 +122,17 @@ Depende da E1.
 
 > DEVEM ser vistos falhar porque o cadastro existente entra sem receber o perfil.
 
-- [ ] T523 [US1] Em `backend/tests/integration/test_oidc_login.py` (FR-306; US1, cenários 7 e 9):
+- [X] T523 [US1] Em `backend/tests/integration/test_oidc_login.py` (FR-306; US1, cenários 7 e 9):
   - sem membro ativo, a pessoa já cadastrada e da lista recebe o perfil ao entrar, com `RoleGrant` sem responsável, e abre `/admin/`; só membros inativos conta como vazio;
   - com um membro ativo, não recebe: `test_initial_lab_membership_applies_only_on_creation` passa a criar esse membro;
   - cadastro desativado continua recusado, sem perfil nem reativação; quem não está na lista não recebe;
   - vale o e-mail validado neste login, não o que estava guardado
-- [ ] T524 [US1] Em `backend/tests/integration/test_oidc_login.py`, **logins simultâneos** com `transaction=True`, duas linhas de execução e uma conexão em cada uma, como em `backend/tests/integration/test_roles.py`: duas pessoas já cadastradas, com e-mails que já estavam na lista, entram ao mesmo tempo; as duas entram sem erro, só uma recebe o perfil e há um só `RoleGrant`. O caso raro em que duas recebem não é testado (depende de T523) (FR-306, R302, CHK316)
+- [X] T524 [US1] Em `backend/tests/integration/test_oidc_login.py`, **logins simultâneos** com `transaction=True`, duas linhas de execução e uma conexão em cada uma, como em `backend/tests/integration/test_roles.py`: duas pessoas já cadastradas, com e-mails que já estavam na lista, entram ao mesmo tempo; as duas entram sem erro, só uma recebe o perfil e há um só `RoleGrant`. O caso raro em que duas recebem não é testado (depende de T523) (FR-306, R302, CHK316)
 
 #### Implementação da E2
 
-- [ ] T525 [US1] Criar `grant_lab_if_leaderless` em `backend/apps/accounts/services.py`, com os quatro passos de R302 e nessa ordem, e chamá-la em `sign_in`, de `backend/apps/accounts/oidc.py`, dentro da transação e antes de gravar o perfil da pessoa. O usuário devolvido por `sign_in` já traz o perfil recebido. Gravar `RoleGrant.role`, `RoleGrant.action` e `RoleGrant.actor` conforme data-model.md, "User e RoleGrant" (depende de T524) (FR-306)
-- [ ] T526 [US1] **Verificação da E2** (regra 5), com tudo passando (depende de T523 a T525)
+- [X] T525 [US1] Criar `grant_lab_if_leaderless` em `backend/apps/accounts/services.py`, com os quatro passos de R302 e nessa ordem, e chamá-la em `sign_in`, de `backend/apps/accounts/oidc.py`, dentro da transação e antes de gravar o perfil da pessoa. O usuário devolvido por `sign_in` já traz o perfil recebido. Gravar `RoleGrant.role`, `RoleGrant.action` e `RoleGrant.actor` conforme data-model.md, "User e RoleGrant" (depende de T524) (FR-306)
+- [X] T526 [US1] **Verificação da E2** (regra 5), com tudo passando (depende de T523 a T525)
 
 **Checkpoint**: MVP. A User Story 1 está completa e pode ser demonstrada sozinha.
 
