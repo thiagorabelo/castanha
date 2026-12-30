@@ -8,12 +8,13 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.ai_evaluation import services, tasks
-from apps.ai_evaluation.models import AIEvaluation
+from apps.ai_evaluation.models import AIEvaluation, PromptVersion
 from apps.ideas.models import IdeaStatus
 from apps.ideas.services import delete_idea, publish_idea, update_idea
 from apps.notifications.models import Notification
 from config.errors import DomainError
-from tests.factories import AIEvaluationFactory, IdeaFactory
+from tests.conftest import logged_in
+from tests.factories import AIEvaluationFactory, IdeaFactory, UserFactory
 from tests.fixtures import files
 from tests.support.ai import clear_last_request, last_request, use_stub
 
@@ -212,8 +213,8 @@ def test_late_result_is_discarded(monkeypatch):
 
     real = client.evaluate
 
-    def slow(payload):
-        result = real(payload)
+    def slow(payload, prompt_text):
+        result = real(payload, prompt_text)
         AIEvaluation.objects.filter(pk=evaluation.pk).update(started_at=timezone.now())
         return result
 
@@ -257,9 +258,9 @@ def test_edit_during_the_evaluation_makes_it_outdated(monkeypatch):
     idea = IdeaFactory()
     real = client.evaluate
 
-    def edited_meanwhile(payload):
+    def edited_meanwhile(payload, prompt_text):
         assert update_idea(idea.author, idea, title="Outro") is False
-        return real(payload)
+        return real(payload, prompt_text)
 
     monkeypatch.setattr(client, "evaluate", edited_meanwhile)
     evaluation = run(ask(idea))
@@ -299,9 +300,9 @@ def test_draft_deleted_during_the_evaluation(monkeypatch):
     evaluation = ask(idea)
     real = client.evaluate
 
-    def deleted_meanwhile(payload):
+    def deleted_meanwhile(payload, prompt_text):
         delete_idea(idea.author, idea)
-        return real(payload)
+        return real(payload, prompt_text)
 
     monkeypatch.setattr(client, "evaluate", deleted_meanwhile)
     tasks.evaluate_idea(str(evaluation.pk))
@@ -348,3 +349,134 @@ def test_agno_writes_no_log(caplog, capfd):
     for text in (out, err):
         assert "permanent failure" not in text and "secreto" not in text
         assert "validation error" not in text.lower()
+
+
+# --- The version of the prompt (FR-318, FR-319, FR-327, R307) ------------------------------------
+
+
+def new_prompt(text):
+    return services.create_prompt_version(UserFactory(lab=True), text)
+
+
+def prompt_sent():
+    return last_request()["messages"][0]["content"]
+
+
+def during_the_call(monkeypatch, action):
+    """Runs `action` after the evaluation started and before the AI answers."""
+    from apps.ai_evaluation import client
+
+    real = client.evaluate
+
+    def evaluate(payload, prompt_text):
+        action()
+        return real(payload, prompt_text)
+
+    monkeypatch.setattr(client, "evaluate", evaluate)
+
+
+def test_the_version_is_chosen_when_the_evaluation_starts():
+    evaluation = ask(IdeaFactory())
+    assert evaluation.prompt_version is None
+    version = new_prompt("Texto novo")
+    started, _, prompt_text = services.start(evaluation.pk)
+    evaluation.refresh_from_db()
+    assert (evaluation.status, evaluation.prompt_version) == ("RUNNING", version)
+    assert (started.prompt_version, prompt_text) == (version, "Texto novo")
+
+
+def test_a_change_applies_to_the_next_evaluation_without_a_restart():
+    first = run(ask(IdeaFactory()))
+    initial = PromptVersion.objects.get(pk=1)
+    assert first.prompt_version == initial and prompt_sent().startswith(initial.text)
+    version = new_prompt("Texto novo")
+    second = run(ask(IdeaFactory()))
+    assert second.prompt_version == version and prompt_sent().startswith("Texto novo\n\n")
+    services.reactivate_prompt_version(initial)
+    assert run(ask(IdeaFactory())).prompt_version == initial
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert (first.prompt_version, second.prompt_version) == (initial, version)
+
+
+def test_a_change_during_the_execution_does_not_affect_it(monkeypatch):
+    during_the_call(monkeypatch, lambda: new_prompt("Texto novo"))
+    evaluation = run(ask(IdeaFactory()))
+    assert (evaluation.status, evaluation.prompt_version_id) == ("DONE", 1)
+    assert "Texto novo" not in prompt_sent()
+
+
+def test_a_new_attempt_uses_the_version_active_at_that_moment():
+    evaluation = run(ask(IdeaFactory(title="[ai:unavailable]")))
+    version = new_prompt("Texto novo")
+    evaluation.refresh_from_db()
+    assert (evaluation.status, evaluation.prompt_version_id) == ("PENDING", 1)  # the last attempt
+    run(evaluation)
+    assert (evaluation.attempts, evaluation.prompt_version) == (2, version)
+    assert prompt_sent().startswith("Texto novo\n\n")
+
+
+def test_a_resumed_evaluation_uses_the_version_active_at_that_moment():
+    stuck = AIEvaluationFactory(
+        status="RUNNING", started_at=timezone.now() - timedelta(minutes=11), prompt_version_id=1
+    )
+    version = new_prompt("Texto novo")
+    tasks.resume_stalled_evaluations()
+    assert run(stuck).status == "DONE"
+    assert stuck.prompt_version == version
+
+
+def test_a_new_request_after_a_failure_uses_the_active_version():
+    idea = IdeaFactory(title="[ai:fail]")
+    failed = run(ask(idea))
+    version = new_prompt("Texto novo")
+    assert run(ask(idea)).prompt_version == version
+    failed.refresh_from_db()
+    assert failed.prompt_version_id == 1
+
+
+def test_a_version_deleted_during_the_execution(monkeypatch):
+    version = new_prompt("Texto novo")
+
+    def delete_it():
+        services.reactivate_prompt_version(PromptVersion.objects.get(pk=1))
+        services.delete_prompt_version(version)
+
+    during_the_call(monkeypatch, delete_it)
+    evaluation = run(ask(IdeaFactory()))
+    assert (evaluation.status, evaluation.prompt_version) == ("DONE", None)
+    assert evaluation.suggestions and prompt_sent().startswith("Texto novo\n\n")
+
+
+@pytest.mark.parametrize("marker", ["[ai:fail]", "[ai:invalid]"])
+def test_a_bad_prompt_only_affects_the_evaluation(marker):
+    version = new_prompt(f"Texto ruim {marker}")
+    author = UserFactory()
+    client = logged_in(author)
+    created = client.post(
+        "/api/v1/ideas", {"title": "Filas", "description": "Texto"}, "application/json"
+    )
+    assert created.status_code == 201
+    url = f"/api/v1/ideas/{created.json()['id']}"
+
+    def ask_and_run():
+        assert client.post(f"{url}/ai-evaluation").status_code == 202
+        run(AIEvaluation.objects.get(status="PENDING"))
+        answer = client.get(f"{url}/ai-evaluation").json()
+        assert (answer["status"], answer["cost_score"], answer["suggestions"]) == (
+            "FAILED",
+            None,
+            None,
+        )
+
+    ask_and_run()
+    assert client.patch(url, {"title": "Outro"}, "application/json").status_code == 200
+    ask_and_run()
+    published = client.post(f"{url}/publish")
+    assert (published.status_code, published.json()["status"]) == (200, "IN_REVIEW")
+    ask_and_run()
+    assert set(AIEvaluation.objects.values_list("prompt_version", flat=True)) == {version.pk}
+
+    services.reactivate_prompt_version(PromptVersion.objects.get(pk=1))
+    assert client.post(f"{url}/ai-evaluation").status_code == 202
+    assert run(AIEvaluation.objects.get(status="PENDING")).status == "DONE"

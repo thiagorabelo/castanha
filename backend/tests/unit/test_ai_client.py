@@ -7,6 +7,7 @@ from agno.models.openai.like import OpenAILike
 from pydantic import ValidationError
 
 from apps.ai_evaluation.client import AIEvaluationResult, build_agent
+from apps.ai_evaluation.prompts import build_instructions
 from tests.support.ai import STUB_URL, use_stub
 
 VALID = {"cost_score": 0, "feasibility_score": 5, "execution_score": 3, "suggestions": "Detalhe."}
@@ -15,7 +16,7 @@ VALID = {"cost_score": 0, "feasibility_score": 5, "execution_score": 3, "suggest
 @pytest.fixture
 def agent(settings):
     use_stub(settings, AI_TIMEOUT_SECONDS=77)
-    return build_agent()
+    return build_agent("Avalie.")
 
 
 def test_the_model_is_the_litellm_gateway_only(agent):
@@ -31,7 +32,16 @@ def test_the_model_is_the_litellm_gateway_only(agent):
 def test_never_falls_back_to_the_library_defaults(settings, missing):
     use_stub(settings, **{missing: ""})
     with pytest.raises(ValueError, match=missing):
-        build_agent()
+        build_agent("Avalie.")
+
+
+def test_the_prompt_is_not_a_template(agent):
+    """Agno would replace `$$` and `{x}` in the text written by the Laboratório (R303)."""
+    assert agent.resolve_in_context is False
+
+
+def test_the_instructions_are_the_given_text_and_the_fixed_part(agent):
+    assert agent.instructions == build_instructions("Avalie.")
 
 
 def test_a_single_call_per_run(agent):
@@ -54,7 +64,7 @@ def test_no_telemetry_memory_sessions_or_knowledge(agent):
 @pytest.mark.parametrize("structured", [True, False])
 def test_output_mode(settings, structured):
     use_stub(settings, AI_STRUCTURED_OUTPUTS=structured)
-    agent = build_agent()
+    agent = build_agent("Avalie.")
     assert agent.output_schema is AIEvaluationResult
     assert (bool(agent.structured_outputs), agent.use_json_mode) == (structured, not structured)
 

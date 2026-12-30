@@ -1,4 +1,4 @@
-"""Requests to the AI and their states (data-model.md, "AIEvaluation").
+"""Requests to the AI and their states, and the versions of the prompt (data-model.md).
 
 Lock order: always the idea before its evaluation.
 """
@@ -11,7 +11,7 @@ from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 
-from apps.ai_evaluation.models import AIEvaluation
+from apps.ai_evaluation.models import AIEvaluation, PromptVersion
 from apps.ai_evaluation.payload import build_ai_payload
 from apps.ideas.models import Idea
 from apps.ideas.policies import can_see_ai_evaluation
@@ -22,6 +22,7 @@ from config.errors import DomainError
 logger = logging.getLogger(__name__)
 Status = AIEvaluation.Status
 BACKOFF_BASE_SECONDS = 15
+PROMPT_MAX_CHARS = 10_000
 
 
 def latest_evaluation(idea):
@@ -92,9 +93,10 @@ def _lock(evaluation_id, **state):
 
 @transaction.atomic
 def start(evaluation_id):
-    """PENDING → RUNNING. Returns (evaluation, payload), or None when there is nothing to do.
+    """PENDING → RUNNING. Returns (evaluation, payload, prompt text), or None if nothing to do.
 
-    The content is read under the lock, so what is sent is exactly the version requested.
+    The content is read under the lock, so what is sent is exactly the version requested. The
+    version of the prompt is the active one now, and it stays until the end of this run (R307).
     """
     if not settings.AI_ENABLED:
         return None
@@ -105,13 +107,15 @@ def start(evaluation_id):
         evaluation.delete()
         return None
     payload = build_ai_payload(evaluation.idea)
+    prompt = PromptVersion.objects.get(is_active=True)
     evaluation.status = Status.RUNNING
     evaluation.started_at = timezone.now()
     evaluation.attempts += 1
     evaluation.model_name = settings.AI_MODEL
+    evaluation.prompt_version = prompt
     evaluation.skipped_attachments = payload.skipped
     evaluation.save()
-    return evaluation, payload
+    return evaluation, payload, prompt.text
 
 
 def _running(evaluation):
@@ -205,3 +209,80 @@ def resume_stalled():
             )
             if resumed:
                 enqueue(evaluation_id)
+
+
+# --- Versions of the prompt (R304) ---------------------------------------------------------------
+
+
+def clean_prompt_text(text):
+    """The text as it is stored, or a DomainError. Also used by the form of the admin."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").strip()  # browsers send CRLF
+    if not text:
+        raise DomainError(422, "prompt_empty", "Escreva o texto do prompt.")
+    if len(text) > PROMPT_MAX_CHARS:
+        size, limit = (f"{number:,}".replace(",", ".") for number in (len(text), PROMPT_MAX_CHARS))
+        raise DomainError(
+            422, "prompt_too_long", f"O texto tem {size} caracteres. O limite é {limit}."
+        )
+    return text
+
+
+def lock_prompt_versions():
+    """Every change waits here for the previous one, until the end of the transaction.
+
+    The lock is on version 1, which always exists. Whoever waited for the active version itself
+    would get nothing, because it is no longer the active one. `no_key` lets the evaluations that
+    are starting refer to version 1 meanwhile.
+    """
+    PromptVersion.objects.select_for_update(no_key=True).get(pk=PromptVersion.FIRST)
+
+
+def _activate(version):
+    PromptVersion.objects.filter(is_active=True).update(is_active=False)
+    version.is_active = True
+    version.save()
+
+
+@transaction.atomic
+def create_prompt_version(author, text):
+    """The new version replaces the active one."""
+    if author is None:
+        raise ValueError("author is required: only version 1 has none")
+    text = clean_prompt_text(text)
+    lock_prompt_versions()
+    version = PromptVersion(author=author, text=text)
+    _activate(version)
+    return version
+
+
+@transaction.atomic
+def reactivate_prompt_version(version):
+    """Returns whether anything changed."""
+    lock_prompt_versions()
+    version = _stored(version)
+    if version.is_active:
+        return False
+    _activate(version)
+    return True
+
+
+@transaction.atomic
+def delete_prompt_version(version):
+    """The evaluations that used it stay, without the version (FR-328)."""
+    lock_prompt_versions()
+    version = _stored(version)
+    if not version.is_deletable:
+        raise DomainError(
+            409,
+            "prompt_version_not_deletable",
+            "A versão ativa e a nº 1 não podem ser excluídas.",
+        )
+    version.delete()
+
+
+def _stored(version):
+    """Read again under the lock: the page may have been opened before another change."""
+    stored = PromptVersion.objects.filter(pk=version.pk).first()
+    if stored is None:
+        raise Http404
+    return stored

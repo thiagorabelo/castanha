@@ -16,7 +16,7 @@ from django.conf import settings
 from openai import APIConnectionError, APIStatusError, APITimeoutError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from apps.ai_evaluation.prompts import SYSTEM_PROMPT
+from apps.ai_evaluation.prompts import build_instructions
 
 Score = Annotated[int, Field(ge=0, le=5)]
 TIMEOUT_STATUSES = (408, 504)  # how the gateway reports that the model took too long
@@ -66,7 +66,7 @@ class _Gateway(OpenAILike):
             raise
 
 
-def build_agent():
+def build_agent(prompt_text):
     for name in ("LITELLM_BASE_URL", "LITELLM_API_KEY", "AI_MODEL"):
         if not getattr(settings, name):  # otherwise the library would use its own defaults
             raise ValueError(f"{name} is not configured")
@@ -81,7 +81,8 @@ def build_agent():
     )
     return Agent(
         model=model,
-        instructions=SYSTEM_PROMPT,
+        instructions=build_instructions(prompt_text),
+        resolve_in_context=False,  # the text is not a template: `$$` and `{x}` go as written
         output_schema=AIEvaluationResult,
         structured_outputs=settings.AI_STRUCTURED_OUTPUTS,
         use_json_mode=not settings.AI_STRUCTURED_OUTPUTS,
@@ -118,9 +119,9 @@ def _classify(error):
     return PermanentError("invalid_response")
 
 
-def evaluate(payload):
+def evaluate(payload, prompt_text):
     """One call to the model. Returns an AIEvaluationResult or raises an EvaluationError."""
-    agent = build_agent()
+    agent = build_agent(prompt_text)
     images = [Image(content=item.content, mime_type=item.mime_type) for item in payload.images]
     output = agent.run(payload.text, images=images or None)
     if agent.model.error is not None:
