@@ -21,6 +21,7 @@ class VoteAdmin(admin.ModelAdmin):
 
     form = VoteForm
     list_display = ["idea", "voter_name", "stars", "updated_at"]
+    ordering = ["-updated_at", "-pk"]
     raw_id_fields = ["idea", "voter"]
     list_select_related = ["voter"]
     readonly_fields = ["updated_at"]

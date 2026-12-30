@@ -15,6 +15,7 @@ O pedido seguinte pode ser o envio de um formulário já aberto: a resposta é a
 - Título: "Admin". Título da aba: "… | Admin — Castanha". Sem faixa de aviso fixa.
 - "Sair" continua levando a `/sair`.
 - As proteções de FR-305 não mudam.
+- "Votos" e "Registros de perfis" vêm do mais recente para o mais antigo.
 
 ## Prompt da IA (`/admin/ai_evaluation/promptversion/`)
 

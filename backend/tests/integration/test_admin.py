@@ -5,9 +5,12 @@ FR-005, FR-089, FR-103, FR-303, FR-305, FR-326.
 
 import json
 import re
+import uuid
+from datetime import timedelta
 
 import pytest
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
+from django.utils import timezone
 
 from apps.accounts.models import AccessRefusal, EmailChange, RoleGrant, User
 from apps.ai_evaluation.models import AIEvaluation, PromptVersion
@@ -276,6 +279,26 @@ def test_the_admin_does_not_serve_the_content_of_attachments(it):
     response = it.post(admin_url(attachment, "change"), {"display_name": "outro.pdf"})
     assert response.status_code == 403
     assert_cannot_add(it, Attachment)
+
+
+# --- Lists the incident guide sends people to (docs/incidentes.md) ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("factory", "field"), [(VoteFactory, "updated_at"), (RoleGrantFactory, "created_at")]
+)
+def test_the_most_recent_records_come_first(it, factory, field):
+    """The ids are random: without an order, the last record could be on any page."""
+    model = factory._meta.model
+    now = timezone.now()
+    ages = {uuid.UUID(int=number): days for number, days in [(1, 1), (2, 3), (3, 0), (4, 2)]}
+    for pk, days in ages.items():
+        factory(pk=pk)
+        model.objects.filter(pk=pk).update(**{field: now - timedelta(days=days)})
+
+    listed = it.get(admin_url(model, "changelist")).context["cl"].result_list
+
+    assert [record.pk for record in listed] == sorted(ages, key=ages.get)
 
 
 # --- Votes (research R8) -------------------------------------------------------------------

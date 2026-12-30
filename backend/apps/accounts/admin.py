@@ -166,6 +166,7 @@ class RoleGrantAdmin(admin.ModelAdmin):
     """Read-only: it also decides the votes of former Laboratório members (research R12)."""
 
     list_display = ["created_at", "subject_name", "role", "action", "actor_name"]
+    ordering = ["-created_at", "-pk"]
     list_filter = ["role", "action"]
     list_select_related = ["subject", "actor"]
     fields = ["subject", "role", "action", "actor", "created_at"]
