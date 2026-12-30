@@ -99,7 +99,7 @@ refeitos com essa pessoa como alvo; trocar só a fixture os faria passar ou falh
 | Teste | O que prova |
 |-------|-------------|
 | `unit/test_prompts.py` (novo) | texto inicial + parte fixa = prompt antigo, caractere a caractere |
-| `integration/test_prompt_migration.py` (novo) | versão 1 ativa e sem autor; avaliações concluídas e iniciadas ligadas; nunca iniciadas, vazias |
+| `integration/test_prompt_migration.py` (novo) | versão 1 ativa e sem autor; avaliações concluídas, em andamento e com falha ligadas, pela situação; pendentes, vazias |
 | `integration/test_prompt_versions.py` (novo) | numeração, uma só ativa, reativação sem cópia, duas mudanças e duas reativações simultâneas; exclusão recusada para a ativa e a nº 1, número não reutilizado, avaliações mantidas sem versão |
 | `integration/test_ai_evaluation.py` | versão gravada ao começar; mudança durante a execução; nova tentativa; retomada |
 | `contract/test_ai_payload.py`, `unit/test_ai_client.py` | parte fixa em todo envio, inclusive com prompt hostil; `$$` e `{x}` chegam intactos; nenhum dado do autor da versão |

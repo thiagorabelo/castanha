@@ -65,4 +65,5 @@ Texto igual ao de uma versão antiga, que não é a ativa, é aceito e cria uma 
 ## Migração
 
 `ai_evaluation/0003`: cria a tabela, acrescenta a FK, cria a versão 1 (ativa, sem autor) e a liga às
-avaliações concluídas ou já iniciadas (R305). Nenhum outro app tem migração.
+avaliações em `DONE`, `RUNNING` ou `FAILED`, pela situação e não por `started_at`. As em `PENDING` ficam
+vazias até começar (R305). Nenhum outro app tem migração.

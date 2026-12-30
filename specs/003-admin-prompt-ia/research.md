@@ -29,9 +29,10 @@ lida, portanto não tem efeito nem impede a subida.
 
 ## R302 — Concessão pelo `LAB_INITIAL_MEMBERS` no login (FR-306)
 
-**Decisão**: um serviço novo em `accounts/services.py`, `grant_lab_if_leaderless(user)`, chamado por
+**Decisão**: um serviço novo em `accounts/services.py`, `grant_lab_if_leaderless(user, email)`, chamado por
 `sign_in` para quem já tem cadastro **ativo**, dentro da transação que existe hoje e **antes** de gravar o
-perfil. Só roda se o e-mail validado estiver na lista e a pessoa não for do Laboratório:
+perfil. `email` é o e-mail validado neste login: nesse momento, `user.email` ainda é o do acesso anterior. Só
+roda se `email` estiver na lista e a pessoa não for do Laboratório:
 
 1. Trava os membros atuais com `_lock_lab_members()`, como todas as operações de perfil. Se algum estiver
    ativo, termina sem conceder.
@@ -110,9 +111,10 @@ o histórico não é imprescindível); `django-reversion` ou `django-simple-hist
 `AIEvaluation.prompt_version` (opcional, `SET_NULL`); por último, `RunPython` cria a versão 1 e a liga às
 avaliações existentes. O texto inicial fica **escrito na migração**, para não mudar se o código mudar.
 
-São ligadas as concluídas e também as que já tinham começado (`started_at` preenchido: em andamento e com
-falha), porque todas usaram o mesmo texto. As que nunca começaram ficam vazias e recebem a versão ao
-começar.
+São ligadas, pela situação, as concluídas, as em andamento e as com falha (`DONE`, `RUNNING` e `FAILED`),
+porque todas usaram o mesmo texto. `started_at` não serve de critério: a falha por tempo esgotado o deixa
+vazio, porque `postpone` o limpa antes de marcar a falha. As pendentes (`PENDING`) ficam vazias e recebem a
+versão ao começar, inclusive as que esperam uma nova tentativa.
 
 **Atualização de um ambiente existente**: parar `worker-ai`, migrar, subir a versão nova. Uma avaliação iniciada por um worker antigo
 depois da migração ficaria sem versão. As interrompidas são retomadas pela tarefa periódica.
