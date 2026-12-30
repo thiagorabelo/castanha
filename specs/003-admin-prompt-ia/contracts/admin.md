@@ -1,0 +1,81 @@
+# Contrato: Admin, prompt e mudanças na API
+
+## Acesso a `/admin/`
+
+| Quem | Resposta |
+|------|----------|
+| Sem sessão | redireciona ao login institucional e volta ao endereço pedido |
+| Ativo com perfil Laboratório, com ou sem Gestão | `200` |
+| Servidor, Gestão ou TI sem o perfil Laboratório | `403` |
+| Perdeu o perfil com o admin aberto | `403` no pedido seguinte |
+| Foi desativado com o admin aberto | tratado como sem sessão no pedido seguinte |
+
+- Título: "Admin". Título da aba: "… | Admin — Castanha". Sem faixa de aviso fixa.
+- "Sair" continua levando a `/sair`.
+- As proteções de FR-305 não mudam.
+
+## Prompt da IA (`/admin/ai_evaluation/promptversion/`)
+
+| Endereço | Comportamento |
+|----------|---------------|
+| lista | número, autor ("Sistema" se vazio), data e ativa; da mais nova para a mais antiga |
+| `add/` | "Editar o prompt da IA": texto da versão ativa já preenchido |
+| `<número>/change/` | versão somente leitura |
+| `<número>/delete/` | `403` |
+
+**Tela de edição**, nesta ordem:
+
+1. Lembretes de FR-322: o texto vai ao serviço de IA; não pode conter dados de pessoas; deve ser testado
+   fora da produção.
+2. Campo "Texto do prompt", com ajuda sobre a sintaxe Markdown e o limite de 10.000 caracteres.
+3. "Parte fixa (não editável)": o texto completo e a explicação de que é enviada sempre, depois do texto
+   acima.
+4. Um só botão de envio: "Salvar".
+
+**Ação da lista**: "Reativar versão". Com zero ou mais de uma versão marcada, nada muda e uma mensagem
+explica.
+
+**Mensagens de recusa**
+
+| Caso | Mensagem |
+|------|----------|
+| Vazio | "Escreva o texto do prompt." |
+| Longo demais | "O texto tem N caracteres. O limite é 10.000." |
+| Versão ativa mudou | "A versão ativa mudou para a nº N enquanto você editava. Confira essa versão. Se quiser substituí-la pelo seu texto, salve de novo." |
+| Sem mudança | "O texto é igual ao da versão ativa (nº N). Nenhuma versão foi criada." |
+
+**Editor**
+
+- Nenhum pedido a outro endereço, com qualquer texto, inclusive com imagens em Markdown.
+- Barra "Formatação", com ícones servidos pela aplicação: Negrito, Itálico, Título, Citação, Lista, Lista
+  numerada, Desfazer e Refazer. Cada botão tem nome para leitor de tela e funciona com Tab e Enter.
+- Tab passa pelos botões, entra no campo e sai dele; Shift+Tab volta.
+- Sem JavaScript, ou se o script falhar, o campo simples aparece e salva normalmente.
+- Sem erros do axe nos temas claro e escuro.
+
+## Mensagem enviada à IA
+
+`<texto da versão ativa>` + linha em branco + `<parte fixa>`, sem substituir variáveis. O resto do
+[contrato da 001](../../001-catalogo-ideias-mvp/contracts/ai-evaluation.md) não muda: a IA recebe só título,
+descrição e anexos.
+
+## API `/api/v1`
+
+| Item | Mudança |
+|------|---------|
+| `vote_block_reason` | sai o valor `EMERGENCY_ADMIN` |
+| `PUT /ideas/{id}/vote` | sai o erro `403 emergency_admin_cannot_vote` |
+| Rotas | nenhuma nova nem removida |
+| `AIEvaluationOut` | nenhuma mudança; a versão do prompt não é exposta |
+
+## Textos do frontend
+
+| Tela | Texto |
+|------|-------|
+| Acesso recusado, `cadastro` | Procurar o Laboratório de Inovação Cajuína LAB, que pode liberar o e-mail |
+| Acesso recusado, `desativado` | Procurar o Laboratório de Inovação Cajuína LAB para reativar o cadastro |
+| Acesso recusado, `falha` | Sem mudança: tentar de novo ou procurar a TI |
+| Cadastro de ideia | Durante a votação, só o Laboratório vê o autor; sem citar a TI nem o admin |
+| Privacidade | O Laboratório, no admin, vê o autor durante a votação e pode ver e corrigir votos com as notas; também vê recusas de acesso e trocas de e-mail e desativa acessos |
+
+Os textos não trazem e-mail nem telefone do Laboratório.
