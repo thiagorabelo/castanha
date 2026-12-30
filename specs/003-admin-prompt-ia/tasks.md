@@ -187,44 +187,44 @@ Depende da E1 e da E3.
 
 > DEVEM ser vistos falhar porque a tela não existe (`404`). Os do editor, depois, porque só há o campo simples.
 
-- [ ] T542 [P] [US2] Criar `backend/tests/integration/test_prompt_admin.py` com a tela de edição do contrato (FR-313, FR-315, FR-320 a FR-322, R309, R310):
+- [X] T542 [P] [US2] Criar `backend/tests/integration/test_prompt_admin.py` com a tela de edição do contrato (FR-313, FR-315, FR-320 a FR-322, R309, R310):
   - texto da ativa já preenchido, lembretes, parte fixa somente leitura e um só botão de envio; sem o perfil Laboratório, `403`;
   - salvar cria uma versão ativa, com autor, sem pedir motivo e sem gerar e-mail;
   - as quatro recusas, na ordem de data-model.md, com a mensagem do contrato, nada gravado e o texto mantido; `\r\n` conta como um caractere, e espaços das pontas são retirados;
   - exatamente 10.000 caracteres e texto igual ao de uma versão antiga são aceitos;
   - conflito por texto novo e por reativação; o segundo salvamento cria a versão; com outra mudança no intervalo, o aviso reaparece
-- [ ] T543 [US2] Em `backend/tests/integration/test_prompt_admin.py`, a lista e as versões (depende de T542) (FR-315, FR-317, FR-328, SC-303):
+- [X] T543 [US2] Em `backend/tests/integration/test_prompt_admin.py`, a lista e as versões (depende de T542) (FR-315, FR-317, FR-328, SC-303):
   - ordem, colunas e "Sistema" quando não há autor; versão aberta só para leitura, sem alteração por envio direto;
   - "Reativar versão" com uma, nenhuma, várias e a já ativa;
   - exclusão com confirmação; `403` para a ativa e a nº 1, também por envio direto; nenhuma exclusão em lote na lista nem por envio direto;
   - exclusão recusada pelo banco (`IntegrityError` simulado): volta à lista com a mensagem do contrato, sem excluir nem registrar;
   - criação, reativação e exclusão no registro, com quem e quando, **sem o texto do prompt**
-- [ ] T544 [US2] Em `backend/tests/integration/test_admin.py`, a lista de avaliações mostra a **situação e a versão**, com "—" quando não há, e o detalhe mostra a versão só para leitura; mudar a situação à mão continua possível sem versão; `PromptVersion` entra em `test_every_model_is_in_the_panel` (FR-319, FR-326, FR-327; US2, cenário 7)
-- [ ] T545 [P] [US2] Criar `frontend/e2e/admin-prompt.spec.ts`, em série e com `lab1`. No fim, mesmo com falha, reativa a versão original e exclui as que criou. Testes do uso (FR-313, FR-314, contrato "Editor"):
+- [X] T544 [US2] Em `backend/tests/integration/test_admin.py`, a lista de avaliações mostra a **situação e a versão**, com "—" quando não há, e o detalhe mostra a versão só para leitura; mudar a situação à mão continua possível sem versão; `PromptVersion` entra em `test_every_model_is_in_the_panel` (FR-319, FR-326, FR-327; US2, cenário 7)
+- [X] T545 [P] [US2] Criar `frontend/e2e/admin-prompt.spec.ts`, em série e com `lab1`. No fim, mesmo com falha, reativa a versão original e exclui as que criou. Testes do uso (FR-313, FR-314, contrato "Editor"):
   - título, lista e negrito aparecem formatados;
   - só com o **teclado**: Tab passa pelos oito botões, entra no campo e sai dele, Shift+Tab volta, e Enter aciona o botão;
   - nome da barra, de cada botão e do campo para leitor de tela;
   - em **320 px**, campo e barra sem rolagem lateral e botões de ao menos 44 × 44 px;
   - conflito em duas janelas, com o texto mantido (quickstart, cenário 5)
-- [ ] T546 [US2] Em `frontend/e2e/admin-prompt.spec.ts`, rede e **falhas parciais** (depende de T545) (FR-314, SC-308, CHK325):
+- [X] T546 [US2] Em `frontend/e2e/admin-prompt.spec.ts`, rede e **falhas parciais** (depende de T545) (FR-314, SC-308, CHK325):
   - **nenhum pedido externo** em toda a tela, também com imagens e links externos no texto;
   - com o **script** bloqueado, o campo simples aparece, é editado e salva;
   - com o **estilo** bloqueado e, à parte, com a **fonte de ícones** bloqueada, os botões mantêm nome e função, e o texto é editado e salvo;
   - se a criação do editor falhar no meio, o campo original volta
-- [ ] T547 [P] [US2] Em `frontend/e2e/a11y.spec.ts`, acrescentar ao teste do admin a lista de versões, a edição e uma versão aberta, com axe nos temas **claro e escuro** e com um endereço no texto, por causa da cor de `.cm-url` (FR-314, R308)
+- [X] T547 [P] [US2] Em `frontend/e2e/a11y.spec.ts`, acrescentar ao teste do admin a lista de versões, a edição e uma versão aberta, com axe nos temas **claro e escuro** e com um endereço no texto, por causa da cor de `.cm-url` (FR-314, R308)
 
 #### Implementação da E4
 
-- [ ] T548 [US2] Criar em `backend/apps/ai_evaluation/admin.py` o formulário e a tela de edição de `PromptVersionAdmin`, com o campo oculto `base` e a trava desde `clean()` até gravar. O formulário aplica as regras de `PromptVersion.text` (data-model.md), com a função de T539, na ordem de "Recusas ao criar", e a criação passa pelo serviço de T539. Sem template novo, e o campo sem `required` nem `maxlength` (depende de T542) (FR-313, FR-315, FR-320 a FR-322, R309, R310)
-- [ ] T549 [US2] Em `backend/apps/ai_evaluation/admin.py`, a lista, a versão somente leitura, a ação "Reativar versão" com `log_change`, a exclusão de uma por vez pelo serviço de T539, com a recusa do banco capturada em volta de `delete_view` (R304), e a retirada de `delete_selected` (depende de T543, T548) (FR-317, FR-328, R309)
-- [ ] T550 [US2] Em `backend/apps/ai_evaluation/admin.py`, acrescentar `AIEvaluation.prompt_version` (data-model.md, "AIEvaluation") à lista e ao detalhe de `AIEvaluationAdmin`, somente leitura (depende de T544, T549) (FR-319, FR-327)
-- [ ] T551 [P] [US2] Guardar o editor em `backend/apps/ai_evaluation/static/admin/ai_evaluation/` (FR-314, R308):
+- [X] T548 [US2] Criar em `backend/apps/ai_evaluation/admin.py` o formulário e a tela de edição de `PromptVersionAdmin`, com o campo oculto `base` e a trava desde `clean()` até gravar. O formulário aplica as regras de `PromptVersion.text` (data-model.md), com a função de T539, na ordem de "Recusas ao criar", e a criação passa pelo serviço de T539. Sem template novo, e o campo sem `required` nem `maxlength` (depende de T542) (FR-313, FR-315, FR-320 a FR-322, R309, R310)
+- [X] T549 [US2] Em `backend/apps/ai_evaluation/admin.py`, a lista, a versão somente leitura, a ação "Reativar versão" com `log_change`, a exclusão de uma por vez pelo serviço de T539, com a recusa do banco capturada em volta de `delete_view` (R304), e a retirada de `delete_selected` (depende de T543, T548) (FR-317, FR-328, R309)
+- [X] T550 [US2] Em `backend/apps/ai_evaluation/admin.py`, acrescentar `AIEvaluation.prompt_version` (data-model.md, "AIEvaluation") à lista e ao detalhe de `AIEvaluationAdmin`, somente leitura (depende de T544, T549) (FR-319, FR-327)
+- [X] T551 [P] [US2] Guardar o editor em `backend/apps/ai_evaluation/static/admin/ai_evaluation/` (FR-314, R308):
   - baixar **EasyMDE 2.21.0** e **Font Awesome Free 7.3.1**, das versões publicadas pelos autores, numa pasta temporária fora do repositório e sem instalar pacote;
   - conferir o **SHA-256** dos cinco arquivos com os de R308 **antes** de copiar. Se algum for diferente, parar e avisar o responsável;
   - copiar só esses cinco, com as pastas `css/` e `webfonts/` do Font Awesome, as **licenças** dos dois pacotes e um arquivo com versão, origem e SHA-256
-- [ ] T552 [US2] Criar `backend/apps/ai_evaluation/static/admin/ai_evaluation/prompt-editor.js` com toda a "Configuração obrigatória" de R308 e carregá-lo, com os arquivos de T551, só na tela de edição, pelo `Media` do formulário em `backend/apps/ai_evaluation/admin.py` (depende de T545, T546, T550, T551) (FR-313, FR-314, SC-308)
-- [ ] T553 [US2] Criar `backend/apps/ai_evaluation/static/admin/ai_evaluation/prompt-editor.css`: cores pelas variáveis do admin nos dois temas, inclusive `.cm-url`, botões de 44 × 44 px e barra que quebra de linha (depende de T547, T552) (FR-314, R308)
-- [ ] T554 [US2] **Verificação da E4** (regra 5), com tudo passando. Conferir que a versão ativa do ambiente é a mesma de antes do E2E (depende de T542 a T553)
+- [X] T552 [US2] Criar `backend/apps/ai_evaluation/static/admin/ai_evaluation/prompt-editor.js` com toda a "Configuração obrigatória" de R308 e carregá-lo, com os arquivos de T551, só na tela de edição, pelo `Media` do formulário em `backend/apps/ai_evaluation/admin.py` (depende de T545, T546, T550, T551) (FR-313, FR-314, SC-308)
+- [X] T553 [US2] Criar `backend/apps/ai_evaluation/static/admin/ai_evaluation/prompt-editor.css`: cores pelas variáveis do admin nos dois temas, inclusive `.cm-url`, botões de 44 × 44 px e barra que quebra de linha (depende de T547, T552) (FR-314, R308)
+- [X] T554 [US2] **Verificação da E4** (regra 5), com tudo passando. Conferir que a versão ativa do ambiente é a mesma de antes do E2E (depende de T542 a T553)
 
 **Checkpoint**: a User Story 2 está completa. O Laboratório muda o prompt sem a TI.
 

@@ -4,12 +4,13 @@ FR-005, FR-089, FR-103, FR-303, FR-305, FR-326.
 """
 
 import json
+import re
 
 import pytest
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 
 from apps.accounts.models import AccessRefusal, EmailChange, RoleGrant, User
-from apps.ai_evaluation.models import AIEvaluation
+from apps.ai_evaluation.models import AIEvaluation, PromptVersion
 from apps.attachments.models import Attachment
 from apps.community.models import Comment, Vote
 from apps.community.services import cast_vote
@@ -218,6 +219,31 @@ def test_ai_suggestions_can_be_edited(it):
     assert change(it, evaluation, suggestions="Sugestão corrigida").status_code == 302
     evaluation.refresh_from_db()
     assert evaluation.suggestions == "Sugestão corrigida"
+
+
+def test_evaluations_show_their_state_and_the_version_of_the_prompt(it):
+    """FR-319, FR-327: the detail shows the version, and nobody changes it."""
+    used = AIEvaluationFactory(done=True, prompt_version_id=1)
+    AIEvaluationFactory()  # never started, so it has no version
+    page = it.get(admin_url(AIEvaluation, "changelist")).content.decode()
+    assert "Concluída" in page and "Pendente" in page
+    column = re.findall(r'<td class="field-prompt_version[^"]*">(.*?)</td>', page)
+    assert sorted(re.sub("<.*?>", "", cell) for cell in column) == ["Versão 1 do prompt", "—"]
+
+    assert "prompt_version" not in editable_fields(it, used)
+    detail = it.get(admin_url(used, "change")).content.decode()
+    assert "Versão 1 do prompt" in detail
+    assert change(it, used, prompt_version="").status_code == 302
+    used.refresh_from_db()
+    assert used.prompt_version_id == 1
+
+
+def test_the_state_of_an_evaluation_can_be_changed_without_a_version(it):
+    """No new restriction in the admin (FR-326)."""
+    evaluation = AIEvaluationFactory()
+    assert change(it, evaluation, status="FAILED").status_code == 302
+    evaluation.refresh_from_db()
+    assert (evaluation.status, evaluation.prompt_version) == ("FAILED", None)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -456,6 +482,7 @@ def test_every_model_is_in_the_admin(it):
         StatusChange,
         Attachment,
         AIEvaluation,
+        PromptVersion,
         Vote,
         Comment,
         ModerationAction,

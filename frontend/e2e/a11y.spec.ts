@@ -271,4 +271,42 @@ test.describe('every screen passes axe @a11y', () => {
     await page.goto('/admin/no-such-page/');
     await expectNoA11yViolations(page);
   });
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`the prompt of the AI in the admin, ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await signIn(page, 'lab1');
+      const versions = '/admin/ai_evaluation/promptversion/';
+      for (const path of [versions, `${versions}1/change/`]) {
+        await page.goto(path);
+        await expect(page.locator('#content')).toBeVisible();
+        await expectNoA11yViolations(page);
+      }
+
+      // The colors of the editor, with every kind of formatting. Nothing is saved.
+      await page.goto(`${versions}add/`);
+      const field = page.getByRole('textbox', { name: 'Texto do prompt' });
+      await expect(page.getByRole('toolbar', { name: 'Formatação' })).toBeVisible();
+      await field.focus();
+      await page.keyboard.press('ControlOrMeta+A');
+      for (const line of [
+        '# Título',
+        '**negrito** e *itálico* com `código`',
+        'https://exemplo.invalid/solto',
+        '[link](https://exemplo.invalid/pagina)',
+        '![imagem](https://exemplo.invalid/a.png)',
+        '<b class="x">marca</b>',
+        '> citação',
+      ]) {
+        await page.keyboard.type(line);
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter'); // leaves the quotation
+      }
+      await expect(page.locator('.cm-url').first()).toBeVisible();
+      await expectNoA11yViolations(page);
+
+      await page.getByRole('button', { name: 'Negrito' }).hover();
+      await expectNoA11yViolations(page);
+    });
+  }
 });
