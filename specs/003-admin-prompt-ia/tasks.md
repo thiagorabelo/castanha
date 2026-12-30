@@ -301,14 +301,14 @@ Vem por último, depois de E2, E4 e E5. Documento não tem teste automático: as
 
 **Purpose**: provar os critérios de sucesso e registrar o resultado. Depende de T577.
 
-- [ ] T578 Preencher em `docs/validacao-admin-prompt.md`, já criado com todos os resultados pendentes, a data, o commit e o resultado de cada suíte, e conferir que a **tabela de medição** de SC-301 a SC-309 continua igual à de [quickstart.md](./quickstart.md#como-cada-critério-de-sucesso-é-medido)
-- [ ] T579 Executar o quickstart, cenários 1, 2 e 3, e registrar em `docs/validacao-admin-prompt.md`; no fim, `lab1` ativo e a configuração original de volta (depende de T578) (SC-301, SC-302, SC-303, FR-303, FR-306)
-- [ ] T580 Executar o quickstart, cenários 4 (menos o passo 8) e 5, com `AI_ENABLED=true` e o `ai-stub`, e registrar em `docs/validacao-admin-prompt.md`; no fim, a nº 1 ativa e a IA como estava (depende de T579) (SC-303, SC-305, SC-306, SC-308, FR-321, FR-328)
-- [ ] T581 Executar o quickstart, cenários 6 e 7 (**as duas buscas pelo nome antigo**), e registrar em `docs/validacao-admin-prompt.md` cada ocorrência que restar e a exceção que a permite (depende de T580) (SC-307, FR-308, FR-310)
-- [ ] T582 Rever os quatro pontos de atenção do plan.md em `backend/apps/` e `backend/config/`, e os itens de revisão da constituição, e registrar em `docs/validacao-admin-prompt.md` (depende de T581) (Princípios III, IV e V)
-- [ ] T583 **Manual, feita por uma pessoa**: alguém do Laboratório que não participou do desenvolvimento muda o prompt e reativa a versão anterior, com o tempo marcado (quickstart, cenário 4, passo 8): menos de 2 minutos cada, sem a TI. Quem implementa prepara o ambiente, **para e espera**; registrar em `docs/validacao-admin-prompt.md` (depende de T582) (SC-304)
-- [ ] T584 **Manual, feita por uma pessoa**: como `lab1` e com dados fictícios, seguir cada procedimento de `docs/incidentes.md` do começo ao fim (quickstart, cenário 8). Quem implementa **para e espera**; registrar em `docs/validacao-admin-prompt.md` (depende de T582) (SC-309)
-- [ ] T585 Rodar a verificação da regra 5 pela última vez e completar a tabela de medição em `docs/validacao-admin-prompt.md` (depende de T578 a T584) (SC-301 a SC-309)
+- [X] T578 Preencher em `docs/validacao-admin-prompt.md`, já criado com todos os resultados pendentes, a data, o commit e o resultado de cada suíte, e conferir que a **tabela de medição** de SC-301 a SC-309 continua igual à de [quickstart.md](./quickstart.md#como-cada-critério-de-sucesso-é-medido)
+- [X] T579 Executar o quickstart, cenários 1, 2 e 3, e registrar em `docs/validacao-admin-prompt.md`; no fim, `lab1` ativo e a configuração original de volta (depende de T578) (SC-301, SC-302, SC-303, FR-303, FR-306)
+- [X] T580 Executar o quickstart, cenários 4 (menos o passo 8) e 5, com `AI_ENABLED=true` e o `ai-stub`, e registrar em `docs/validacao-admin-prompt.md`; no fim, a nº 1 ativa e a IA como estava (depende de T579) (SC-303, SC-305, SC-306, SC-308, FR-321, FR-328)
+- [X] T581 Executar o quickstart, cenários 6 e 7 (**as duas buscas pelo nome antigo**), e registrar em `docs/validacao-admin-prompt.md` cada ocorrência que restar e a exceção que a permite (depende de T580) (SC-307, FR-308, FR-310)
+- [X] T582 Rever os quatro pontos de atenção do plan.md em `backend/apps/` e `backend/config/`, e os itens de revisão da constituição, e registrar em `docs/validacao-admin-prompt.md` (depende de T581) (Princípios III, IV e V)
+- [ ] T585 Rodar a verificação da regra 5 pela última vez e completar a tabela de medição em `docs/validacao-admin-prompt.md` (depende de T578 a T582) (SC-301 a SC-309, menos SC-304 e SC-309, não medidos)
+
+**Fora do escopo** (decisão do responsável, 2026-12-30): os testes manuais de SC-304 e SC-309, que eram a T583 e a T584. Os números não são reutilizados.
 
 ---
 
@@ -412,12 +412,12 @@ E3 e E4 entregam o prompt editável. E5 corrige os textos, E6 fecha a documenta�
 | SC-301 | T503, T579, T578, T585 |
 | SC-302 | T502, T510, T579, T578, T585 |
 | SC-303 | T504, T543, T579, T580, T578, T585 |
-| SC-304 | T583 (manual), T578, T585 |
+| SC-304 | não medido: fora do escopo |
 | SC-305 | T528, T531, T580, T578, T585 |
 | SC-306 | T533, T580, T578, T585 |
 | SC-307 | T503, T577, T581, T578, T585 |
 | SC-308 | T546, T552, T580, T578, T585 |
-| SC-309 | T566, T584 (manual), T578, T585 |
+| SC-309 | T566; não medido: fora do escopo |
 
 ---
 
