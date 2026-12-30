@@ -234,7 +234,7 @@ A constituição (Princípio IV) pede que cada passo extra seja justificado.
 
 ## Assumptions
 
-- **Painel de emergência e e-mails ficam de fora.** O painel da TI em `/admin/` não é uma tela do modelo, e os e-mails não são telas. Os dois continuam como estão.
+- **Admin e e-mails ficam de fora.** O admin do Laboratório, em `/admin/`, não é uma tela do modelo, e os e-mails não são telas. Este redesign não muda nenhum dos dois; as mudanças do admin estão na [spec 003](../003-admin-prompt-ia/spec.md).
 - **"Celular" é a largura de até 760 pixels**, a mesma em que o modelo muda de disposição. O modelo não desenha o botão "Menu"; o comportamento de FR-210 é uma proposta desta spec.
 - **Só há tema claro**, como no modelo.
 - **O modelo não é código do produto.** Ele serve de referência visual; os textos valem conforme a lista de diferenças.

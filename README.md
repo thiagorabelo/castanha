@@ -8,8 +8,10 @@ ideias.
 
 - Especificação, plano e decisões do sistema: [specs/001-catalogo-ideias-mvp/](specs/001-catalogo-ideias-mvp/)
 - Especificação, plano e decisões da interface: [specs/002-redesign-interface/](specs/002-redesign-interface/)
+- Especificação, plano e decisões do admin e do prompt da IA:
+  [specs/003-admin-prompt-ia/](specs/003-admin-prompt-ia/)
 - Registros de arquitetura: [docs/adr/](docs/adr/)
-- Procedimento de incidentes e uso do painel de emergência: [docs/incidentes.md](docs/incidentes.md)
+- Procedimento de incidentes e uso do admin: [docs/incidentes.md](docs/incidentes.md)
 - Resultado da validação do MVP: [docs/validacao-mvp.md](docs/validacao-mvp.md)
 - Resultado da validação da interface: [docs/validacao-redesign.md](docs/validacao-redesign.md)
 
@@ -24,7 +26,7 @@ ideias.
 | Anexos | object storage S3 (Silo), entregues só pelo backend ([ADR 0003](docs/adr/0003-entrega-de-anexos-pelo-backend.md)) | `silo`, `mc` |
 | Login | OIDC, só com o Keycloak do TRE-PI ([ADR 0002](docs/adr/0002-sessao-oidc-backend.md), [ADR 0007](docs/adr/0007-login-somente-keycloak.md), [ADR 0008](docs/adr/0008-saida-encerra-sessao-keycloak.md), [ADR 0009](docs/adr/0009-padrao-keycloak-tre-pi.md)) | `keycloak` no desenvolvimento |
 | IA | Agno, ligado só ao LiteLLM do TRE ([ADR 0005](docs/adr/0005-agno-litellm.md)) | `ai-stub` no desenvolvimento |
-| Painel de emergência da TI | Django admin em `/admin/` ([ADR 0006](docs/adr/0006-painel-de-emergencia.md)) | `backend/config/admin_site.py` |
+| Admin do Laboratório | Django admin em `/admin/`, com o prompt da IA editável ([ADR 0011](docs/adr/0011-admin-do-laboratorio.md)) | `backend/config/admin_site.py` |
 
 O anonimato do autor é decidido por uma única política, verificada por uma suíte própria
 ([ADR 0004](docs/adr/0004-politica-de-anonimato.md)).
@@ -56,7 +58,7 @@ docker compose run --rm backend python manage.py migrate
 | Endereço | O que é |
 |----------|---------|
 | http://localhost:8080 | aplicação |
-| http://localhost:8080/admin/ | painel de emergência (só para `EMERGENCY_ADMIN_USERS`) |
+| http://localhost:8080/admin/ | admin (só para quem tem o perfil Laboratório) |
 | http://localhost:8180 | Keycloak de desenvolvimento (console: `admin` / `admin`) |
 | http://localhost:8025 | Mailpit, com os e-mails enviados |
 | http://localhost:9001 | console do Silo |
@@ -66,10 +68,10 @@ Usuários do realm de desenvolvimento (a senha é o próprio nome do usuário; e
 
 | Usuário | Papel no ambiente de desenvolvimento |
 |---------|--------------------------------------|
-| `lab1` | primeiro membro do Laboratório (`LAB_INITIAL_MEMBERS`) |
+| `lab1` | primeiro membro do Laboratório (`LAB_INITIAL_MEMBERS`); usa também o admin |
 | `gestor1` | recebe o perfil Gestão pela tela de perfis |
 | `servidor1`, `servidor2` | servidores comuns |
-| `ti1` | acesso ao painel de emergência (`EMERGENCY_ADMIN_USERS`) |
+| `ti1` | pessoa da TI: servidor comum, sem acesso ao admin |
 | `externo1` | e-mail de outro domínio, para ver a recusa de acesso |
 
 Para popular o Castanha com ideias de teste:
@@ -131,7 +133,7 @@ Toda a configuração vem de variáveis de ambiente; nada nas imagens depende do
 
 ### Login (OIDC)
 
-Todas são obrigatórias, menos as duas últimas: **sem elas a aplicação não inicia**.
+Todas são obrigatórias, menos a última: **sem elas a aplicação não inicia**.
 
 | Variável | Padrão | Para que serve |
 |----------|--------|----------------|
@@ -141,8 +143,10 @@ Todas são obrigatórias, menos as duas últimas: **sem elas a aplicação não 
 | `OIDC_OP_AUTHORIZATION_ENDPOINT` | — | endereço de login, acessado pelo navegador |
 | `OIDC_OP_TOKEN_ENDPOINT`, `OIDC_OP_JWKS_ENDPOINT` | — | endereços acessados pelo backend |
 | `OIDC_OP_END_SESSION_ENDPOINT` | — | endereço de saída do Keycloak, aberto pelo navegador; "Sair" encerra também a sessão dele ([ADR 0008](docs/adr/0008-saida-encerra-sessao-keycloak.md)) |
-| `LAB_INITIAL_MEMBERS` | vazio | e-mails que entram no Laboratório no primeiro login (FR-006) |
-| `EMERGENCY_ADMIN_USERS` | vazio | e-mails com acesso ao painel de emergência; vazio = ninguém (FR-007) |
+| `LAB_INITIAL_MEMBERS` | vazio | e-mails que recebem o perfil Laboratório ao entrar, em duas situações: no primeiro login da pessoa; e, mesmo já cadastrada e ativa, enquanto o Laboratório não tiver nenhum membro ativo (FR-006). Mantenha só e-mails em uso |
+
+Nenhuma variável dá acesso ao admin: ele vem só do perfil Laboratório
+([ADR 0011](docs/adr/0011-admin-do-laboratorio.md)).
 
 No cliente do Keycloak, cadastre os dois endereços de volta, exatamente assim: o do login,
 `{APP_BASE_URL}/oidc/callback/` (*Valid redirect URIs*), e o da saída, `{APP_BASE_URL}/?saiu=1`
@@ -177,6 +181,10 @@ No cliente do Keycloak, cadastre os dois endereços de volta, exatamente assim: 
 | `STUB_SLOW_SECONDS` | `150` | só no `ai-stub`: quanto dura `[ai:slow]` |
 
 Não defina `OPENAI_API_KEY`: a IA só é acessada pelo LiteLLM.
+
+O prompt não é uma variável. O Laboratório o edita em `/admin/`, "Versões do prompt", e uma parte fixa, no
+código, é enviada sempre. Teste um prompt novo fora da produção antes de usá-lo: cenário 10 do
+[quickstart](specs/001-catalogo-ideias-mvp/quickstart.md).
 
 ## Como configurar o login
 
@@ -214,7 +222,7 @@ O que o Keycloak do TRE-PI envia e como o Castanha trata:
   sessão, para a saída, e somem com ela (FR-111).
 - **O e-mail pode ser alterado pela própria pessoa** no Keycloak. É risco aceito: no acesso seguinte,
   o cadastro passa a usar o novo e-mail, e cada troca fica registrada, só com a pessoa e a data e
-  hora, em "Trocas de e-mail" no painel de emergência (FR-102).
+  hora, em "Trocas de e-mail" no admin (FR-102).
 
 ### Keycloak local
 
@@ -242,6 +250,35 @@ contêiner: `docker compose up -d --force-recreate keycloak`.
 Antes de usar em produção, siga o cenário 11, "Keycloak de produção", do
 [quickstart](specs/001-catalogo-ideias-mvp/quickstart.md).
 
+## Arquivos de terceiros no admin
+
+A tela do prompt usa dois pacotes guardados no repositório, em
+`backend/apps/ai_evaluation/static/admin/ai_evaluation/`, sem npm nem pedido a outro endereço:
+
+| Pacote | Versão | Licença |
+|--------|--------|---------|
+| EasyMDE (inclui o CodeMirror 5) | 2.21.0 | MIT |
+| Font Awesome Free, estilo *solid* | 7.3.1 | CC BY 4.0 (ícones), OFL 1.1 (fonte) e MIT (código) |
+
+A origem e o SHA-256 de cada arquivo estão em
+[VENDOR.md](backend/apps/ai_evaluation/static/admin/ai_evaluation/VENDOR.md), e as licenças, na mesma pasta.
+
+**Antes de cada publicação do sistema**, quem o mantém confere os avisos de segurança, porque nenhuma
+ferramenta do projeto faz isso por estes arquivos:
+
+1. Procure avisos para as versões acima no [GitHub Advisory Database](https://github.com/advisories), por
+   `easymde`, `codemirror` e `fontawesome-free`, e nas notas de versão do
+   [EasyMDE](https://github.com/Ionaru/easy-markdown-editor/releases) e do
+   [Font Awesome](https://github.com/FortAwesome/Font-Awesome/releases).
+2. Se nenhum aviso afetar o uso feito aqui, não há o que trocar.
+3. Se algum afetar, baixe do npm o pacote da versão corrigida, pelo endereço de `VENDOR.md` com o novo número,
+   e troque só os arquivos listados ali, mantendo as pastas `css/` e `webfonts/`. Troque também a licença, se
+   mudou.
+4. Atualize a versão, a origem e os SHA-256 em `VENDOR.md` e confira, dentro da pasta, com `sha256sum -c`.
+   Atualize a tabela acima.
+5. Reconstrua as imagens e rode os testes do backend e o E2E (`e2e/admin-prompt.spec.ts` confere os pedidos
+   externos, o teclado, o contraste e o campo sem o script).
+
 ## Antes de ir para produção
 
 Os portões de implantação (IA real aprovada pelo Laboratório, garantias do provedor externo,
@@ -250,11 +287,16 @@ canal do encarregado de dados, cliente no Keycloak do TRE-PI, aceite da TI) est�
 confirmar que ninguém altera o próprio e-mail no Keycloak: isso é risco aceito
 ([ADR 0009](docs/adr/0009-padrao-keycloak-tre-pi.md)).
 
+Além deles, a produção precisa entregar os arquivos estáticos do admin e do editor do prompt
+(`/static/admin/`), na forma definida no deploy ("Condições para a implantação" da
+[spec 001](specs/001-catalogo-ideias-mvp/spec.md)). Confira também os avisos de segurança dos
+[arquivos de terceiros](#arquivos-de-terceiros-no-admin).
+
 ## Documentação
 
 - [docs/adr/](docs/adr/): decisões de arquitetura.
 - [docs/incidentes.md](docs/incidentes.md): incidentes de segurança e de dados pessoais, e o passo a
-  passo da TI no painel de emergência.
+  passo do Laboratório no admin e da TI na configuração.
 - [docs/validacao-mvp.md](docs/validacao-mvp.md): resultado dos cenários de validação.
 - [docs/validacao-redesign.md](docs/validacao-redesign.md): suítes, medidas e aprovação de cada tela da
   interface.
@@ -262,3 +304,5 @@ confirmar que ninguém altera o próprio e-mail no Keycloak: isso é risco aceit
   dados, contratos da API e roteiro de validação.
 - [specs/002-redesign-interface/](specs/002-redesign-interface/): especificação, plano, contrato da
   interface e diferenças decididas em relação ao modelo visual.
+- [specs/003-admin-prompt-ia/](specs/003-admin-prompt-ia/): especificação, plano, contrato e roteiro de
+  validação do admin do Laboratório e do prompt da IA editável.

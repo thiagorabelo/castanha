@@ -271,27 +271,27 @@ Depende da E1. Os textos estão no contrato, "Textos do frontend".
 
 Vem por último, depois de E2, E4 e E5. Documento não tem teste automático: as duas buscas do quickstart, cenário 7, são a conferência. Rodá-las antes de começar e ver que ainda apontam os documentos abaixo. O histórico listado em R312 não muda.
 
-- [ ] T564 [P] [US4] Criar `docs/adr/0011-admin-do-laboratorio.md` com o conteúdo de R311, inclusive as proteções de FR-305 repetidas no texto (FR-325)
-- [ ] T565 [US4] Em `docs/adr/0006-painel-de-emergencia.md`, mudar **só a linha da situação**, para apontar o 0011; em `docs/adr/README.md`, acrescentar a linha do 0011 e atualizar a situação do 0006 (depende de T564) (FR-325)
-- [ ] T566 [P] [US4] Reescrever `docs/incidentes.md` (FR-307, FR-309, FR-324, SC-309, CHK301, CHK315, CHK330):
+- [X] T564 [P] [US4] Criar `docs/adr/0011-admin-do-laboratorio.md` com o conteúdo de R311, inclusive as proteções de FR-305 repetidas no texto (FR-325)
+- [X] T565 [US4] Em `docs/adr/0006-painel-de-emergencia.md`, mudar **só a linha da situação**, para apontar o 0011; em `docs/adr/README.md`, acrescentar a linha do 0011 e atualizar a situação do 0006 (depende de T564) (FR-325)
+- [X] T566 [P] [US4] Reescrever `docs/incidentes.md` (FR-307, FR-309, FR-324, SC-309, CHK301, CHK315, CHK330):
   - **separar os passos do Laboratório** (admin) **dos da TI** (configuração, contêineres, registros técnicos), com o responsável indicado em cada passo; retirar um e-mail de `LAB_INITIAL_MEMBERS` é pedido à TI antes;
   - trazer as orientações da faixa retirada e as dos procedimentos que passaram ao Laboratório;
   - caso novo, **dados de pessoas no prompt**: ativar outra versão, excluir a que tem os dados e seguir o procedimento de dados enviados à IA;
   - caso novo, **Laboratório sem membro ativo**: quem percebe, o que a TI faz com a lista e a necessidade de sair e entrar de novo;
   - a seção de acesso pela lista antiga sai
-- [ ] T567 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/spec.md` (FR-324, CHK306, CHK333):
+- [X] T567 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/spec.md` (FR-324, CHK306, CHK333):
   - os requisitos e os trechos fora dos requisitos listados em FR-324, com uma sessão nova e datada de "Clarifications"; as sessões antigas não mudam;
   - em "Condições para a implantação", a **entrega dos arquivos estáticos do admin e do editor** em produção, sem detalhar o deploy
-- [ ] T568 [P] [US4] Rever `specs/001-catalogo-ideias-mvp/contracts/api.md`, já alterado em T521: retirar o que restar do nome antigo e da TI como quem usa o admin (FR-324)
-- [ ] T569 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/contracts/notifications.md`: alterações no admin, inclusive no prompt, não geram e-mails (FR-315, FR-324)
-- [ ] T570 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/contracts/ai-evaluation.md`: mensagem de sistema em duas partes, a editável no banco e a fixa no código (FR-320, FR-324)
-- [ ] T571 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/data-model.md`: acesso calculado do perfil, motivos de bloqueio do voto, `PromptVersion`, `AIEvaluation.prompt_version`, a entidade "Alteração no admin" e "no painel" trocado por "no admin" (FR-324)
-- [ ] T572 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/quickstart.md`: usuários de desenvolvimento, voto da TI, cenário 9 com `lab1`, condições de "Keycloak de produção" e, no cenário 10, o **teste de um prompt novo fora da produção**, conforme "Testar um prompt novo antes da produção" do [quickstart](./quickstart.md) (FR-323, FR-324, CHK335)
-- [ ] T573 [P] [US4] Atualizar em `specs/002-redesign-interface/spec.md` a linha do que fica de fora (FR-324)
-- [ ] T574 [P] [US4] Atualizar `README.md`: acesso ao admin, tabela de variáveis, link para o ADR 0011 e para esta spec, versões do EasyMDE e do Font Awesome, com a licença, e o passo a passo para **conferir avisos de segurança antes de cada publicação** e trocar os arquivos (FR-324, R308, CHK334)
-- [ ] T575 [P] [US4] Atualizar `CLAUDE.md`: acesso pelo perfil, `lab_client` no lugar da fixture retirada, prompt versionado e parte fixa, funcionalidade 003 com a sua numeração e o ADR 0011 (FR-324)
-- [ ] T576 [P] [US4] Retirar `EMERGENCY_ADMIN_USERS` de `.env.example` e explicar as duas situações em que `LAB_INITIAL_MEMBERS` vale (FR-302, FR-306, FR-324)
-- [ ] T577 [US4] **Verificação da E6** (regra 5), com tudo passando, e as duas buscas do quickstart, cenário 7, só com as exceções previstas (depende de T564 a T576) (SC-307)
+- [X] T568 [P] [US4] Rever `specs/001-catalogo-ideias-mvp/contracts/api.md`, já alterado em T521: retirar o que restar do nome antigo e da TI como quem usa o admin (FR-324)
+- [X] T569 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/contracts/notifications.md`: alterações no admin, inclusive no prompt, não geram e-mails (FR-315, FR-324)
+- [X] T570 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/contracts/ai-evaluation.md`: mensagem de sistema em duas partes, a editável no banco e a fixa no código (FR-320, FR-324)
+- [X] T571 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/data-model.md`: acesso calculado do perfil, motivos de bloqueio do voto, `PromptVersion`, `AIEvaluation.prompt_version`, a entidade "Alteração no admin" e "no painel" trocado por "no admin" (FR-324)
+- [X] T572 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/quickstart.md`: usuários de desenvolvimento, voto da TI, cenário 9 com `lab1`, condições de "Keycloak de produção" e, no cenário 10, o **teste de um prompt novo fora da produção**, conforme "Testar um prompt novo antes da produção" do [quickstart](./quickstart.md) (FR-323, FR-324, CHK335)
+- [X] T573 [P] [US4] Atualizar em `specs/002-redesign-interface/spec.md` a linha do que fica de fora (FR-324)
+- [X] T574 [P] [US4] Atualizar `README.md`: acesso ao admin, tabela de variáveis, link para o ADR 0011 e para esta spec, versões do EasyMDE e do Font Awesome, com a licença, e o passo a passo para **conferir avisos de segurança antes de cada publicação** e trocar os arquivos (FR-324, R308, CHK334)
+- [X] T575 [P] [US4] Atualizar `CLAUDE.md`: acesso pelo perfil, `lab_client` no lugar da fixture retirada, prompt versionado e parte fixa, funcionalidade 003 com a sua numeração e o ADR 0011 (FR-324)
+- [X] T576 [P] [US4] Retirar `EMERGENCY_ADMIN_USERS` de `.env.example` e explicar as duas situações em que `LAB_INITIAL_MEMBERS` vale (FR-302, FR-306, FR-324)
+- [X] T577 [US4] **Verificação da E6** (regra 5), com tudo passando, e as duas buscas do quickstart, cenário 7, só com as exceções previstas (depende de T564 a T576) (SC-307)
 
 **Checkpoint**: as quatro histórias estão completas.
 

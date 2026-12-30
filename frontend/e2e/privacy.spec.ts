@@ -39,7 +39,7 @@ test('no other public page mentions the admin (FR-310)', async ({ page }) => {
   ]) {
     await page.goto(url);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.locator('body')).not.toContainText(/\badmin\b|painel de emergência/i);
+    await expect(page.locator('body')).not.toContainText(/\badmin\b|painel de/i);
   }
 });
 

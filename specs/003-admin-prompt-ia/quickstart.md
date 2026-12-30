@@ -82,7 +82,7 @@ docker compose --profile test run --rm e2e
 ```bash
 git grep -niE "painel de emerg|emergency.?(admin|panel|access|client|warning)" -- \
   . ':!docs/adr/000*' ':!docs/adr/0010*' ':!docs/validacao-*' ':!specs/003-admin-prompt-ia' ':!specs/*/tasks.md' \
-  ':!specs/*/plan.md' ':!specs/*/research.md' ':!specs/*/checklists' ':!specs/*/modelo' \
+  ':!specs/*/plan.md' ':!specs/*/research.md' ':!specs/*/checklists/*' ':!specs/*/modelo/*' \
   ':!specs/*/diferencas.md'
 ```
 

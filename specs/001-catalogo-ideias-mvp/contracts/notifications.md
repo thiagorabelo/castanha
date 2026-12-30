@@ -46,4 +46,6 @@ ideia respondido em seu próprio comentário), ela recebe só `NEW_REPLY`.
 - Antes disso, "Eliminar dados pessoais" apaga todos os e-mails destinados à pessoa (FR-102), e "Liberar
   e-mail" apaga os ainda não enviados a ela (FR-110).
 
-Alterações feitas no painel de emergência não geram e-mails (research R11).
+Alterações feitas no admin não geram e-mails (research R11). Isso inclui criar, reativar ou excluir uma versão
+do prompt da IA: os outros membros do Laboratório não são avisados (FR-315 da
+[spec 003](../../003-admin-prompt-ia/spec.md)).
