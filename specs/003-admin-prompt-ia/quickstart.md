@@ -92,6 +92,18 @@ Só podem aparecer:
 - o título do ADR 0006, em `docs/adr/README.md`, e a referência a ele no ADR 0011;
 - o teste que prova que `EMERGENCY_ADMIN_USERS` não tem efeito.
 
+A busca acima não acha "no painel" nem "neste painel". Rode também esta e reveja cada linha à mão:
+
+```bash
+git grep -niE "\bpainel\b" -- README.md CLAUDE.md docs/incidentes.md \
+  specs/001-catalogo-ideias-mvp/{spec,data-model,quickstart}.md specs/001-catalogo-ideias-mvp/contracts \
+  specs/002-redesign-interface/spec.md backend/apps backend/templates frontend/src/app \
+  | grep -vi "painel da gest"
+```
+
+Nenhuma linha pode chamar o admin de "painel", salvo nas sessões datadas de Clarifications. O Painel da
+Gestão, a rota `/painel` e os usos comuns da palavra ficam.
+
 ### 8. Guia de incidentes (US4; SC-309)
 
 Como `lab1`, com dados fictícios, siga cada procedimento de `docs/incidentes.md` do começo ao fim. Todo passo

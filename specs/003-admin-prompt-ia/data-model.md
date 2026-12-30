@@ -13,6 +13,8 @@ Só as mudanças em relação ao [modelo da 001](../001-catalogo-ideias-mvp/data
 | created_at | data e hora | automática |
 | is_active | booleano | no máximo uma linha verdadeira (`UniqueConstraint` condicional) |
 
+- **Onde cada regra vale**: o serviço de criação normaliza o texto, confere vazio e limite e exige o autor;
+  o formulário usa a mesma função para as regras do texto. O banco garante no máximo uma versão ativa.
 - **Imutável**: só `is_active` muda, e só pelos serviços abaixo.
 - **Exclusão** (FR-328): permitida, uma por vez, salvo a ativa e a nº 1. A nº 1 é a trava das mudanças
   (R304) e o texto original do sistema, sem dados de pessoas.

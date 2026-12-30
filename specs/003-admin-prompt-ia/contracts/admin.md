@@ -48,6 +48,7 @@ explica.
 | Longo demais | "O texto tem N caracteres. O limite é 10.000." |
 | Versão ativa mudou | "A versão ativa mudou para a nº N enquanto você editava. Confira essa versão. Se quiser substituí-la pelo seu texto, salve de novo." |
 | Sem mudança | "O texto é igual ao da versão ativa (nº N). Nenhuma versão foi criada." |
+| Exclusão recusada pelo banco | "Uma avaliação começou a usar esta versão agora. Tente excluir de novo." Volta à lista, sem excluir nem registrar |
 
 **Editor**
 

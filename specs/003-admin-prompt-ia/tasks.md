@@ -78,6 +78,7 @@ O plano deixa estes itens para outra etapa. Eles vêm antes, porque a etapa indi
   - usuários sem inclusão nem exclusão, com nome, e-mail, login e identificador não editáveis;
   - perfil só para pessoa ativa, com `RoleGrant`; histórico de perfis e trocas de e-mail somente leitura; recusas de acesso só excluíveis;
   - só a justificativa editável em mudanças de status e moderação; ideias publicadas e comentários sem exclusão;
+  - avaliações da IA e e-mails sem inclusão e só com os campos de FR-305 editáveis; anexos só vistos e excluídos;
   - média e contagem recalculadas ao criar, alterar, mover e apagar votos;
   - **novo**: o membro que é autor da ideia altera e apaga um voto dela, com média, contagem e registro certos (US1, cenário 8);
   - `test_email_changes_only_for_it` passa a negar só servidor e Gestão
@@ -100,9 +101,9 @@ O plano deixa estes itens para outra etapa. Eles vêm antes, porque a etapa indi
 
 #### Implementação da E1
 
-- [ ] T513 [US1] Criar `can_use_admin` em `backend/apps/accounts/policies.py`, no lugar de `has_emergency_access`, e usá-la em `backend/apps/accounts/models.py` (`is_staff`, `has_perm`, `has_module_perms`) e em `has_permission` de `backend/config/admin_site.py` (depende de T503, T508) (FR-301, R301)
+- [ ] T513 [US1] Criar `can_use_admin` em `backend/apps/accounts/policies.py`, no lugar de `has_emergency_access`, e usá-la em `backend/apps/accounts/models.py` (`is_staff`, `has_perm`, `has_module_perms`) e em `has_permission` de `backend/config/admin_site.py`. Fazer no mesmo commit de T515: até lá, `backend/apps/community/policies.py` importa a função retirada e o backend não sobe (depende de T503, T508) (FR-301, R301)
 - [ ] T514 [US1] Renomear para `CastanhaAdminSite` e `CastanhaAdminConfig` em `backend/config/admin_site.py`, `backend/config/apps.py`, `backend/config/settings.py` (`INSTALLED_APPS`) e `backend/config/urls.py`, com os títulos novos; retirar a faixa e o CSS dela de `backend/templates/admin/base_site.html` (depende de T513) (FR-308, FR-309, R312)
-- [ ] T515 [P] [US1] Retirar `VoteBlock.EMERGENCY_ADMIN` e a sua mensagem de `backend/apps/community/policies.py` e `services.py`, e o nome antigo de `backend/apps/community/admin.py` (depende de T510, T513) (FR-304, R301)
+- [ ] T515 [P] [US1] Retirar `VoteBlock.EMERGENCY_ADMIN` e a sua mensagem de `backend/apps/community/policies.py` e `services.py`, e o nome antigo de `backend/apps/community/admin.py`. No mesmo commit de T513 (depende de T510, T513) (FR-304, R301)
 - [ ] T516 [US1] Em `backend/apps/accounts/services.py` e `admin.py`, renomear `set_roles_from_panel` para `set_roles_from_admin`, deixar o aviso de lista só com `LAB_INITIAL_MEMBERS` e corrigir os comentários que citam a TI, também em `models.py`. O aviso de último membro deve mandar incluir outra pessoa **antes** de confirmar, porque depois ninguém entra no admin. Se T505 a T507 mostrarem erro quando a sessão em uso é apagada durante o pedido, corrigir aqui (depende de T505, T506, T507, T513) (FR-305, FR-307, R301, R312)
 - [ ] T517 [P] [US1] Atualizar `backend/templates/admin/accounts/user/erase_personal_data.html` e `release_email.html`: só `LAB_INITIAL_MEMBERS`, com o pedido à TI antes de executar; quem reativa é o Laboratório; "no admin" no lugar de "neste painel" (depende de T506, T507) (FR-307, FR-308)
 - [ ] T518 [US1] Retirar `EMERGENCY_ADMIN_USERS` de `backend/config/settings.py` (depende de T513, T515, T516) (FR-302)
@@ -152,9 +153,10 @@ Não depende da E1.
 > DEVEM ser vistos falhar porque `PromptVersion`, os serviços e a coluna ainda não existem. Depois do modelo e da migração, conferir de novo que cada teste falha pela regra que ele prova.
 
 - [ ] T527 [P] [US2] Criar `backend/tests/unit/test_prompts.py`: com o texto inicial, `build_instructions` devolve o prompt antigo **caractere a caractere**, comparado com uma cópia do `SYSTEM_PROMPT` de hoje escrita no próprio teste; com qualquer texto, a parte fixa vem inteira e por último (FR-316, FR-320, R303)
-- [ ] T528 [P] [US2] Criar `backend/tests/integration/test_prompt_migration.py`: voltar a `ai_evaluation/0002`, criar avaliações em cada situação, migrar e conferir a versão 1 ativa e sem autor; concluídas, em andamento e com falha ligadas a ela; pendentes, vazias. Incluir a **falha por tempo esgotado, que tem `started_at` vazio** (`postpone` o limpa antes de marcar a falha). Provar também que a próxima versão criada depois da migração **não recebe o nº 1**. No fim, deixar o banco na última migração (FR-316, FR-319, SC-305, R305, CHK318)
+- [ ] T528 [P] [US2] Criar `backend/tests/integration/test_prompt_migration.py`: voltar a `ai_evaluation/0002`, criar avaliações em cada situação, migrar e conferir a versão 1 ativa e sem autor; concluídas, em andamento e com falha ligadas a ela; pendentes, vazias, inclusive as que já tentaram e esperam nova tentativa. Incluir a **falha por tempo esgotado, que tem `started_at` vazio** (`postpone` o limpa antes de marcar a falha). Provar também que a próxima versão criada depois da migração **não recebe o nº 1**. No fim, deixar o banco na última migração (FR-316, FR-319, SC-305, R305, CHK318)
 - [ ] T529 [P] [US2] Criar `backend/tests/integration/test_prompt_versions.py` com os serviços (FR-315, FR-317, FR-328, R304, data-model.md "Operações"):
   - criar desativa a anterior, grava autor e data e não muda as outras versões; no máximo uma ativa, também no banco;
+  - o próprio serviço, sem o formulário, normaliza o texto e recusa texto vazio, texto longo demais e falta de autor;
   - reativar troca a ativa sem copiar o texto; reativar a que já está ativa não muda nada;
   - excluir é recusado para a ativa e para a nº 1; nas demais, apaga a linha, e a avaliação que a usou mantém notas e sugestões, **sem versão** (`SET_NULL`);
   - o **número nunca é reutilizado**, nem depois de excluir a última; a sequência do banco não gera de novo o nº 1, nem depois da limpeza de um teste com `transaction=True`;
@@ -171,7 +173,7 @@ Não depende da E1.
 - [ ] T536 [US2] Criar `backend/apps/ai_evaluation/migrations/0003_prompt_version.py` na ordem de R305, com o texto inicial escrito nela e volta sem efeito, para o teste poder desfazê-la. Ligar as avaliações pela situação (concluída, em andamento ou com falha), e não por `started_at`. Avançar a sequência se `PromptVersion.number` (data-model.md) for gravado de forma explícita (depende de T535) (FR-316, FR-319)
 - [ ] T537 [US2] Em `backend/tests/conftest.py`, criar o **receptor de `post_migrate`** que recria a versão inicial, com o nº 1 explícito e o texto da migração, só quando a tabela existe e está sem ela, e que **ajusta a sequência** para nunca gerar o nº 1 nem voltar atrás (depende de T536) (R305, data-model.md `PromptVersion.number`)
 - [ ] T538 [US2] Em `backend/apps/ai_evaluation/prompts.py`, deixar `FIXED_PROMPT` e `build_instructions` e retirar `SYSTEM_PROMPT` e `PROMPT_VERSION`; em `backend/apps/ai_evaluation/client.py`, `build_agent` e `evaluate` recebem o texto, com `resolve_in_context=False` e sem consultar o banco (depende de T527, T533) (FR-320, R303, R306)
-- [ ] T539 [US2] Criar em `backend/apps/ai_evaluation/services.py` os serviços de criar, reativar e excluir versões, com a versão 1 travada primeiro (R304). Só eles mudam `PromptVersion.is_active` (data-model.md, "Operações") (depende de T530, T537) (FR-315, FR-317, FR-328)
+- [ ] T539 [US2] Criar em `backend/apps/ai_evaluation/services.py` os serviços de criar, reativar e excluir versões, com a versão 1 travada primeiro (R304). O de criar exige o autor e aplica as regras de `PromptVersion.text` numa função que o formulário de T548 também usa (data-model.md, "Onde cada regra vale"). Só eles mudam `PromptVersion.is_active` (data-model.md, "Operações") (depende de T530, T537) (FR-315, FR-317, FR-328)
 - [ ] T540 [US2] Em `start()`, de `backend/apps/ai_evaluation/services.py`, ler a versão ativa, gravá-la em `AIEvaluation.prompt_version` (data-model.md, "AIEvaluation") na mesma transação de `PENDING → RUNNING` e devolver o texto lido; em `backend/apps/ai_evaluation/tasks.py`, passá-lo ao cliente (depende de T531, T532, T538, T539) (FR-318, FR-319, R307)
 - [ ] T541 [US2] **Verificação da E3** (regra 5), com tudo passando. Antes: parar o `worker-ai`, migrar e subir de novo (quickstart, "Preparo"), e rodar o primeiro `pytest` com `--create-db`. Repetir o `pytest` com `--reuse-db`, para provar que a versão 1 sobrevive entre execuções (depende de T527 a T540)
 
@@ -195,6 +197,7 @@ Depende da E1 e da E3.
   - ordem, colunas e "Sistema" quando não há autor; versão aberta só para leitura, sem alteração por envio direto;
   - "Reativar versão" com uma, nenhuma, várias e a já ativa;
   - exclusão com confirmação; `403` para a ativa e a nº 1, também por envio direto; nenhuma exclusão em lote na lista nem por envio direto;
+  - exclusão recusada pelo banco (`IntegrityError` simulado): volta à lista com a mensagem do contrato, sem excluir nem registrar;
   - criação, reativação e exclusão no registro, com quem e quando, **sem o texto do prompt**
 - [ ] T544 [US2] Em `backend/tests/integration/test_admin.py`, a lista de avaliações mostra a **situação e a versão**, com "—" quando não há, e o detalhe mostra a versão só para leitura; mudar a situação à mão continua possível sem versão; `PromptVersion` entra em `test_every_model_is_in_the_panel` (FR-319, FR-326, FR-327; US2, cenário 7)
 - [ ] T545 [P] [US2] Criar `frontend/e2e/admin-prompt.spec.ts`, em série e com `lab1`. No fim, mesmo com falha, reativa a versão original e exclui as que criou. Testes do uso (FR-313, FR-314, contrato "Editor"):
@@ -212,8 +215,8 @@ Depende da E1 e da E3.
 
 #### Implementação da E4
 
-- [ ] T548 [US2] Criar em `backend/apps/ai_evaluation/admin.py` o formulário e a tela de edição de `PromptVersionAdmin`, com o campo oculto `base` e a trava desde `clean()` até gravar. O formulário aplica as regras de `PromptVersion.text` (data-model.md), na ordem de "Recusas ao criar", e a criação passa pelo serviço de T539. Sem template novo, e o campo sem `required` nem `maxlength` (depende de T542) (FR-313, FR-315, FR-320 a FR-322, R309, R310)
-- [ ] T549 [US2] Em `backend/apps/ai_evaluation/admin.py`, a lista, a versão somente leitura, a ação "Reativar versão" com `log_change`, a exclusão de uma por vez pelo serviço de T539 e a retirada de `delete_selected` (depende de T543, T548) (FR-317, FR-328, R309)
+- [ ] T548 [US2] Criar em `backend/apps/ai_evaluation/admin.py` o formulário e a tela de edição de `PromptVersionAdmin`, com o campo oculto `base` e a trava desde `clean()` até gravar. O formulário aplica as regras de `PromptVersion.text` (data-model.md), com a função de T539, na ordem de "Recusas ao criar", e a criação passa pelo serviço de T539. Sem template novo, e o campo sem `required` nem `maxlength` (depende de T542) (FR-313, FR-315, FR-320 a FR-322, R309, R310)
+- [ ] T549 [US2] Em `backend/apps/ai_evaluation/admin.py`, a lista, a versão somente leitura, a ação "Reativar versão" com `log_change`, a exclusão de uma por vez pelo serviço de T539, com a recusa do banco capturada em volta de `delete_view` (R304), e a retirada de `delete_selected` (depende de T543, T548) (FR-317, FR-328, R309)
 - [ ] T550 [US2] Em `backend/apps/ai_evaluation/admin.py`, acrescentar `AIEvaluation.prompt_version` (data-model.md, "AIEvaluation") à lista e ao detalhe de `AIEvaluationAdmin`, somente leitura (depende de T544, T549) (FR-319, FR-327)
 - [ ] T551 [P] [US2] Guardar o editor em `backend/apps/ai_evaluation/static/admin/ai_evaluation/` (FR-314, R308):
   - baixar **EasyMDE 2.21.0** e **Font Awesome Free 7.3.1**, das versões publicadas pelos autores, numa pasta temporária fora do repositório e sem instalar pacote;
@@ -266,7 +269,7 @@ Depende da E1. Os textos estão no contrato, "Textos do frontend".
 
 ### E6 — Documentação
 
-Vem por último, depois de E2, E4 e E5. Documento não tem teste automático: a busca do quickstart, cenário 7, é a conferência. Rodá-la antes de começar e ver que ela ainda aponta os documentos abaixo. O histórico listado em R312 não muda.
+Vem por último, depois de E2, E4 e E5. Documento não tem teste automático: as duas buscas do quickstart, cenário 7, são a conferência. Rodá-las antes de começar e ver que ainda apontam os documentos abaixo. O histórico listado em R312 não muda.
 
 - [ ] T564 [P] [US4] Criar `docs/adr/0011-admin-do-laboratorio.md` com o conteúdo de R311, inclusive as proteções de FR-305 repetidas no texto (FR-325)
 - [ ] T565 [US4] Em `docs/adr/0006-painel-de-emergencia.md`, mudar **só a linha da situação**, para apontar o 0011; em `docs/adr/README.md`, acrescentar a linha do 0011 e atualizar a situação do 0006 (depende de T564) (FR-325)
@@ -282,13 +285,13 @@ Vem por último, depois de E2, E4 e E5. Documento não tem teste automático: a 
 - [ ] T568 [P] [US4] Rever `specs/001-catalogo-ideias-mvp/contracts/api.md`, já alterado em T521: retirar o que restar do nome antigo e da TI como quem usa o admin (FR-324)
 - [ ] T569 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/contracts/notifications.md`: alterações no admin, inclusive no prompt, não geram e-mails (FR-315, FR-324)
 - [ ] T570 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/contracts/ai-evaluation.md`: mensagem de sistema em duas partes, a editável no banco e a fixa no código (FR-320, FR-324)
-- [ ] T571 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/data-model.md`: acesso calculado do perfil, motivos de bloqueio do voto, `PromptVersion`, `AIEvaluation.prompt_version` e a entidade "Alteração no admin" (FR-324)
+- [ ] T571 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/data-model.md`: acesso calculado do perfil, motivos de bloqueio do voto, `PromptVersion`, `AIEvaluation.prompt_version`, a entidade "Alteração no admin" e "no painel" trocado por "no admin" (FR-324)
 - [ ] T572 [P] [US4] Atualizar `specs/001-catalogo-ideias-mvp/quickstart.md`: usuários de desenvolvimento, voto da TI, cenário 9 com `lab1`, condições de "Keycloak de produção" e, no cenário 10, o **teste de um prompt novo fora da produção**, conforme "Testar um prompt novo antes da produção" do [quickstart](./quickstart.md) (FR-323, FR-324, CHK335)
 - [ ] T573 [P] [US4] Atualizar em `specs/002-redesign-interface/spec.md` a linha do que fica de fora (FR-324)
 - [ ] T574 [P] [US4] Atualizar `README.md`: acesso ao admin, tabela de variáveis, link para o ADR 0011 e para esta spec, versões do EasyMDE e do Font Awesome, com a licença, e o passo a passo para **conferir avisos de segurança antes de cada publicação** e trocar os arquivos (FR-324, R308, CHK334)
 - [ ] T575 [P] [US4] Atualizar `CLAUDE.md`: acesso pelo perfil, `lab_client` no lugar da fixture retirada, prompt versionado e parte fixa, funcionalidade 003 com a sua numeração e o ADR 0011 (FR-324)
 - [ ] T576 [P] [US4] Retirar `EMERGENCY_ADMIN_USERS` de `.env.example` e explicar as duas situações em que `LAB_INITIAL_MEMBERS` vale (FR-302, FR-306, FR-324)
-- [ ] T577 [US4] **Verificação da E6** (regra 5), com tudo passando, e a busca do quickstart, cenário 7, só com as exceções previstas (depende de T564 a T576) (SC-307)
+- [ ] T577 [US4] **Verificação da E6** (regra 5), com tudo passando, e as duas buscas do quickstart, cenário 7, só com as exceções previstas (depende de T564 a T576) (SC-307)
 
 **Checkpoint**: as quatro histórias estão completas.
 
@@ -301,7 +304,7 @@ Vem por último, depois de E2, E4 e E5. Documento não tem teste automático: a 
 - [ ] T578 Preencher em `docs/validacao-admin-prompt.md`, já criado com todos os resultados pendentes, a data, o commit e o resultado de cada suíte, e conferir que a **tabela de medição** de SC-301 a SC-309 continua igual à de [quickstart.md](./quickstart.md#como-cada-critério-de-sucesso-é-medido)
 - [ ] T579 Executar o quickstart, cenários 1, 2 e 3, e registrar em `docs/validacao-admin-prompt.md`; no fim, `lab1` ativo e a configuração original de volta (depende de T578) (SC-301, SC-302, SC-303, FR-303, FR-306)
 - [ ] T580 Executar o quickstart, cenários 4 (menos o passo 8) e 5, com `AI_ENABLED=true` e o `ai-stub`, e registrar em `docs/validacao-admin-prompt.md`; no fim, a nº 1 ativa e a IA como estava (depende de T579) (SC-303, SC-305, SC-306, SC-308, FR-321, FR-328)
-- [ ] T581 Executar o quickstart, cenários 6 e 7 (**busca pelo nome antigo**), e registrar em `docs/validacao-admin-prompt.md` cada ocorrência que restar e a exceção que a permite (depende de T580) (SC-307, FR-308, FR-310)
+- [ ] T581 Executar o quickstart, cenários 6 e 7 (**as duas buscas pelo nome antigo**), e registrar em `docs/validacao-admin-prompt.md` cada ocorrência que restar e a exceção que a permite (depende de T580) (SC-307, FR-308, FR-310)
 - [ ] T582 Rever os quatro pontos de atenção do plan.md em `backend/apps/` e `backend/config/`, e os itens de revisão da constituição, e registrar em `docs/validacao-admin-prompt.md` (depende de T581) (Princípios III, IV e V)
 - [ ] T583 **Manual, feita por uma pessoa**: alguém do Laboratório que não participou do desenvolvimento muda o prompt e reativa a versão anterior, com o tempo marcado (quickstart, cenário 4, passo 8): menos de 2 minutos cada, sem a TI. Quem implementa prepara o ambiente, **para e espera**; registrar em `docs/validacao-admin-prompt.md` (depende de T582) (SC-304)
 - [ ] T584 **Manual, feita por uma pessoa**: como `lab1` e com dados fictícios, seguir cada procedimento de `docs/incidentes.md` do começo ao fim (quickstart, cenário 8). Quem implementa **para e espera**; registrar em `docs/validacao-admin-prompt.md` (depende de T582) (SC-309)
@@ -349,7 +352,7 @@ E3 ───┘          │
 
 ```text
 US1, E1: T506, T507, T508, T509, T510, T511 e T512, depois de T501
-US1, E1: T515 e T517, depois de T513; T519, T520 e T521 a qualquer momento depois dos testes
+US1, E1: T517, depois de T513 e T515, que vão no mesmo commit; T519, T520 e T521 a qualquer momento depois dos testes
 US2, E3: T527, T528, T529, T533 e T534
 US2, E4: T542, T545 e T547; depois T548 junto de T551
 US3, E5: T555, T556, T557 e T558; depois T559, T560, T561 e T562

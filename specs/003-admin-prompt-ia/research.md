@@ -99,7 +99,9 @@ opcional, data e `is_active` ([data-model.md](./data-model.md)).
 - **Exclusão** (FR-328): `AIEvaluation.prompt_version` usa `SET_NULL`, e a avaliação mantém notas e
   sugestões. Uma execução em andamento termina, porque já tem o texto na memória. Se uma avaliação começar
   no mesmo instante em que a sua versão deixa de ser a ativa e é excluída, o banco recusa uma das duas
-  transações, sem gravar nada: a avaliação continua pendente e é retomada, ou a exclusão é repetida.
+  transações, sem gravar nada: a avaliação continua pendente e é retomada, ou a exclusão falha. Nesse
+  caso, `PromptVersionAdmin.delete_view` captura o `IntegrityError`, que só aparece no fim da transação,
+  e mostra a mensagem do contrato, em vez de um erro 500.
 
 **Alternativas**: tabela com um ponteiro para a ativa (mais uma tabela); "a maior é a ativa" (não permite
 reativar sem copiar, contra FR-317); apagar só o texto e manter a linha (mais código e um estado a mais;
@@ -314,7 +316,7 @@ Nomes novos:
   `integration/` (`test_emergency_admin.py`, `test_erase_personal_data.py`, `test_release_email.py`,
   `test_vote_service.py`), `unit/` (`test_author_policy.py`, `test_vote_policy.py`, `test_settings.py`).
 - Frontend: `vote-panel.spec.ts`, `access.spec.ts`; em `e2e/`, `a11y.ts`, `a11y.spec.ts`,
-  `access.spec.ts`, `privacy.spec.ts`, `us5-curation.spec.ts`.
+  `access.spec.ts`, `privacy.spec.ts`.
 
 **Documentação vigente**
 

@@ -51,6 +51,12 @@ Decisões tomadas na revisão do [checklist de segurança](./checklists/security
 - Q: A página de privacidade deve citar o acesso técnico da TI ao banco, aos arquivos e às cópias de
   segurança? → A: Não. (CHK321.)
 
+Decisão tomada na análise de consistência entre spec, plano e tarefas.
+
+- Q: As escalas dos critérios ("5 = muito barato") devem ir para a parte fixa, já que a tela mostra o
+  sentido delas fixo? → A: Não. Ficam na parte editável, e o risco de o prompt e a tela divergirem é
+  aceito.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - O Laboratório usa o admin (Priority: P1)
@@ -239,8 +245,9 @@ Laboratório, do começo ao fim.
 - **FR-303**: O admin DEVE permitir ao Laboratório ver, criar, alterar e apagar votos, com as notas
   individuais, e atualizar a média e a contagem da ideia. Nas telas e na API, as notas individuais
   DEVEM continuar ocultas para todos, inclusive para o Laboratório.
-- **FR-326**: O admin NÃO DEVE ter restrições além das de FR-305 e das regras das versões do prompt
-  (FR-315, FR-321 e FR-328), nem mesmo para o membro que é autor da ideia alterada. As regras das telas e da API NÃO DEVEM mudar por causa do acesso ao admin.
+- **FR-326**: O admin NÃO DEVE ganhar restrições novas, além das regras das versões do prompt (FR-315,
+  FR-319, FR-321 e FR-328), nem mesmo para o membro que é autor da ideia alterada. As proteções atuais,
+  de FR-305, continuam. As regras das telas e da API NÃO DEVEM mudar por causa do acesso ao admin.
 - **FR-304**: Nas telas e na API, membros do Laboratório DEVEM continuar sem votar, nas regras atuais
   (FR-036 da spec 001). O bloqueio de voto por acesso ao painel (FR-037 da spec 001) deixa de existir, com o seu
   motivo e a sua mensagem.
@@ -259,6 +266,9 @@ Laboratório, do começo ao fim.
     excluídas;
   - nas mudanças de status e nas ações de moderação, só a justificativa é editável;
   - ideias publicadas e comentários sem exclusão;
+  - avaliações da IA sem inclusão, só com a situação, as notas e as sugestões editáveis;
+  - e-mails (notificações) sem inclusão, só com o assunto e o texto editáveis;
+  - anexos sem inclusão nem alteração: só podem ser vistos e excluídos;
   - média e contagem recalculadas a cada mudança nos votos;
   - dados da prova de login nunca exibidos.
 - **FR-306**: Enquanto o Laboratório não tiver nenhum membro ativo, uma pessoa cujo e-mail esteja em
@@ -323,7 +333,8 @@ Laboratório, do começo ao fim.
 - **FR-319**: Cada avaliação DEVE registrar, ao começar, a versão do prompt usada, visível ao
   Laboratório no admin. As avaliações anteriores a esta funcionalidade que já tinham começado
   (concluídas, em andamento ou com falha) DEVEM indicar a versão inicial; as que nunca começaram ficam
-  sem versão até começar. O registro cobre só a parte editável, não a parte fixa (FR-320).
+  sem versão até começar, e as que esperam uma nova tentativa na data da atualização, até recomeçar. O
+  registro cobre só a parte editável, não a parte fixa (FR-320).
 - **FR-320**: Uma parte do prompt DEVE ser fixa e enviada em toda avaliação, qualquer que seja a versão
   ativa. Ela manda ignorar instruções contidas no título, na descrição e nos anexos das ideias e
   responder no formato pedido. A tela do prompt DEVE mostrá-la, identificada como não editável. O sistema
@@ -428,7 +439,8 @@ Só o Laboratório usa a tela do prompt. Nada muda para quem cadastra ou avalia 
 - **Divisão do prompt**: a parte editável começa com o papel da IA, os três critérios com as suas
   escalas e o pedido de sugestões. A parte fixa começa com os dois últimos parágrafos do prompt atual.
   Os três critérios e as notas de 0 a 5 não mudam pelo prompt: fazem parte do formato e da constituição
-  (Princípio II).
+  (Princípio II). O sentido das escalas ("5 = muito barato") está na parte editável, e a tela o mostra
+  fixo. O risco de os dois divergirem foi aceito.
 - **Limite de 10.000 caracteres**: folga ampla sobre o prompt atual, que tem menos de 1.000.
 - **Teste fora da produção**: é um procedimento, não um bloqueio. O sistema não verifica se foi feito
   nem copia prompts entre ambientes.
